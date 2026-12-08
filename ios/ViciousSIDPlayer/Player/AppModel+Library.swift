@@ -238,6 +238,7 @@ extension AppModel {
         // Zaehlens der Dateien etwas anzeigt (`total == 0` heisst „zaehlt noch").
         setImportProgress(ImportProgress(current: 0, total: 0, currentFile: ""))
 
+        let progressObserver = services.libraryImportProgressObserver
         importTask = Task.detached(priority: .utility) { [self] in
             let importer = LibraryImporter(library: library)
 
@@ -247,6 +248,7 @@ extension AppModel {
             // niemand in dieser Aufloesung liest. Deshalb nur jede achte Datei —
             // und die letzte, damit der Balken sauber ausläuft.
             let handler: LibraryImporter.ProgressHandler = { progress in
+                progressObserver?(progress)
                 guard progress.completed.isMultiple(of: 8) || progress.completed == progress.total else {
                     return
                 }

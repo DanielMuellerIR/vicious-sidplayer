@@ -44,37 +44,33 @@ private actor ImportReadBarrier {
     }
 }
 
-/// Hält die Zielprüfung des neunten Kopierauftrags im Import-Task an.
-private final class ImportDestinationGate: FileManager, @unchecked Sendable {
+/// Hält den Import vor der neunten Datei am synchronen Fortschrittscallback an.
+private final class ImportProgressGate: @unchecked Sendable {
     private enum State {
         case armed, reached, released
     }
 
-    let reached = XCTestExpectation(description: "Der Import prüft das neunte Kopierziel")
-    private let destinationPath: String
+    let reached = XCTestExpectation(description: "Acht Dateien sind kopiert, der neunte Auftrag wartet")
     private let lock = NSLock()
     private var state = State.armed
     private let releaseSignal = DispatchSemaphore(value: 0)
 
-    init(destination: URL) {
-        destinationPath = destination.path
-        super.init()
-    }
-
-    override func fileExists(atPath path: String) -> Bool {
-        if path == destinationPath, !Thread.isMainThread,
-            lock.withLock({
-                guard state == .armed else { return false }
-                state = .reached
-                return true
-            })
-        {
-            reached.fulfill()
-            if releaseSignal.wait(timeout: .now() + 30) == .timedOut {
-                XCTFail("Der Test hat das Kopierziel nicht freigegeben.")
-            }
+    func observe(_ progress: LibraryImportProgress) {
+        guard progress.completed == 8, progress.total == 10, progress.currentFileName == "8.sid" else { return }
+        guard !Thread.isMainThread else {
+            XCTFail("Der Import hat den Haltepunkt auf dem Hauptthread erreicht.")
+            return
         }
-        return super.fileExists(atPath: path)
+        let shouldWait = lock.withLock {
+            guard state == .armed else { return false }
+            state = .reached
+            return true
+        }
+        guard shouldWait else { return }
+        reached.fulfill()
+        if releaseSignal.wait(timeout: .now() + 30) == .timedOut {
+            XCTFail("Der Test hat den Kopierauftrag nicht freigegeben.")
+        }
     }
 
     func release() {
@@ -377,7 +373,7 @@ final class LibraryImportIntegrationTests: XCTestCase {
     // MARK: - Abbruch
 
     func testCancelLeavesLibraryUsableAndAllowsAnotherImport() async throws {
-        let gate = try await startImportWithBlockedDestination()
+        let gate = try await startImportWithBlockedCopy()
         defer { gate.release() }
         model.cancelImport()
         gate.release()
@@ -413,20 +409,19 @@ final class LibraryImportIntegrationTests: XCTestCase {
 
     }
 
-    private func startImportWithBlockedDestination() async throws -> ImportDestinationGate {
+    private func startImportWithBlockedCopy() async throws -> ImportProgressGate {
         for index in 0..<10 {
             try write("Bulk/\(index).sid", payload: [0x60, UInt8(index)])
         }
-        let original = try XCTUnwrap(model.services.library)
-        let gate = ImportDestinationGate(destination: original.url(forRelativePath: "Bulk/8.sid"))
-        let library = MusicLibrary(
-            root: original.root, supportDirectory: original.supportDirectory, fileManager: gate,
-            excludedFolderNames: original.excludedFolderNames, indexFileName: original.indexFileName)
-        // Das per Test neu erzeugte Modell verwendet diese Dienste bis zum
-        // Tear-down, damit laufende Import- und Index-Tasks erreichbar bleiben.
-        model.services = PlayerServices(library: library)
+        let gate = ImportProgressGate()
+        let services = model.services
+        let previousObserver = services.libraryImportProgressObserver
+        services.libraryImportProgressObserver = gate.observe
         var returnedGate = false
-        defer { if !returnedGate { gate.release() } }
+        defer {
+            services.libraryImportProgressObserver = previousObserver
+            if !returnedGate { gate.release() }
+        }
 
         let started = model.importFolder(at: source)
         XCTAssertTrue(started)
@@ -438,7 +433,7 @@ final class LibraryImportIntegrationTests: XCTestCase {
             await runningImport.value
             await waitForLibrary()
         }
-        _ = try XCTUnwrap(ready == .completed ? gate : nil, "Der Import hat das neunte Kopierziel nicht erreicht.")
+        _ = try XCTUnwrap(ready == .completed ? gate : nil, "Der Import hat den neunten Kopierauftrag nicht erreicht.")
         XCTAssertNotNil(model.importTask)
         returnedGate = true
         return gate
@@ -506,7 +501,7 @@ final class LibraryImportIntegrationTests: XCTestCase {
     // Kopierauftrag nach dem Loeschen eine Datei zurueck — die Bibliothek waere
     // nach dem Zuruecksetzen nicht leer.
     func testResetWaitsForTheRunningImportAndLeavesNothingBehind() async throws {
-        let gate = try await startImportWithBlockedDestination()
+        let gate = try await startImportWithBlockedCopy()
         defer { gate.release() }
         let runningImport = try XCTUnwrap(model.importTask)
 

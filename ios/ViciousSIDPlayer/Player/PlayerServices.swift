@@ -101,6 +101,9 @@ final class PlayerServices {
     /// waehlt der Nutzer mehrere Ordner auf einmal, warten die uebrigen hier.
     var pendingImportJobs: [PendingImportJob] = []
 
+    /// Optionaler Beobachter des synchronen Fortschritts auf dem Import-Task.
+    var libraryImportProgressObserver: LibraryImporter.ProgressHandler?
+
     /// Von aussen hereingereichte Dateien (`handleIncomingFile`), die iOS als
     /// Kopie in `Documents/Inbox/` abgelegt hat. Nach erfolgreichem Import
     /// werden genau diese Kopien wieder aufgeraeumt — sonst zaehlte der
