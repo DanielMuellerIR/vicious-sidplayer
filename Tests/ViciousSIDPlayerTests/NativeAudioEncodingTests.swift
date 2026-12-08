@@ -135,9 +135,12 @@ final class NativeAudioEncodingTests: XCTestCase {
         }
 
         private func makePCM(in folder: URL, channels: Int, frames: Int) throws -> (url: URL, bytes: Data) {
-            let samples = (0..<(frames * channels)).map { index in
-                Int16(
-                    sin(Double(index / channels) * 2 * .pi * (index % channels == 0 ? 440 : 660) / 44100) * 0.2 * 32767)
+            let samples: [Int16] = (0..<(frames * channels)).map { index in
+                let frame = Double(index / channels)
+                let frequency: Double = index % channels == 0 ? 440 : 660
+                let phase = frame * 2 * Double.pi * frequency / 44100
+                let sample = sin(phase) * 0.2 * 32767
+                return Int16(sample)
             }
             let bytes = samples.withUnsafeBytes { Data($0) }
             let url = folder.appendingPathComponent(UUID().uuidString + ".wav")

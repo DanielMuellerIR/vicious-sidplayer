@@ -148,7 +148,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             libasound2-dev libasound2-plugins libdbus-1-dev \
-            libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 dbus-x11 \
+            libegl1 libgl1 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
+            libxkbcommon-x11-0 dbus-x11 \
             pulseaudio pulseaudio-utils xauth xvfb
       - name: Build and verify Linux GUI archive
         id: package
@@ -166,6 +167,11 @@ jobs:
           smoke="$(mktemp -d "$RUNNER_TEMP/vicious-gui.XXXXXX")"
           tar -xzf "$ARCHIVE" -C "$smoke"
           app="$smoke/vicious-sid-player-linux"
+          xcb_dependencies="$(ldd "$app/python/PySide6/Qt/plugins/platforms/libqxcb.so")"
+          if grep -F 'not found' <<< "$xcb_dependencies"; then
+            echo 'Qt xcb platform plugin has missing shared libraries.' >&2
+            exit 1
+          fi
           export XDG_RUNTIME_DIR="$smoke/runtime"
           mkdir -m 700 "$XDG_RUNTIME_DIR"
           export ALSA_CONFIG_PATH="$smoke/alsa.conf" PULSE_SINK=vicious_ci
