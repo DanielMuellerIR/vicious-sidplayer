@@ -11,8 +11,9 @@ It runs without a browser or a local web server. The command-line player
 On an x86-64 Linux desktop with Python 3.10–3.15:
 
 ```sh
-# Mint / Ubuntu build dependencies:
-sudo apt install libasound2-dev libdbus-1-dev libxcb-cursor0
+# Mint / Ubuntu build and X11 runtime dependencies:
+sudo apt install libasound2-dev libdbus-1-dev libx11-xcb1 libxcb-cursor0 \
+  libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxkbcommon-x11-0
 # Install Swift 6, or use an existing Docker installation for the Swift build.
 ./build.sh
 ./install.sh --from-build "$PWD/build/vicious-sid-player-linux"
@@ -24,8 +25,8 @@ cryptography wheel and includes CFFI extensions for Python 3.10–3.15. `install
 application under `~/.local/share/vicious-sid-player/`, with a launcher at
 `~/.local/bin/vicious-sid-player` and an application-menu entry. An installed
 copy requires neither Swift nor Docker. Standard desktop ALSA and graphics
-libraries remain system dependencies. `libxcb-cursor0` is needed for X11;
-Wayland uses the Qt Wayland plugin shipped with the application.
+libraries remain system dependencies. X11 uses the xcb runtime packages listed
+above. Wayland uses the Qt Wayland plugin shipped with the application.
 
 Run `vicious-sid-player`, choose a SID file, or drag files and folders into the
 window. The default library is `~/Music/Vicious SID Player`; choose another

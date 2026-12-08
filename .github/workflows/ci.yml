@@ -149,7 +149,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libasound2-dev libasound2-plugins libdbus-1-dev \
             libegl1 libgl1 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
-            libxkbcommon-x11-0 dbus-x11 \
+            libxcb-shape0 libxkbcommon-x11-0 dbus-x11 \
             pulseaudio pulseaudio-utils xauth xvfb
       - name: Build and verify Linux GUI archive
         id: package
