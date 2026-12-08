@@ -6,11 +6,13 @@ enum FLACMetadataWriter {
         defer { try? file.close() }
         let header = try readExactly(42, from: file)
         guard header.prefix(4) == Data("fLaC".utf8), header[4] & 127 == 0,
-              header[5..<8] == Data([0, 0, 34]) else { throw AudioExportError.invalidEncodedFile }
+            header[5..<8] == Data([0, 0, 34])
+        else { throw AudioExportError.invalidEncodedFile }
         let info = header[18..<26].reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
         guard info >> 44 == 44100, Int((info >> 41) & 7) + 1 == channels,
-              (info >> 36) & 31 == 15, info & 0xFFFFFFFFF == UInt64(frames),
-              try file.seekToEnd() > 42 else { throw AudioExportError.invalidEncodedFile }
+            (info >> 36) & 31 == 15, info & 0xFFFFFFFFF == UInt64(frames),
+            try file.seekToEnd() > 42
+        else { throw AudioExportError.invalidEncodedFile }
     }
 
     /// RFC 9639: Vorbis-Kommentare sind UTF-8 mit Little-Endian-Längen;
@@ -27,9 +29,11 @@ enum FLACMetadataWriter {
             let header = try readExactly(4, from: input)
             let kind = header[0] & 127
             let length = Int(header[1]) << 16 | Int(header[2]) << 8 | Int(header[3])
-            total += length; count += 1
+            total += length
+            count += 1
             guard kind != 127, total <= 16 * 1024 * 1024, count <= 1024,
-                  count != 1 || (kind == 0 && length == 34) else { throw AudioExportError.invalidEncodedFile }
+                count != 1 || (kind == 0 && length == 34)
+            else { throw AudioExportError.invalidEncodedFile }
             let data = try readExactly(length, from: input)
             if kind != 4 { blocks.append((kind, data)) }
             if header[0] & 128 != 0 { break }
@@ -37,7 +41,9 @@ enum FLACMetadataWriter {
         var comment = Data()
         func appendString(_ value: String) throws {
             let bytes = Data(value.utf8)
-            guard bytes.count <= 1024 * 1024, comment.count + 4 + bytes.count <= 0xFFFFFF else { throw AudioExportError.invalidEncodedFile }
+            guard bytes.count <= 1024 * 1024, comment.count + 4 + bytes.count <= 0xFFFFFF else {
+                throw AudioExportError.invalidEncodedFile
+            }
             var length = UInt32(bytes.count).littleEndian
             withUnsafeBytes(of: &length) { comment.append(contentsOf: $0) }
             comment.append(bytes)
@@ -49,14 +55,19 @@ enum FLACMetadataWriter {
         for value in comments { try appendString(value) }
         guard comment.count <= 0xFFFFFF else { throw AudioExportError.invalidEncodedFile }
         blocks.append((4, comment))
-        guard FileManager.default.createFile(atPath: destination.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+        guard FileManager.default.createFile(atPath: destination.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
         let output = try FileHandle(forWritingTo: destination)
         defer { try? output.close() }
         try output.write(contentsOf: Data("fLaC".utf8))
         for (index, block) in blocks.enumerated() {
             let (kind, data) = block
-            try output.write(contentsOf: Data([kind | (index == blocks.count - 1 ? 128 : 0),
-                UInt8((data.count >> 16) & 255), UInt8((data.count >> 8) & 255), UInt8(data.count & 255)]))
+            try output.write(
+                contentsOf: Data([
+                    kind | (index == blocks.count - 1 ? 128 : 0),
+                    UInt8((data.count >> 16) & 255), UInt8((data.count >> 8) & 255), UInt8(data.count & 255),
+                ]))
             try output.write(contentsOf: data)
         }
         while true {
@@ -71,7 +82,9 @@ enum FLACMetadataWriter {
         var data = Data()
         while data.count < count {
             try Task.checkCancellation()
-            guard let part = try file.read(upToCount: count - data.count), !part.isEmpty else { throw AudioExportError.invalidEncodedFile }
+            guard let part = try file.read(upToCount: count - data.count), !part.isEmpty else {
+                throw AudioExportError.invalidEncodedFile
+            }
             data.append(part)
         }
         return data

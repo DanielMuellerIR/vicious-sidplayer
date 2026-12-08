@@ -1,3 +1,13 @@
+Vicious SID Player 1.9.63 zeigt auf iOS die Ursache eines fehlgeschlagenen Bibliotheksabgleichs an und verwendet nach erfolgreichem Import den aktuellen Index weiter. Im Webplayer hat die neueste Dateiauswahl Vorrang. Meldungen über nicht lesbare Ordner bleiben sichtbar, wenn der alternative Browserzugriff nichts findet. Quick Look verwendet bei SID-Dateien ohne Metadatentitel den Dateinamen und beendet die bisherige Vorschau beim Dateiwechsel.
+
+Vicious SID Player 1.9.62 zeigt unter iOS bei einem fehlgeschlagenen Bibliotheksabgleich weiterhin den Importbericht an und bietet einen erneuten Abgleich an. Der Webplayer übernimmt lesbare Titel aus Ordner-Drops und nennt die nicht lesbaren Pfade.
+
+Vicious SID Player 1.9.58 erhält schnelle Play-/Pause-Befehle am Linux-Desktop vor der ersten Titelrückmeldung. Next/Previous funktioniert auch bei Hörfolgen mit mehreren Subtunes derselben SID-Datei.
+
+Vicious SID Player 1.9.57 korrigiert die Linux-Mediensteuerung. MPRIS-Zustandssignale verwenden die vorgeschriebenen D-Bus-Typen und melden verfügbare Aktionen nach Bibliotheksänderungen. Play/Pause startet bei Bedarf den ersten Bibliothekstitel ohne vorherige Auswahl; schnelle Befehle verwenden den aktuellen Audiozustand. Pause erhält die Position, Stop setzt sie zurück, und die Steuerung bleibt bei minimiertem oder ausgeblendetem Fenster verfügbar.
+
+Siehe [Medientasten](linux/README.md#media-keys).
+
 Vicious SID Player 1.9.56 korrigiert den Linux-Desktopstart mit Shuffle und gespeicherter Folge. Die Folge beginnt eine neue gemischte Runde bei Position null, auch wenn zufällig derselbe Titel gewählt wird. Explizite Folgen-Subtunes bleiben erhalten; ohne Shuffle werden Reihenfolge, Subtune und Sitzungsposition wie bisher wiederhergestellt.
 
 Vicious SID Player 1.9.55 ergänzt signierte GitHub-Updates für die Linux-App. Automatische Prüfungen lassen sich in den Einstellungen abschalten; Hilfe → Nach Updates suchen prüft sofort. Download und Installation benötigen eine Bestätigung, erhalten die laufende Sitzung und wirken beim nächsten Start. Version 1.9.52 braucht einmalig ein manuelles Upgrade, um diese Funktion zu erhalten. Enthalten sind auch das flüssigere Oszilloskop samt Sparoptionen aus 1.9.54 und die Wiedergabekorrekturen aus 1.9.53.

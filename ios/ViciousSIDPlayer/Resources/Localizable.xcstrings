@@ -369,6 +369,22 @@
         }
       }
     },
+    "Bibliotheksabgleich fehlgeschlagen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheksabgleich fehlgeschlagen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library refresh failed"
+          }
+        }
+      }
+    },
     "Dabei werden alle importierten .sid-Dateien vom Gerät gelöscht, dazu der Bibliotheksindex und die berechneten Songlängen. Danach musst du deine Sammlung neu importieren.": {
       "localizations": {
         "de": {
@@ -2157,6 +2173,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Favorite this subtune"
+          }
+        }
+      }
+    },
+    "Erneut abgleichen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut abgleichen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry refresh"
           }
         }
       }

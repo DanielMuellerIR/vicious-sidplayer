@@ -1,5 +1,6 @@
 import SwiftUI
 import ViciousSIDPlayerCore
+import ViciousSIDPlayerUI
 
 struct ListeningHistoryView: View {
     @ObservedObject var controller: ListeningHistoryController
@@ -24,7 +25,9 @@ struct ListeningHistoryView: View {
                     Button("Noch nie gehört", action: onNeverHeard)
                     Button("Verlauf leeren …", role: .destructive) { showClear = true }
                         .disabled(controller.isReadOnly || controller.document.heardMD5s.isEmpty)
-                } label: { Image(systemName: "ellipsis.circle") }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
                 .menuStyle(.borderlessButton).fixedSize().help("Verlauf verwalten")
             }
             if let error = controller.storageError {
@@ -32,28 +35,41 @@ struct ListeningHistoryView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
-                Button { openBookmark() } label: { Label("Marke", systemImage: "bookmark.badge.plus") }
-                    .help("Aktuelle Position als Lesezeichen speichern")
-                    .accessibilityIdentifier("history-add-bookmark")
+                Button {
+                    openBookmark()
+                } label: {
+                    Label("Marke", systemImage: "bookmark.badge.plus")
+                }
+                .help("Aktuelle Position als Lesezeichen speichern")
+                .accessibilityIdentifier("history-add-bookmark")
                 Menu {
                     if let reference = currentReference {
                         Button("Notiz zum Subtune") { openNote(reference) }
                         Button("Notiz zur Datei") { openNote(fileReference(reference)) }
                     }
-                } label: { Label("Notiz", systemImage: "square.and.pencil") }
+                } label: {
+                    Label("Notiz", systemImage: "square.and.pencil")
+                }
                 .accessibilityIdentifier("history-add-note")
             }
             .controlSize(.small)
             .disabled(currentReference == nil || !controller.isLoaded || controller.isReadOnly)
             Picker("Verlaufansicht", selection: $section) {
-                Text("Hören").tag(0); Text("Marken").tag(1); Text("Notizen").tag(2)
+                Text("Hören").tag(0)
+                Text("Marken").tag(1)
+                Text("Notizen").tag(2)
             }.pickerStyle(.segmented).controlSize(.small).labelsHidden()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    if !controller.isLoaded { ProgressView("Wird geladen …") }
-                    else if section == 0 { events }
-                    else if section == 1 { bookmarks }
-                    else { notes }
+                    if !controller.isLoaded {
+                        ProgressView("Wird geladen …")
+                    } else if section == 0 {
+                        events
+                    } else if section == 1 {
+                        bookmarks
+                    } else {
+                        notes
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             Text("Bis zu 2.000 Wiedergaben · 180 Tage").font(.caption2).foregroundStyle(secondary)
@@ -64,42 +80,47 @@ struct ListeningHistoryView: View {
         .confirmationDialog("Verlauf vollständig leeren?", isPresented: $showClear, titleVisibility: .visible) {
             Button("Verlauf leeren", role: .destructive) { controller.clearHistory() }
             Button("Abbrechen", role: .cancel) {}
-        } message: { Text("Auch die Kennzeichnung „schon gehört“ wird zurückgesetzt. Lesezeichen und Notizen bleiben erhalten.") }
+        } message: {
+            Text("Auch die Kennzeichnung „schon gehört“ wird zurückgesetzt. Lesezeichen und Notizen bleiben erhalten.")
+        }
         .sheet(item: $editor) { target in
             VStack(alignment: .leading, spacing: 12) {
                 Text(target.position == nil ? "Persönliche Notiz" : "Lesezeichen").font(.headline)
-                Text(referenceLabel(target.reference)).font(.caption).foregroundStyle(.secondary)
-                if target.position == nil {
+                HistoryReferenceLabel(target.reference).font(.caption).foregroundStyle(.secondary)
+                if let position = target.position {
+                    TextField("Name", text: $text).frame(width: 380)
+                        .accessibilityIdentifier("history-bookmark-name")
+                    Text("Position \(PlaytimeFormat.string(position))").font(.caption)
+                } else {
                     TextEditor(text: $text).frame(width: 380, height: 180)
                         .accessibilityIdentifier("history-note-text")
                     Text("\(text.count)/16.000 Zeichen").font(.caption).foregroundStyle(.secondary)
-                } else {
-                    TextField("Name", text: $text).frame(width: 380)
-                        .accessibilityIdentifier("history-bookmark-name")
-                    Text("Position \(PlaytimeFormat.string(target.position!))").font(.caption)
                 }
                 HStack {
                     Spacer()
                     Button("Abbrechen") { editor = nil }.keyboardShortcut(.cancelAction)
                     Button("Sichern") {
-                        if let position = target.position { controller.saveBookmark(reference: target.reference, title: text, position: position) }
-                        else { controller.setNote(text, for: target.reference) }
+                        target.save(text, to: controller)
                         editor = nil
                     }.keyboardShortcut(.defaultAction)
-                        .disabled(controller.isReadOnly || text.count > (target.position == nil ? 16_000 : 200)
-                            || (target.position != nil && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                        .disabled(!target.canSave(text, readOnly: controller.isReadOnly))
                 }
             }.padding(20)
         }
     }
 
     @ViewBuilder private var events: some View {
-        if controller.document.events.isEmpty { empty("Noch nichts gehört", "Wiedergaben erscheinen nach zehn Sekunden oder der Hälfte eines kurzen Subtunes.") }
+        if controller.document.events.isEmpty {
+            empty(
+                "Noch nichts gehört", "Wiedergaben erscheinen nach zehn Sekunden oder der Hälfte eines kurzen Subtunes."
+            )
+        }
         ForEach(controller.document.events) { event in
             VStack(alignment: .leading, spacing: 4) {
                 Text(event.title).font(.system(size: 12, weight: .semibold)).lineLimit(2)
                 detail(event.reference)
-                Text(event.lastHeardAt, format: .dateTime.day().month().hour().minute()).font(.caption2).foregroundStyle(secondary)
+                Text(event.lastHeardAt, format: .dateTime.day().month().hour().minute()).font(.caption2)
+                    .foregroundStyle(secondary)
                 Text("\(PlaytimeFormat.string(event.heardSeconds)) gehört").font(.caption2).foregroundStyle(secondary)
                 playButtons(event.reference, position: event.lastPosition)
                 Divider()
@@ -107,7 +128,9 @@ struct ListeningHistoryView: View {
         }
     }
     @ViewBuilder private var bookmarks: some View {
-        if controller.document.bookmarks.isEmpty { empty("Keine Lesezeichen", "Mit „Marke“ die aktuelle Position speichern.") }
+        if controller.document.bookmarks.isEmpty {
+            empty("Keine Lesezeichen", "Mit „Marke“ die aktuelle Position speichern.")
+        }
         ForEach(controller.document.bookmarks) { bookmark in
             VStack(alignment: .leading, spacing: 4) {
                 Text(bookmark.name).font(.system(size: 12, weight: .semibold)).lineLimit(2)
@@ -120,7 +143,9 @@ struct ListeningHistoryView: View {
         }
     }
     @ViewBuilder private var notes: some View {
-        if controller.document.notes.isEmpty { empty("Keine persönlichen Notizen", "Notizen gelten für die ganze Datei oder einen Subtune.") }
+        if controller.document.notes.isEmpty {
+            empty("Keine persönlichen Notizen", "Notizen gelten für die ganze Datei oder einen Subtune.")
+        }
         ForEach(controller.document.notes) { note in
             VStack(alignment: .leading, spacing: 4) {
                 detail(note.reference)
@@ -134,25 +159,13 @@ struct ListeningHistoryView: View {
         }
     }
     private func playButtons(_ reference: ListeningPersonalReference, position: Double) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Button { onPlay(reference, 0) } label: { Image(systemName: "play.fill") }
-                    .help("Von Anfang abspielen").accessibilityLabel("Von Anfang abspielen")
-                Button("Ab \(PlaytimeFormat.string(position))") { onPlay(reference, position) }
-                    .disabled(position > ViciousProcessor.maximumSeekSeconds)
-            }.controlSize(.small)
-            if position > ViciousProcessor.maximumSeekSeconds {
-                Text("Positionssprünge sind bis 20:00 min möglich.").font(.caption2).foregroundStyle(secondary)
-            }
-        }
+        HistoryPlaybackControls(reference: reference, position: position, secondary: secondary, onPlay: onPlay)
     }
+
     private func detail(_ reference: ListeningPersonalReference) -> some View {
-        Text(referenceLabel(reference)).font(.caption2).foregroundStyle(secondary)
-            .lineLimit(2).help(referenceLabel(reference))
+        HistoryReferenceLabel(reference).font(.caption2).foregroundStyle(secondary)
     }
-    private func referenceLabel(_ reference: ListeningPersonalReference) -> String {
-        reference.trackID + (reference.subtune.map { " · Subtune \($0 + 1)" } ?? " · ganze Datei")
-    }
+
     private func empty(_ title: String, _ message: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.caption.weight(.semibold))
@@ -171,10 +184,4 @@ struct ListeningHistoryView: View {
         text = controller.document.note(for: reference)?.text ?? ""
         editor = HistoryEditorTarget(reference: reference, position: nil)
     }
-}
-
-private struct HistoryEditorTarget: Identifiable {
-    let id = UUID()
-    let reference: ListeningPersonalReference
-    let position: Double?
 }

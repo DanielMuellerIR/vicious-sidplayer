@@ -26,9 +26,14 @@ final class PlayerServices {
     /// Ordner nicht herausgerueckt — dann kann die App nur noch eine
     /// Fehlermeldung zeigen, raten waere schlimmer.
     let library: MusicLibrary?
+    let refreshLibraryIndex: @Sendable (MusicLibrary) async throws -> Void
 
-    init(library: MusicLibrary? = MusicLibrary.standard()) {
+    init(
+        library: MusicLibrary? = MusicLibrary.standard(),
+        refreshLibraryIndex: @escaping @Sendable (MusicLibrary) async throws -> Void = { try $0.refresh() }
+    ) {
         self.library = library
+        self.refreshLibraryIndex = refreshLibraryIndex
     }
 
     /// Kategorie, Unterbrechungen (Anruf), Routenwechsel (Kopfhoerer raus).
@@ -50,6 +55,10 @@ final class PlayerServices {
     /// derselben Sammlung nebeneinander laufen (z.B. App-Start plus sofortiger
     /// Wechsel in den Vordergrund).
     var libraryReloadTask: Task<Void, Never>?
+    /// Nach dem laufenden Snapshot oder Scan muss das Dateisystem erneut gelesen werden.
+    var libraryReloadPendingScan = false
+    /// Aktuell wird nur der bereits vom Import aktualisierte Index aufbereitet.
+    var libraryReloadReusingIndex = false
 
     /// Laufender Ladevorgang der HVSC-Songlaengen-Datenbank.
     var songlengthLoadTask: Task<Void, Never>?
@@ -60,7 +69,7 @@ final class PlayerServices {
     // losgelassener `Task.detached`: Zwei kurz aufeinanderfolgende Auswahlen
     // schrieben beide dasselbe Ziel, und der LANGSAMERE gewann — die App
     // arbeitete danach mit einer anderen Datei als der zuletzt gewaehlten
-    // (Review-Fund 2026-08-25). Der Zaehler entwertet den aelteren Auftrag,
+    //. Der Zaehler entwertet den aelteren Auftrag,
     // der Griff erzwingt die Reihenfolge der Schreibvorgaenge.
     /// Laufende Uebernahme einer gewaehlten Songlaengen-Datenbank.
     var songlengthImportTask: Task<Void, Never>?

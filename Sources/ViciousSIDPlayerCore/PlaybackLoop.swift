@@ -20,7 +20,8 @@ public struct PlaybackLoop: Equatable, Sendable {
     }
     public mutating func setEnd(_ seconds: Double, duration: Double) {
         guard let value = Self.position(seconds, duration: duration), let start,
-              value - start >= Self.minimumSpan else { return }
+            value - start >= Self.minimumSpan
+        else { return }
         end = value
     }
     public mutating func setEnabled(_ enabled: Bool) { isEnabled = enabled && range != nil }
@@ -28,7 +29,10 @@ public struct PlaybackLoop: Equatable, Sendable {
         if !seconds.isFinite || range?.contains(seconds) != true { isEnabled = false }
     }
     public mutating func constrain(to duration: Double) {
-        guard duration.isFinite, duration >= 0 else { isEnabled = false; return }
+        guard duration.isFinite, duration >= 0 else {
+            isEnabled = false
+            return
+        }
         if let end { self.end = min(end, duration) }
         if let start, start > duration { self.start = nil }
         if range == nil { isEnabled = false }

@@ -7,13 +7,21 @@ public final class PersonalCollectionFavoritesStore {
     private var file: PersonalDataFile?
     private var values: Set<String> = []
     public private(set) var storageError: String?
-    public init(defaults: UserDefaults, key: String) { self.defaults = defaults; self.key = key }
+    public init(defaults: UserDefaults, key: String) {
+        self.defaults = defaults
+        self.key = key
+    }
     /// Linux benötigt keine CFPreferences. Die Datei hat denselben Schutz vor
     /// beschädigten oder zwischenzeitlich extern veränderten Daten wie Listen.
     public init(fileURL: URL) {
-        defaults = nil; key = ""; file = PersonalDataFile(url: fileURL)
-        do { values = try file!.load { data in Set(try data.map { try JSONDecoder().decode([String].self, from: $0) } ?? []) } }
-        catch { storageError = error.localizedDescription }
+        defaults = nil
+        key = ""
+        file = PersonalDataFile(url: fileURL)
+        do {
+            values = try file!.load { data in
+                Set(try data.map { try JSONDecoder().decode([String].self, from: $0) } ?? [])
+            }
+        } catch { storageError = error.localizedDescription }
     }
     public func read() -> Set<String> {
         if let defaults { return Set(defaults.stringArray(forKey: key) ?? []) }
@@ -23,7 +31,10 @@ public final class PersonalCollectionFavoritesStore {
         do { try persist(values) } catch { storageError = error.localizedDescription }
     }
     public func persist(_ values: Set<String>) throws {
-        if let defaults { defaults.set(values.sorted(), forKey: key); return }
+        if let defaults {
+            defaults.set(values.sorted(), forKey: key)
+            return
+        }
         guard storageError == nil, let file else { throw PersonalDataFileError.readOnly }
         try file.write(JSONEncoder().encode(values.sorted()))
         self.values = values
@@ -39,7 +50,8 @@ public actor PersonalCollectionStartup {
     private let favorites: PersonalCollectionFavoritesStore
     private var task: Task<Void, Error>?
     public init(supportURL: URL?, favorites: PersonalCollectionFavoritesStore) {
-        self.supportURL = supportURL; self.favorites = favorites
+        self.supportURL = supportURL
+        self.favorites = favorites
     }
     public func ready() async throws {
         if let task { return try await task.value }
@@ -62,6 +74,15 @@ public actor PersonalCollectionStartup {
 final class PersonalPersistenceGeneration: @unchecked Sendable {
     private let lock = NSLock()
     private var value = 0
-    func advance() -> Int { lock.lock(); defer { lock.unlock() }; value += 1; return value }
-    func matches(_ ticket: Int) -> Bool { lock.lock(); defer { lock.unlock() }; return value == ticket }
+    func advance() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        value += 1
+        return value
+    }
+    func matches(_ ticket: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return value == ticket
+    }
 }

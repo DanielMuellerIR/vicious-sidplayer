@@ -12,7 +12,8 @@ public struct SIDPitch: Equatable, Sendable {
     /// verlässliche Tonhöhenmessung. Gate aus kann noch eine Releasephase sein.
     public static func estimate(register: Int, clock: C64Clock, waveform: Int, envelope: Double) -> Self? {
         guard (1...65535).contains(register), [0x10, 0x20, 0x40].contains(waveform),
-              envelope.isFinite, envelope > 0.001 else { return nil }
+            envelope.isFinite, envelope > 0.001
+        else { return nil }
         let hertz = clock.oscillatorFrequency(registerValue: register)
         let note = 69 + 12 * log2(hertz / 440)
         let rounded = Int(note.rounded())

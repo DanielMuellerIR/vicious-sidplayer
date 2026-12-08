@@ -49,8 +49,10 @@ public struct SavedListeningList: Codable, Equatable, Identifiable, Sendable {
     public var entries: [ListeningEntry]
     public let kind: Kind
 
-    public init(id: UUID = UUID(), libraryID: String, name: String,
-                entries: [ListeningEntry] = [], kind: Kind = .regular) {
+    public init(
+        id: UUID = UUID(), libraryID: String, name: String,
+        entries: [ListeningEntry] = [], kind: Kind = .regular
+    ) {
         self.id = id
         self.libraryID = libraryID
         self.name = name
@@ -67,18 +69,23 @@ public enum ListeningScope: Equatable, Sendable {
 }
 
 public enum ListeningSelection {
-    public static func entries(in playlist: Playlist, scope: ListeningScope,
-                               favorites: PlaylistFavorites) -> [ListeningEntry] {
+    public static func entries(
+        in playlist: Playlist, scope: ListeningScope,
+        favorites: PlaylistFavorites
+    ) -> [ListeningEntry] {
         let tracks: [PlaylistTrack]
         switch scope {
         case .library: tracks = playlist.tracks
         case .visible(let searchText, let favoritesOnly):
-            tracks = playlist.visibleIndices(searchText: searchText, favoritesOnly: favoritesOnly,
-                                             favorites: favorites).map { playlist.tracks[$0] }
+            tracks = playlist.visibleIndices(
+                searchText: searchText, favoritesOnly: favoritesOnly,
+                favorites: favorites
+            ).map { playlist.tracks[$0] }
         case .favorites: tracks = playlist.tracks.filter { favorites.contains($0.id) }
         case .folder(let path):
             tracks = playlist.tracks.filter {
-                path.isEmpty ? !PlaylistTrackID.isExternal($0.id)
+                path.isEmpty
+                    ? !PlaylistTrackID.isExternal($0.id)
                     : $0.folderPath == path || $0.folderPath.hasPrefix(path + "/")
             }
         }
@@ -89,7 +96,8 @@ public enum ListeningSelection {
 public enum ListeningPlaybackPolicy {
     public static func nextSubtune(entry: ListeningEntry?, current: Int, count: Int) -> Int? {
         guard entry?.subtune == nil, count > 0, current >= 0, current < count,
-              current + 1 < count else { return nil }
+            current + 1 < count
+        else { return nil }
         return current + 1
     }
 }
@@ -113,9 +121,11 @@ public struct ListeningQueue: Codable, Equatable, Sendable {
     public private(set) var wraps: Bool
     public private(set) var oneShotIDs: Set<UUID> = []
 
-    public init(libraryID: String, name: String, kind: Kind = .selection,
-                entries: [ListeningEntry], startingAt index: Int = 0,
-                shuffled: Bool = false, wraps: Bool = false) {
+    public init(
+        libraryID: String, name: String, kind: Kind = .selection,
+        entries: [ListeningEntry], startingAt index: Int = 0,
+        shuffled: Bool = false, wraps: Bool = false
+    ) {
         self.libraryID = libraryID
         self.name = name
         self.kind = kind
@@ -153,7 +163,8 @@ public struct ListeningQueue: Codable, Equatable, Sendable {
 
     /// Beim Neustart mit Shuffle wird bewusst keine alte Position restauriert.
     public mutating func restart(shuffled: Bool, preservePending: Bool = false) {
-        let upcoming = preservePending
+        let upcoming =
+            preservePending
             ? Array(items.dropFirst((currentIndex ?? -1) + 1).filter { oneShotIDs.contains($0.id) }) : []
         items.removeAll { oneShotIDs.contains($0.id) }
         oneShotIDs.removeAll()
@@ -183,9 +194,13 @@ public struct ListeningQueue: Codable, Equatable, Sendable {
 
     public mutating func previous(allowCycle: Bool = false) -> ListeningEntry? {
         guard let index = currentIndex else { return nil }
-        if index > 0 { currentID = items[index - 1].id }
-        else if wraps || allowCycle { currentID = items.last?.id }
-        else { return nil }
+        if index > 0 {
+            currentID = items[index - 1].id
+        } else if wraps || allowCycle {
+            currentID = items.last?.id
+        } else {
+            return nil
+        }
         return current
     }
 
@@ -222,7 +237,8 @@ public struct ListeningQueue: Codable, Equatable, Sendable {
 
     public mutating func updateExplicitSubtune(_ subtune: Int, trackID: String) {
         guard let index = currentIndex, items[index].trackID == trackID,
-              items[index].subtune != nil, (0..<256).contains(subtune) else { return }
+            items[index].subtune != nil, (0..<256).contains(subtune)
+        else { return }
         items[index].subtune = subtune
     }
 
@@ -230,8 +246,10 @@ public struct ListeningQueue: Codable, Equatable, Sendable {
         guard kind == .library else { return }
         let oldIDs = items.map(\.id)
         let available = Set(tracks.map(\.trackID))
-        items.removeAll { removeMissing && !available.contains($0.trackID) && $0.id != currentID
-            && !oneShotIDs.contains($0.id) && !PlaylistTrackID.isExternal($0.trackID) }
+        items.removeAll {
+            removeMissing && !available.contains($0.trackID) && $0.id != currentID
+                && !oneShotIDs.contains($0.id) && !PlaylistTrackID.isExternal($0.trackID)
+        }
         let known = Set(items.filter { !oneShotIDs.contains($0.id) }.map(\.trackID))
         items.append(contentsOf: tracks.filter { !known.contains($0.trackID) })
         wraps = items.filter { !oneShotIDs.contains($0.id) && available.contains($0.trackID) }.count > 1
@@ -258,14 +276,19 @@ public struct ListeningLibraryDocument: Codable, Equatable, Sendable {
         let favoriteRoots = lists.filter { $0.kind == .subtuneFavorites }.map(\.libraryID)
         guard Set(favoriteRoots).count == favoriteRoots.count else { throw ListeningLibraryError.invalidData }
         guard Set(lists.map(\.id)).count == lists.count,
-              lists.allSatisfy({ !$0.libraryID.isEmpty && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                  && validEntries($0.entries) && ($0.kind != .subtuneFavorites || $0.entries.allSatisfy { $0.subtune != nil }) }) else {
+            lists.allSatisfy({
+                !$0.libraryID.isEmpty && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    && validEntries($0.entries)
+                    && ($0.kind != .subtuneFavorites || $0.entries.allSatisfy { $0.subtune != nil })
+            })
+        else {
             throw ListeningLibraryError.invalidData
         }
         if let queue {
             guard !queue.libraryID.isEmpty, validEntries(queue.items),
-                  queue.currentID == nil || queue.currentIndex != nil,
-                  queue.oneShotIDs.isSubset(of: Set(queue.items.map(\.id))) else {
+                queue.currentID == nil || queue.currentIndex != nil,
+                queue.oneShotIDs.isSubset(of: Set(queue.items.map(\.id)))
+            else {
                 throw ListeningLibraryError.invalidData
             }
         }
@@ -279,9 +302,12 @@ public enum ListeningLibraryError: Error, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .unsupportedVersion: return NSLocalizedString("Die Hörfolgen-Datei stammt aus einer nicht unterstützten Version. Sie bleibt unverändert.", comment: "")
-        case .invalidData: return NSLocalizedString("Die Hörfolgen-Datei enthält ungültige Einträge. Sie bleibt unverändert.", comment: "")
-        case .unavailableLocation: return NSLocalizedString("Der Speicherort für Hörfolgen ist nicht erreichbar.", comment: "")
+        case .unsupportedVersion:
+            return CoreLocalization.string(
+                "Die Hörfolgen-Datei stammt aus einer nicht unterstützten Version. Sie bleibt unverändert.")
+        case .invalidData:
+            return CoreLocalization.string("Die Hörfolgen-Datei enthält ungültige Einträge. Sie bleibt unverändert.")
+        case .unavailableLocation: return CoreLocalization.string("Der Speicherort für Hörfolgen ist nicht erreichbar.")
         }
     }
 }
@@ -317,7 +343,9 @@ public final class ListeningLibraryStore: @unchecked Sendable {
 }
 
 func moveListeningEntries(_ entries: inout [ListeningEntry], fromOffsets offsets: IndexSet, toOffset destination: Int) {
-    guard (0...entries.count).contains(destination), offsets.allSatisfy({ entries.indices.contains($0) }) else { return }
+    guard (0...entries.count).contains(destination), offsets.allSatisfy({ entries.indices.contains($0) }) else {
+        return
+    }
     let moving = offsets.map { entries[$0] }
     let insertion = destination - offsets.filter { $0 < destination }.count
     for index in offsets.reversed() { entries.remove(at: index) }

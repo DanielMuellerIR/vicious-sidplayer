@@ -1,8 +1,9 @@
 import XCTest
+import ViciousSIDTestSupport
 #if canImport(Darwin)
-import Darwin
+    import Darwin
 #elseif canImport(Glibc)
-import Glibc
+    import Glibc
 #endif
 @testable import ViciousSIDPlayerCore
 
@@ -47,64 +48,34 @@ final class LibraryTests: XCTestCase {
     /// das ist der Fall im Linux-CI: der Job laeuft im Container `swift:6.0`
     /// ohne `sudo`, also als UID 0 (Review-Fund 2026-08-07).
     private func skipIfRootIgnoresFilePermissions() throws {
-        try XCTSkipIf(geteuid() == 0,
-                      "Laeuft als root: Dateirechte greifen nicht, die Voraussetzung dieses Tests fehlt.")
+        try XCTSkipIf(
+            geteuid() == 0,
+            "Laeuft als root: Dateirechte greifen nicht, die Voraussetzung dieses Tests fehlt.")
     }
 
     // MARK: - Synthetische Fixtures
 
-    /// Baut eine minimale, gueltige PSID-Datei im Speicher.
-    ///
-    /// Aufbau nach SID-Dateiformat (alle Zahlen big-endian):
-    ///   0x00 "PSID" | 0x04 Version | 0x06 dataOffset | 0x08 loadAddress
-    ///   0x0A initAddress | 0x0C playAddress | 0x0E Anzahl Subtunes
-    ///   0x10 Startsubtune | 0x12 Speed-Bits | 0x16/0x36/0x56 je 32 Byte
-    ///   Latin-1-Text (Titel/Autor/Freigabe) | 0x76 Flags | … bis 0x7C.
-    /// Danach folgt der C64-Maschinencode; hier ein paar Fuellbytes, denn der
-    /// Parser verlangt einen nicht leeren Datenblock.
-    private func makeSidFixture(title: String = "Test Tune",
-                                author: String = "Test Author",
-                                released: String = "2026 Vicious Test",
-                                subtunes: Int = 1,
-                                payload: [UInt8] = [0x60, 0xEA, 0xEA, 0xEA]) -> Data {
-        var bytes = [UInt8](repeating: 0, count: 0x7C)
-
-        func putUInt16(_ value: Int, at offset: Int) {
-            bytes[offset] = UInt8((value >> 8) & 0xFF)
-            bytes[offset + 1] = UInt8(value & 0xFF)
-        }
-        // Textfelder sind 32 Byte lang und nullterminiert — deshalb hoechstens
-        // 31 Zeichen uebernehmen.
-        func putText(_ text: String, at offset: Int) {
-            let encoded = text.data(using: .isoLatin1) ?? Data()
-            for (index, byte) in encoded.prefix(31).enumerated() {
-                bytes[offset + index] = byte
-            }
-        }
-
-        for (index, byte) in Array("PSID".utf8).enumerated() { bytes[index] = byte }
-        putUInt16(2, at: 0x04)          // Header-Version 2 (keine Multi-SID-Felder)
-        putUInt16(0x7C, at: 0x06)       // Datenblock beginnt direkt hinter dem Header
-        putUInt16(0x1000, at: 0x08)     // loadAddress != 0 -> Binary ohne Vorsatz
-        putUInt16(0x1000, at: 0x0A)     // initAddress
-        putUInt16(0x1003, at: 0x0C)     // playAddress
-        putUInt16(subtunes, at: 0x0E)
-        putUInt16(1, at: 0x10)          // Startsubtune
-        putText(title, at: 0x16)
-        putText(author, at: 0x36)
-        putText(released, at: 0x56)
-        putUInt16(0x0014, at: 0x76)     // Flags: bevorzugtes Modell 6581
-
-        return Data(bytes) + Data(payload)
+    private func makeSidFixture(
+        title: String = "Test Tune",
+        author: String = "Test Author",
+        released: String = "2026 Vicious Test",
+        subtunes: Int = 1,
+        payload: [UInt8] = [0x60, 0xEA, 0xEA, 0xEA]
+    ) -> Data {
+        SIDFixtureBuilder.psid(
+            playAddress: 0x1003, songs: UInt16(subtunes), flags: 0x14,
+            title: title, author: author, info: released, program: payload)
     }
 
     /// Schreibt eine Fixture unter `relativePath` in `directory` (Ordner werden
     /// bei Bedarf angelegt).
     @discardableResult
-    private func writeFixture(_ relativePath: String,
-                              in directory: URL,
-                              title: String = "Test Tune",
-                              payload: [UInt8] = [0x60, 0xEA, 0xEA, 0xEA]) throws -> URL {
+    private func writeFixture(
+        _ relativePath: String,
+        in directory: URL,
+        title: String = "Test Tune",
+        payload: [UInt8] = [0x60, 0xEA, 0xEA, 0xEA]
+    ) throws -> URL {
         let url = directory.appendingPathComponent(relativePath)
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try makeSidFixture(title: title, payload: payload).write(to: url)
@@ -122,9 +93,11 @@ final class LibraryTests: XCTestCase {
     // Die Fixture muss durch den echten Parser gehen — sonst testen die
     // folgenden Tests nur sich selbst.
     func testFixtureIsAValidSidFile() throws {
-        let parsed = try SidParser.parse(data: makeSidFixture(title: "Cyber Test",
-                                                              author: "Jane Doe",
-                                                              subtunes: 3))
+        let parsed = try SidParser.parse(
+            data: makeSidFixture(
+                title: "Cyber Test",
+                author: "Jane Doe",
+                subtunes: 3))
         XCTAssertEqual(parsed.metadata.title, "Cyber Test")
         XCTAssertEqual(parsed.metadata.author, "Jane Doe")
         XCTAssertEqual(parsed.metadata.subtunesCount, 3)
@@ -138,15 +111,16 @@ final class LibraryTests: XCTestCase {
     func testScanFindsNestedFilesAndIgnoresEverythingElse() throws {
         try writeFixture("top.sid", in: root)
         try writeFixture("A/one.sid", in: root)
-        try writeFixture("A/B/two.SID", in: root)          // Grossschreibung zaehlt auch
+        try writeFixture("A/B/two.SID", in: root)  // Grossschreibung zaehlt auch
         try writeText("kein SID", to: "A/notes.txt", in: root)
-        try writeFixture(".hidden.sid", in: root)          // versteckte Datei
-        try writeFixture(".hiddenFolder/deep.sid", in: root) // versteckter Ordner
+        try writeFixture(".hidden.sid", in: root)  // versteckte Datei
+        try writeFixture(".hiddenFolder/deep.sid", in: root)  // versteckter Ordner
 
         let changes = try library.refresh()
 
-        XCTAssertEqual(library.entries.map(\.relativePath),
-                       ["A/B/two.SID", "A/one.sid", "top.sid"])
+        XCTAssertEqual(
+            library.entries.map(\.relativePath),
+            ["A/B/two.SID", "A/one.sid", "top.sid"])
         XCTAssertEqual(changes.added.count, 3)
         XCTAssertTrue(changes.removed.isEmpty)
         XCTAssertEqual(library.entry(withRelativePath: "A/one.sid")?.displayName, "one")
@@ -246,16 +220,18 @@ final class LibraryTests: XCTestCase {
 
         let report = try await LibraryImporter(library: library).importFolder(at: source)
 
-        XCTAssertEqual(report.imported.sorted(),
-                       ["Composer/Great/one.sid", "Composer/two.sid", "three.sid"])
+        XCTAssertEqual(
+            report.imported.sorted(),
+            ["Composer/Great/one.sid", "Composer/two.sid", "three.sid"])
         XCTAssertTrue(report.skipped.isEmpty)
         XCTAssertTrue(report.failed.isEmpty)
         XCTAssertFalse(report.wasCancelled)
         XCTAssertTrue(fm.fileExists(atPath: root.appendingPathComponent("Composer/Great/one.sid").path))
         XCTAssertFalse(fm.fileExists(atPath: root.appendingPathComponent("Composer/readme.txt").path))
         // Der Index kennt die neuen Dateien direkt nach dem Import.
-        XCTAssertEqual(library.entries.map(\.relativePath),
-                       ["Composer/Great/one.sid", "Composer/two.sid", "three.sid"])
+        XCTAssertEqual(
+            library.entries.map(\.relativePath),
+            ["Composer/Great/one.sid", "Composer/two.sid", "three.sid"])
     }
 
     func testImportReportsProgress() async throws {
@@ -337,9 +313,9 @@ final class LibraryTests: XCTestCase {
 
     func testFlatImportReadsDestinationDirectoryOncePerBatch() async throws {
         #if canImport(Darwin)
-        let counting = CountingFileManager()
+            let counting = CountingFileManager()
         #else
-        let counting = FileManager.default
+            let counting = FileManager.default
         #endif
         let countedLibrary = MusicLibrary(root: root, supportDirectory: support, fileManager: counting)
         var urls: [URL] = []
@@ -351,7 +327,7 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(first.imported.count, 200)
         XCTAssertTrue(first.failed.isEmpty)
         #if canImport(Darwin)
-        XCTAssertEqual(counting.directoryReads, 1)
+            XCTAssertEqual(counting.directoryReads, 1)
         #endif
 
         try writeFixture("tune-199.sid", in: source, title: "Changed")
@@ -359,31 +335,33 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(second.imported, ["tune-199-2.sid"])
         XCTAssertEqual(second.skipped.map(\.reason), [.duplicate])
         #if canImport(Darwin)
-        XCTAssertEqual(counting.directoryReads, 2, "Ein neuer Auftrag muss den Bestand neu lesen")
+            XCTAssertEqual(counting.directoryReads, 2, "Ein neuer Auftrag muss den Bestand neu lesen")
         #endif
     }
 
     // Foundation stellt diese Methode auf Linux in einer nicht überschreibbaren
     // Extension bereit. Dort bleibt der funktionale Importtest ohne Zählung aktiv.
     #if canImport(Darwin)
-    private final class CountingFileManager: FileManager, @unchecked Sendable {
-        private let counterLock = NSLock()
-        private var reads = 0
+        private final class CountingFileManager: FileManager, @unchecked Sendable {
+            private let counterLock = NSLock()
+            private var reads = 0
 
-        var directoryReads: Int {
-            counterLock.lock()
-            defer { counterLock.unlock() }
-            return reads
-        }
+            var directoryReads: Int {
+                counterLock.lock()
+                defer { counterLock.unlock() }
+                return reads
+            }
 
-        override func contentsOfDirectory(at url: URL, includingPropertiesForKeys keys: [URLResourceKey]?,
-                                          options mask: FileManager.DirectoryEnumerationOptions = []) throws -> [URL] {
-            counterLock.lock()
-            reads += 1
-            counterLock.unlock()
-            return try super.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
+            override func contentsOfDirectory(
+                at url: URL, includingPropertiesForKeys keys: [URLResourceKey]?,
+                options mask: FileManager.DirectoryEnumerationOptions = []
+            ) throws -> [URL] {
+                counterLock.lock()
+                reads += 1
+                counterLock.unlock()
+                return try super.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
+            }
         }
-    }
     #endif
 
     func testImportDoesNotTreatExternalVariantSymlinkAsDuplicate() async throws {
@@ -535,8 +513,9 @@ final class LibraryTests: XCTestCase {
         // Serialisierung liefe er sofort komplett durch.
         let second = Task.detached { try gatedLibrary.refresh() }
         try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertEqual(gatedFM.arrivalsAfterGate, 0,
-                       "Durchlauf B hat mitten in Durchlauf A gespeichert.")
+        XCTAssertEqual(
+            gatedFM.arrivalsAfterGate, 0,
+            "Durchlauf B hat mitten in Durchlauf A gespeichert.")
 
         gatedFM.release()
         _ = try await first.value
@@ -545,8 +524,9 @@ final class LibraryTests: XCTestCase {
         // Der neuere Stand gewinnt — im Speicher UND auf Platte.
         XCTAssertEqual(gatedLibrary.entries.map(\.relativePath), ["new.sid"])
         let reopened = MusicLibrary(root: gatedRoot, supportDirectory: gatedSupport, fileManager: fm)
-        XCTAssertEqual(reopened.entries.map(\.relativePath), ["new.sid"],
-                       "Der gespeicherte Index traegt den veralteten Stand.")
+        XCTAssertEqual(
+            reopened.entries.map(\.relativePath), ["new.sid"],
+            "Der gespeicherte Index traegt den veralteten Stand.")
     }
 
     // Ein unlesbarer Ast darf den Index NICHT durch ein halbes Ergebnis
@@ -571,15 +551,41 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(library.count, 2, "Ein gescheiterter Scan hat den Index geleert.")
     }
 
+    func testImportReportsAnIndexScanFailureSeparatelyFromCopiedFiles() async throws {
+        try skipIfRootIgnoresFilePermissions()
+        try writeFixture("known.sid", in: root)
+        try library.refresh()
+        let lastGoodIndex = try Data(contentsOf: library.indexFileURL)
+        let locked = root.appendingPathComponent("Locked", isDirectory: true)
+        try fm.createDirectory(at: locked, withIntermediateDirectories: false)
+        try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        defer { try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        try writeFixture("new.sid", in: source, payload: [0x60, 0x11])
+
+        let report = try await LibraryImporter(library: library).importFolder(at: source)
+
+        XCTAssertEqual(report.imported, ["new.sid"])
+        XCTAssertTrue(report.failed.isEmpty)
+        XCTAssertTrue(fm.fileExists(atPath: root.appendingPathComponent("new.sid").path))
+        XCTAssertEqual(library.entries.map(\.relativePath), ["known.sid"])
+        XCTAssertEqual(try Data(contentsOf: library.indexFileURL), lastGoodIndex)
+        guard case .failed(let reason) = report.indexRefresh else {
+            return XCTFail("Der Bericht enthält keinen fehlgeschlagenen Indexabgleich.")
+        }
+        let scan = try MusicLibrary.scanFolderAllowingPartialResults(root, fileManager: fm)
+        XCTAssertEqual(reason, try XCTUnwrap(scan.traversalError).message)
+    }
+
     // Die System-Inbox liegt auf iOS mitten in der Bibliothekswurzel. Was dort
     // liegt, ist Zwischenablage und darf nicht als regulaerer Titel erscheinen.
     func testScanSkipsExcludedTopLevelFolders() throws {
         let inboxRoot = base.appendingPathComponent("InboxLibrary")
         let inboxSupport = base.appendingPathComponent("InboxSupport")
-        let inboxLibrary = MusicLibrary(root: inboxRoot,
-                                        supportDirectory: inboxSupport,
-                                        fileManager: fm,
-                                        excludedFolderNames: [MusicLibraryLocation.inboxFolderName])
+        let inboxLibrary = MusicLibrary(
+            root: inboxRoot,
+            supportDirectory: inboxSupport,
+            fileManager: fm,
+            excludedFolderNames: [MusicLibraryLocation.inboxFolderName])
         try writeFixture("real.sid", in: inboxRoot)
         try writeFixture("Inbox/airdrop.sid", in: inboxRoot)
         // Gleicher Name TIEFER im Baum bleibt normaler Nutzerinhalt.
@@ -587,8 +593,9 @@ final class LibraryTests: XCTestCase {
 
         try inboxLibrary.refresh()
 
-        XCTAssertEqual(inboxLibrary.entries.map(\.relativePath),
-                       ["Composer/Inbox/deep.sid", "real.sid"])
+        XCTAssertEqual(
+            inboxLibrary.entries.map(\.relativePath),
+            ["Composer/Inbox/deep.sid", "real.sid"])
     }
 
     // MARK: - Fehlerpfade des Imports
@@ -659,20 +666,23 @@ final class LibraryTests: XCTestCase {
         let steps = progress.values
         XCTAssertEqual(steps.last?.completed, 1)
         XCTAssertEqual(steps.last?.total, 1)
-        XCTAssertFalse(steps.contains { $0.completed > $0.total },
-                       "Der Fortschritt hat mehr erledigte als vorhandene Auftraege gemeldet.")
+        XCTAssertFalse(
+            steps.contains { $0.completed > $0.total },
+            "Der Fortschritt hat mehr erledigte als vorhandene Auftraege gemeldet.")
     }
 
     // Ohne `LocalizedError` zeigte die Oberflaeche nur die generische
     // NSError-Bruecke statt des Grundes (Review-Fund 2026-08-07).
     func testImportErrorsCarryReadableDescriptions() {
         let source = LibraryImportError.sourceUnreadable("Sammlung")
-        XCTAssertTrue(source.localizedDescription.contains("Sammlung"),
-                      "Meldung ohne Ordnernamen: \(source.localizedDescription)")
+        XCTAssertTrue(
+            source.localizedDescription.contains("Sammlung"),
+            "Meldung ohne Ordnernamen: \(source.localizedDescription)")
 
         let destination = LibraryImportError.destinationUnavailable("Kein Platz auf dem Gerät")
-        XCTAssertTrue(destination.localizedDescription.contains("Kein Platz auf dem Gerät"),
-                      "Meldung ohne Klartext: \(destination.localizedDescription)")
+        XCTAssertTrue(
+            destination.localizedDescription.contains("Kein Platz auf dem Gerät"),
+            "Meldung ohne Klartext: \(destination.localizedDescription)")
     }
 
     // Fehlt die Bibliothekswurzel und laesst sie sich nicht anlegen, ist der
@@ -714,9 +724,10 @@ final class LibraryTests: XCTestCase {
 
         let cancelledRoot = base.appendingPathComponent("CancelledLibrary")
         let cancelledSupport = base.appendingPathComponent("CancelledSupport")
-        let cancelledLibrary = MusicLibrary(root: cancelledRoot,
-                                            supportDirectory: cancelledSupport,
-                                            fileManager: fm)
+        let cancelledLibrary = MusicLibrary(
+            root: cancelledRoot,
+            supportDirectory: cancelledSupport,
+            fileManager: fm)
         let importer = LibraryImporter(library: cancelledLibrary)
         let sourceFolder = source!
 
@@ -738,8 +749,9 @@ final class LibraryTests: XCTestCase {
         // gleicht zum Schluss immer den Index ab und schreibt ihn dabei auf
         // Platte. Ohne die Abbruchpruefung in der Enumeration liefe sie an —
         // die Indexdatei gaebe es dann.
-        XCTAssertFalse(fm.fileExists(atPath: cancelledLibrary.indexFileURL.path),
-                       "Der Import ist bis in die Kopierphase gelaufen, statt beim Zaehlen abzubrechen.")
+        XCTAssertFalse(
+            fm.fileExists(atPath: cancelledLibrary.indexFileURL.path),
+            "Der Import ist bis in die Kopierphase gelaufen, statt beim Zaehlen abzubrechen.")
     }
 
     // MARK: - Reset
@@ -765,10 +777,12 @@ final class LibraryTests: XCTestCase {
 
         // Fail-closed: nichts wurde halb weggeraeumt.
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
-        XCTAssertTrue(fm.fileExists(atPath: library.indexFileURL.path),
-                      "Der Index darf bei einem gescheiterten Reset nicht verschwinden.")
-        XCTAssertFalse(library.isEmpty,
-                       "Der In-Memory-Index darf bei einem gescheiterten Reset nicht geleert werden.")
+        XCTAssertTrue(
+            fm.fileExists(atPath: library.indexFileURL.path),
+            "Der Index darf bei einem gescheiterten Reset nicht verschwinden.")
+        XCTAssertFalse(
+            library.isEmpty,
+            "Der In-Memory-Index darf bei einem gescheiterten Reset nicht geleert werden.")
         XCTAssertTrue(fm.fileExists(atPath: root.appendingPathComponent("one.sid").path))
     }
 
@@ -780,9 +794,10 @@ final class LibraryTests: XCTestCase {
         let lockedParent = base.appendingPathComponent("LockedParent")
         let lockedRoot = lockedParent.appendingPathComponent("Library")
         let lockedSupport = base.appendingPathComponent("LockedSupport")
-        let lockedLibrary = MusicLibrary(root: lockedRoot,
-                                         supportDirectory: lockedSupport,
-                                         fileManager: fm)
+        let lockedLibrary = MusicLibrary(
+            root: lockedRoot,
+            supportDirectory: lockedSupport,
+            fileManager: fm)
         try writeFixture("one.sid", in: lockedRoot)
         try lockedLibrary.refresh()
         XCTAssertTrue(fm.fileExists(atPath: lockedLibrary.indexFileURL.path))
@@ -797,8 +812,9 @@ final class LibraryTests: XCTestCase {
         }
 
         XCTAssertThrowsError(try LibraryReset.run(library: lockedLibrary))
-        XCTAssertTrue(fm.fileExists(atPath: lockedLibrary.indexFileURL.path),
-                      "Der Index darf bei einem gescheiterten Reset nicht verschwinden.")
+        XCTAssertTrue(
+            fm.fileExists(atPath: lockedLibrary.indexFileURL.path),
+            "Der Index darf bei einem gescheiterten Reset nicht verschwinden.")
     }
 
     // Eine FEHLENDE Wurzel ist dagegen kein Fehler: nichts zu loeschen,
@@ -828,9 +844,10 @@ final class LibraryTests: XCTestCase {
 
         let report = try LibraryReset.run(library: library)
         XCTAssertEqual(report.removedFiles, 2)
-        XCTAssertEqual(report.removedTopLevelItems, 2)     // "Composer" und "two.sid"
-        XCTAssertEqual(report.removedSupportFiles.sorted(),
-                       [LibraryReset.cacheFileNames[0], MusicLibrary.defaultIndexFileName].sorted())
+        XCTAssertEqual(report.removedTopLevelItems, 2)  // "Composer" und "two.sid"
+        XCTAssertEqual(
+            report.removedSupportFiles.sorted(),
+            [LibraryReset.cacheFileNames[0], MusicLibrary.defaultIndexFileName].sorted())
         XCTAssertFalse(report.favoritesCleared)
         XCTAssertFalse(report.isEmpty)
 
@@ -913,14 +930,16 @@ final class LibraryTests: XCTestCase {
         try makeSidFixture().write(to: insideTarget)
         let linkFromOutside = outside.appendingPathComponent("zeigt-rein.sid")
         try fm.createSymbolicLink(at: linkFromOutside, withDestinationURL: insideTarget)
-        XCTAssertTrue(LibraryReset.isContained(linkFromOutside, in: root),
-                      "Ein Link auf eine Datei IN der Bibliothek zeigt aufgeloest dorthin")
+        XCTAssertTrue(
+            LibraryReset.isContained(linkFromOutside, in: root),
+            "Ein Link auf eine Datei IN der Bibliothek zeigt aufgeloest dorthin")
 
         // b) Der gefaehrliche Fall: Link liegt drinnen, Ziel liegt draussen.
         let linkFromInside = root.appendingPathComponent("zeigt-raus.sid")
         try fm.createSymbolicLink(at: linkFromInside, withDestinationURL: outsideFile)
-        XCTAssertFalse(LibraryReset.isContained(linkFromInside, in: root),
-                       "Ein Link aus der Bibliothek heraus darf NICHT als enthalten gelten")
+        XCTAssertFalse(
+            LibraryReset.isContained(linkFromInside, in: root),
+            "Ein Link aus der Bibliothek heraus darf NICHT als enthalten gelten")
 
         // Und der Reset loescht ihn folglich nicht, sondern verweigert die Arbeit,
         // statt am Link entlang in einen fremden Ordner zu greifen.
@@ -929,19 +948,22 @@ final class LibraryTests: XCTestCase {
                 return XCTFail("Falscher Fehlertyp: \(error)")
             }
         }
-        XCTAssertTrue(fm.fileExists(atPath: outsideFile.path),
-                      "Die fremde Zieldatei muss unangetastet bleiben")
+        XCTAssertTrue(
+            fm.fileExists(atPath: outsideFile.path),
+            "Die fremde Zieldatei muss unangetastet bleiben")
     }
 
     // MARK: - Kleine Helfer
 
     /// Wartet, bis `condition` zutrifft (hoechstens `timeout` Sekunden), ohne
     /// den Testthread zu blockieren. Schlaegt sonst mit `message` fehl.
-    private func waitUntil(_ message: String,
-                           timeout: TimeInterval = 10,
-                           file: StaticString = #filePath,
-                           line: UInt = #line,
-                           condition: () -> Bool) async throws {
+    private func waitUntil(
+        _ message: String,
+        timeout: TimeInterval = 10,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        condition: () -> Bool
+    ) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if condition() { return }
@@ -990,9 +1012,11 @@ final class LibraryTests: XCTestCase {
         /// Aus dem Test heraus: den angehaltenen Aufrufer weiterlaufen lassen.
         func release() { proceed.signal() }
 
-        override func createDirectory(at url: URL,
-                                      withIntermediateDirectories createIntermediates: Bool,
-                                      attributes: [FileAttributeKey: Any]? = nil) throws {
+        override func createDirectory(
+            at url: URL,
+            withIntermediateDirectories createIntermediates: Bool,
+            attributes: [FileAttributeKey: Any]? = nil
+        ) throws {
             stateLock.lock()
             let armed = isArmed
             let shouldGate = armed && !didGate
@@ -1005,9 +1029,10 @@ final class LibraryTests: XCTestCase {
             stateLock.unlock()
 
             if shouldGate { proceed.wait() }
-            try super.createDirectory(at: url,
-                                      withIntermediateDirectories: createIntermediates,
-                                      attributes: attributes)
+            try super.createDirectory(
+                at: url,
+                withIntermediateDirectories: createIntermediates,
+                attributes: attributes)
         }
     }
 
@@ -1060,8 +1085,16 @@ final class LibraryTests: XCTestCase {
         private let lock = NSLock()
         private var storage = false
         var value: Bool {
-            get { lock.lock(); defer { lock.unlock() }; return storage }
-            set { lock.lock(); storage = newValue; lock.unlock() }
+            get {
+                lock.lock()
+                defer { lock.unlock() }
+                return storage
+            }
+            set {
+                lock.lock()
+                storage = newValue
+                lock.unlock()
+            }
         }
     }
 }

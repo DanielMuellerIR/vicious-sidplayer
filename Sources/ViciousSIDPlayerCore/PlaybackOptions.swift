@@ -8,8 +8,10 @@ public enum PlaybackOptionError: Error, LocalizedError, Sendable {
     case invalidDuration, invalidSettings
     public var errorDescription: String? {
         switch self {
-        case .invalidDuration: return NSLocalizedString("Ungültige Dauer. Sekunden oder m:ss verwenden.", comment: "")
-        case .invalidSettings: return NSLocalizedString("Wiedergabeeinstellungen sind nicht lesbar. Die vorhandenen Daten bleiben erhalten.", comment: "")
+        case .invalidDuration: return CoreLocalization.string("Ungültige Dauer. Sekunden oder m:ss verwenden.")
+        case .invalidSettings:
+            return CoreLocalization.string(
+                "Wiedergabeeinstellungen sind nicht lesbar. Die vorhandenen Daten bleiben erhalten.")
         }
     }
 }
@@ -25,11 +27,15 @@ public enum PlaybackDurationInput {
         if text.isEmpty { return nil }
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
         let seconds: Double?
-        if parts.count == 1 { seconds = Double(text) }
-        else if parts.count == 2, let minutes = Double(parts[0]), let rest = Double(parts[1]),
-                minutes.rounded() == minutes, minutes >= 0, rest >= 0, rest < 60 {
+        if parts.count == 1 {
+            seconds = Double(text)
+        } else if parts.count == 2, let minutes = Double(parts[0]), let rest = Double(parts[1]),
+            minutes.rounded() == minutes, minutes >= 0, rest >= 0, rest < 60
+        {
             seconds = minutes * 60 + rest
-        } else { seconds = nil }
+        } else {
+            seconds = nil
+        }
         guard let seconds, seconds.isFinite, seconds > 0, maximum.isFinite, maximum > 0, seconds <= maximum else {
             throw PlaybackOptionError.invalidDuration
         }
@@ -47,7 +53,8 @@ public struct PlaybackSettingsDocument: Codable, Equatable, Sendable {
 
     public static func endTimeKey(md5: String, subtune: Int) -> String? {
         guard md5.count == 32, md5.unicodeScalars.allSatisfy({ "0123456789abcdefABCDEF".unicodeScalars.contains($0) }),
-              (0..<256).contains(subtune) else { return nil }
+            (0..<256).contains(subtune)
+        else { return nil }
         return "\(md5.lowercased()):\(subtune)"
     }
     public func endTime(md5: String?, subtune: Int) -> Double? {
@@ -56,18 +63,23 @@ public struct PlaybackSettingsDocument: Codable, Equatable, Sendable {
     }
     public mutating func setEndTime(_ seconds: Double?, md5: String, subtune: Int) throws {
         guard let key = Self.endTimeKey(md5: md5, subtune: subtune),
-              seconds == nil || seconds!.isFinite && seconds! > 0 && seconds! <= WavRenderer.maximumDurationSeconds else {
+            seconds == nil || seconds!.isFinite && seconds! > 0 && seconds! <= WavRenderer.maximumDurationSeconds
+        else {
             throw PlaybackOptionError.invalidSettings
         }
         endTimes[key] = seconds
     }
     public func validated() throws -> Self {
-        guard version == 1, fadeOutSeconds.isFinite, (0...30).contains(fadeOutSeconds), (1...180).contains(sleepMinutes),
-              endTimes.allSatisfy({ key, value in
-                  let parts = key.split(separator: ":", omittingEmptySubsequences: false)
-                  guard parts.count == 2, let sub = Int(parts[1]), Self.endTimeKey(md5: String(parts[0]), subtune: sub) == key else { return false }
-                  return value.isFinite && value > 0 && value <= WavRenderer.maximumDurationSeconds
-              }) else { throw PlaybackOptionError.invalidSettings }
+        guard version == 1, fadeOutSeconds.isFinite, (0...30).contains(fadeOutSeconds),
+            (1...180).contains(sleepMinutes),
+            endTimes.allSatisfy({ key, value in
+                let parts = key.split(separator: ":", omittingEmptySubsequences: false)
+                guard parts.count == 2, let sub = Int(parts[1]),
+                    Self.endTimeKey(md5: String(parts[0]), subtune: sub) == key
+                else { return false }
+                return value.isFinite && value > 0 && value <= WavRenderer.maximumDurationSeconds
+            })
+        else { throw PlaybackOptionError.invalidSettings }
         return self
     }
 }
@@ -117,19 +129,26 @@ public enum PlaybackCompletionAction: Equatable, Sendable {
 }
 
 public enum PlaybackCompletionPolicy {
-    public static func action(isPlaying: Bool, elapsed: Double, duration: Double, currentSubtune: Int, subtuneCount: Int,
-                              entry: ListeningEntry?, autoNext: Bool, repeatMode: PlaybackRepeatMode,
-                              hasExplicitEnd: Bool = false, stopAfterSubtune: Bool = false,
-                              loopEnabled: Bool = false) -> PlaybackCompletionAction? {
+    public static func action(
+        isPlaying: Bool, elapsed: Double, duration: Double, currentSubtune: Int, subtuneCount: Int,
+        entry: ListeningEntry?, autoNext: Bool, repeatMode: PlaybackRepeatMode,
+        hasExplicitEnd: Bool = false, stopAfterSubtune: Bool = false,
+        loopEnabled: Bool = false
+    ) -> PlaybackCompletionAction? {
         guard !loopEnabled, isPlaying, elapsed.isFinite, duration.isFinite, duration >= 0, elapsed >= duration,
-              autoNext || repeatMode != .off || hasExplicitEnd || stopAfterSubtune else { return nil }
+            autoNext || repeatMode != .off || hasExplicitEnd || stopAfterSubtune
+        else { return nil }
         if stopAfterSubtune || subtuneCount <= 0 { return .stop }
         switch repeatMode {
         case .subtune: return .subtune(max(0, min(subtuneCount - 1, currentSubtune)))
         case .file: return .subtune(currentSubtune >= 0 && currentSubtune < subtuneCount - 1 ? currentSubtune + 1 : 0)
         case .off, .sequence:
             guard autoNext || repeatMode == .sequence else { return .stop }
-            if let next = ListeningPlaybackPolicy.nextSubtune(entry: entry, current: currentSubtune, count: subtuneCount) { return .subtune(next) }
+            if let next = ListeningPlaybackPolicy.nextSubtune(
+                entry: entry, current: currentSubtune, count: subtuneCount)
+            {
+                return .subtune(next)
+            }
             return .advanceEntry(repeatSequence: repeatMode == .sequence)
         }
     }

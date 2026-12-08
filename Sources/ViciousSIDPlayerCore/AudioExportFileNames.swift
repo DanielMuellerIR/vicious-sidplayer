@@ -1,7 +1,9 @@
 import Foundation
 
 public enum AudioExportFileNames {
-    public static func names(for titles: [String], existing: Set<String> = [], format: AudioExportFormat = .wav) -> [String] {
+    public static func names(for titles: [String], existing: Set<String> = [], format: AudioExportFormat = .wav)
+        -> [String]
+    {
         var used = Set(existing.map(key))
         var nextNumber: [String: Int] = [:]
         return titles.map { title in
@@ -26,7 +28,8 @@ public enum AudioExportFileNames {
 
     private static func safeBase(_ value: String) -> String {
         let forbidden = CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "<>:\"/\\|?*"))
-        let cleaned = String(String.UnicodeScalarView(value.unicodeScalars.map { forbidden.contains($0) ? UnicodeScalar(95)! : $0 }))
+        let cleaned = String(
+            String.UnicodeScalarView(value.unicodeScalars.map { forbidden.contains($0) ? UnicodeScalar(95)! : $0 }))
         let trimmed = cleaned.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ".")))
         var result = ""
         for character in trimmed {

@@ -84,10 +84,10 @@ fi
 # vollkommen sauber aus. Frueher schaute hier nur `git ls-files` nach, also
 # ausgerechnet an der Stelle, an der nichts mehr zu finden ist.
 #
-# Die Pruefung selbst steht in `publish-lib.sh`, damit der Test in
+# Die Pruefung selbst steht in `scripts/publish-lib.sh`, damit der Test in
 # `Tests/publish-history-filter.sh` denselben Code laufen laesst und nicht eine
 # eigene Kopie davon.
-source "$(dirname "$0")/publish-lib.sh"
+source "$(dirname "$0")/scripts/publish-lib.sh"
 
 FORBIDDEN_NOW="$(forbidden_paths_now)"
 if [[ -n "$FORBIDDEN_NOW" ]]; then
@@ -114,8 +114,7 @@ fi
 # `--notarize` ein Image an genau diesem Pfad ab, und ein liegengebliebenes
 # Image der Vorversion sieht von aussen identisch aus. Beides waere frueher
 # unter dem aktuellen Tag hochgeladen worden, obwohl das Projekt ausschliesslich
-# doppelt notarisierte, versionsgleiche Artefakte zusagt (Review-Fund
-# 2026-08-20).
+# doppelt notarisierte, versionsgleiche Artefakte zusagt.
 #
 # Geprueft wird deshalb dreierlei: Notary-Ticket am Image, Gatekeeper-Akzeptanz
 # und — im geoeffneten Image — Version und eigenes Ticket der enthaltenen App.
@@ -212,7 +211,7 @@ if [[ "$DO_RELEASE" == "1" ]]; then
     # Ein schon vorhandener Tag wurde bisher blind weitergereicht. Zeigt er auf
     # einen aelteren Commit, haengt am Ende das frische DMG (per `--clobber`) am
     # Release eines alten Quellstands — Quelle und Auslieferung liefen dauerhaft
-    # auseinander (Review-Fund 2026-08-20).
+    # auseinander.
     # Den oben gegen HEAD geprueften refs/heads-Commit beibehalten: Ein
     # gleichnamiger Tag darf die Quelle des Release-Tags nicht veraendern.
     # Vollstaendig qualifiziert pruefen: Ein Branch desselben Namens loeste den

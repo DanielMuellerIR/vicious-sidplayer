@@ -6,7 +6,6 @@ import fcntl
 import hashlib
 import io
 import json
-import os
 from pathlib import Path
 import sys
 import tarfile
@@ -34,9 +33,16 @@ class UpdateTests(unittest.TestCase):
         self.public = base64.b64encode(self.key.public_key().public_bytes_raw()) + b"\n"
         (self.bundle / "update-public-key.txt").write_bytes(self.public)
         self.updater = Updater(self.bundle)
-        self.data = dict(schema=1, product="vicious-sid-player", arch="x86_64", version="1.0.1",
-                         url=f"https://github.com/{REPOSITORY}/releases/download/v1.0.1/vicious-sid-player-1.0.1-linux-x86_64.tar.gz",
-                         sha256="0" * 64, size=100, notes="Reference release")
+        self.data = dict(
+            schema=1,
+            product="vicious-sid-player",
+            arch="x86_64",
+            version="1.0.1",
+            url=f"https://github.com/{REPOSITORY}/releases/download/v1.0.1/vicious-sid-player-1.0.1-linux-x86_64.tar.gz",
+            sha256="0" * 64,
+            size=100,
+            notes="Reference release",
+        )
         self.machine = patch("vicious_sid.update.platform.machine", return_value="x86_64")
         self.machine.start()
 
@@ -51,8 +57,11 @@ class UpdateTests(unittest.TestCase):
     def test_signature_and_newer_version(self):
         raw, signature = self.signed()
         self.assertEqual(self.updater.verify_manifest(raw, signature), self.data)
-        for payload, sig in [(raw + b" ", signature), (raw, b"invalid"),
-                             (raw, base64.b64encode(Ed25519PrivateKey.generate().sign(raw)))]:
+        for payload, sig in [
+            (raw + b" ", signature),
+            (raw, b"invalid"),
+            (raw, base64.b64encode(Ed25519PrivateKey.generate().sign(raw))),
+        ]:
             with self.assertRaises(UpdateError):
                 self.updater.verify_manifest(payload, sig)
         with patch.object(self.updater, "fetch_manifest", return_value=self.data):
@@ -61,10 +70,16 @@ class UpdateTests(unittest.TestCase):
             self.assertIsNone(self.updater.check())
 
     def test_signed_wrong_platform_source_and_invalid_metadata(self):
-        for key, value in [("product", "another-app"), ("arch", "aarch64"),
-                           ("url", "https://example.com/archive"), ("size", True),
-                           ("size", 2 ** 40), ("sha256", "invalid"),
-                           ("version", "1.0.1-rc"), ("notes", ["wrong type"])]:
+        for key, value in [
+            ("product", "another-app"),
+            ("arch", "aarch64"),
+            ("url", "https://example.com/archive"),
+            ("size", True),
+            ("size", 2**40),
+            ("sha256", "invalid"),
+            ("version", "1.0.1-rc"),
+            ("notes", ["wrong type"]),
+        ]:
             with self.subTest(key=key, value=value), self.assertRaises(UpdateError):
                 self.updater.verify_manifest(*self.signed(dict(self.data, **{key: value})))
 
@@ -81,12 +96,14 @@ class UpdateTests(unittest.TestCase):
         return target
 
     def test_traversal_links_devices_and_duplicate_paths_rejected(self):
-        for name, kind in [("../outside", tarfile.REGTYPE),
-                           ("vicious-sid-player-linux/../../outside", tarfile.REGTYPE),
-                           ("/absolute", tarfile.REGTYPE),
-                           ("vicious-sid-player-linux/link", tarfile.SYMTYPE),
-                           ("vicious-sid-player-linux/hardlink", tarfile.LNKTYPE),
-                           ("vicious-sid-player-linux/fifo", tarfile.FIFOTYPE)]:
+        for name, kind in [
+            ("../outside", tarfile.REGTYPE),
+            ("vicious-sid-player-linux/../../outside", tarfile.REGTYPE),
+            ("/absolute", tarfile.REGTYPE),
+            ("vicious-sid-player-linux/link", tarfile.SYMTYPE),
+            ("vicious-sid-player-linux/hardlink", tarfile.LNKTYPE),
+            ("vicious-sid-player-linux/fifo", tarfile.FIFOTYPE),
+        ]:
             with self.subTest(name=name), tempfile.TemporaryDirectory() as output:
                 with self.assertRaises(UpdateError):
                     self.updater.extract(self.archive([(name, b"", kind)]), Path(output))
@@ -108,8 +125,10 @@ class UpdateTests(unittest.TestCase):
         with patch.object(self.updater, "check", return_value=dict(self.data, sha256="1" * 64)):
             with self.assertRaises(UpdateError):
                 self.updater.install(self.data)
-        with patch.object(self.updater, "check", return_value=self.data), \
-                patch.object(self.updater, "download", side_effect=OSError("fixture")):
+        with (
+            patch.object(self.updater, "check", return_value=self.data),
+            patch.object(self.updater, "download", side_effect=OSError("fixture")),
+        ):
             with self.assertRaises(OSError):
                 self.updater.install(self.data)
         cancelled = Updater(self.bundle, cancel=lambda: True)
@@ -118,18 +137,26 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(self.current.resolve(), self.bundle)
 
     def test_complete_authenticated_install_and_digest_failure(self):
-        archive = self.archive([
-            ("vicious-sid-player-linux/VERSION", b"1.0.1\n", tarfile.REGTYPE),
-            ("vicious-sid-player-linux/update-public-key.txt", self.public, tarfile.REGTYPE),
-            ("vicious-sid-player-linux/bin/vicious-sid-desktop-engine",
-             b'#!/bin/sh\nprintf \'%s\\n\' \'{"event":"ready"}\'\n', tarfile.REGTYPE),
-        ])
-        data = dict(self.data, size=archive.stat().st_size,
-                    sha256=hashlib.sha256(archive.read_bytes()).hexdigest())
+        archive = self.archive(
+            [
+                ("vicious-sid-player-linux/VERSION", b"1.0.1\n", tarfile.REGTYPE),
+                ("vicious-sid-player-linux/update-public-key.txt", self.public, tarfile.REGTYPE),
+                (
+                    "vicious-sid-player-linux/bin/vicious-sid-desktop-engine",
+                    b"#!/bin/sh\nprintf '%s\\n' '{\"event\":\"ready\"}'\n",
+                    tarfile.REGTYPE,
+                ),
+            ]
+        )
+        data = dict(
+            self.data,
+            size=archive.stat().st_size,
+            sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
+        )
         # Kleiner eigener Installer als Nachweis, dass ausschließlich der alte
         # lokale Installer mit genau dem verifizierten Paket aufgerufen wird.
-        (self.bundle / "install.py").write_text('''from pathlib import Path
-def install(source, prefix):
+        (self.bundle / "install.py").write_text("""from pathlib import Path
+def install_with_update_lock(source, prefix):
     assert (source / 'VERSION').read_text().strip() == '1.0.1'
     root = prefix / 'share/vicious-sid-player'
     target = root / 'versions/1.0.1-fixture'
@@ -137,14 +164,16 @@ def install(source, prefix):
     replacement = root / '.current-fixture'
     replacement.symlink_to(target.relative_to(root))
     replacement.replace(root / 'current')
-''')
+""")
 
         def download(url, destination, limit):
             Path(destination).write_bytes(archive.read_bytes())
             return archive.stat().st_size
 
-        with patch.object(self.updater, "check", return_value=data), \
-                patch.object(self.updater, "download", side_effect=download):
+        with (
+            patch.object(self.updater, "check", return_value=data),
+            patch.object(self.updater, "download", side_effect=download),
+        ):
             with patch.dict(data, sha256="0" * 64):
                 with self.assertRaises(UpdateError):
                     self.updater.install(data)

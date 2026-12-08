@@ -19,7 +19,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from .widgets import Segments, icon, label, tool
-from .window import clock, line, row_widget
+from .playtime import playtime_text
+from .layout import line, row_widget
 
 
 class PlayerDialog(QDialog):
@@ -66,9 +67,7 @@ class SettingsDialog(PlayerDialog):
         self.resize(480, min(740, QApplication.primaryScreen().availableGeometry().height() - 80))
         self.layout.addWidget(label("Erscheinungsbild", 13, True))
         modes = ["auto", "light", "dark"]
-        theme = Segments(
-            ["Automatisch", "Hell", "Dunkel"], lambda i: self.change_theme(modes[i])
-        )
+        theme = Segments(["Automatisch", "Hell", "Dunkel"], lambda i: self.change_theme(modes[i]))
         theme.select(modes.index(window.settings.get("theme", "auto")))
         self.layout.addWidget(theme)
         self.text(
@@ -100,7 +99,9 @@ class SettingsDialog(PlayerDialog):
         automatic.setChecked(window.settings.get("automaticUpdates", True))
         automatic.toggled.connect(lambda value: window.change_setting("automaticUpdates", value))
         self.layout.addWidget(automatic)
-        self.text("Prüft höchstens einmal täglich über GitHub Pages. Installiert wird erst nach deiner Bestätigung.")
+        self.text(
+            "Prüft höchstens einmal täglich über GitHub Pages. Installiert wird erst nach deiner Bestätigung."
+        )
         for key, title, description, directory in [
             (
                 "root",
@@ -137,9 +138,7 @@ class SettingsDialog(PlayerDialog):
             r.addWidget(choose)
             if not directory:
                 reset = QPushButton("Automatisch")
-                reset.clicked.connect(
-                    lambda checked=False, k=key, p=path: self.reset(k, p)
-                )
+                reset.clicked.connect(lambda checked=False, k=key, p=path: self.reset(k, p))
                 r.addWidget(reset)
             else:
                 rescan = QPushButton("Abgleichen")
@@ -157,9 +156,7 @@ class SettingsDialog(PlayerDialog):
 
     def choose(self, key, field, directory):
         value = (
-            QFileDialog.getExistingDirectory(
-                self, "Autoplay-Ordner wählen", field.text()
-            )
+            QFileDialog.getExistingDirectory(self, "Autoplay-Ordner wählen", field.text())
             if directory
             else QFileDialog.getOpenFileName(
                 self,
@@ -186,9 +183,7 @@ class PlaybackDialog(PlayerDialog):
         self.repeat.addItems(["Aus", "Subtune", "Datei", "Hörfolge"])
         modes = ["off", "subtune", "file", "sequence"]
         self.repeat.setCurrentIndex(modes.index(doc.get("repeatMode", "off")))
-        self.repeat.currentIndexChanged.connect(
-            lambda i: self.send("repeat", value=modes[i])
-        )
+        self.repeat.currentIndexChanged.connect(lambda i: self.send("repeat", value=modes[i]))
         form.addRow("Wiederholen", self.repeat)
         self.fade = QSpinBox()
         self.fade.setRange(0, 30)
@@ -207,15 +202,24 @@ class PlaybackDialog(PlayerDialog):
         self.end_time.setPlaceholderText("Sekunden oder m:ss")
         self.end_time.setAccessibleName("Eigene Endzeit")
         r.addWidget(self.end_time)
-        target = dict(window.state.get("personalReference") or {})
+        reference = window.state.get("personalReference")
+        target = dict(reference) if reference else None
+        self.end_time.setEnabled(target is not None)
         title = window.state.get("title", "")
         apply = QPushButton("Übernehmen")
-        apply.clicked.connect(lambda: self.send("endTime", value=self.end_time.text(), reference=target, title=title))
+        apply.setEnabled(target is not None)
+        apply.clicked.connect(
+            lambda: self.send("endTime", value=self.end_time.text(), reference=target, title=title)
+        )
         r.addWidget(apply)
         self.layout.addWidget(row)
         default = QPushButton("Vorgabe verwenden")
+        default.setEnabled(target is not None)
         default.clicked.connect(
-            lambda: (self.end_time.clear(), self.send("endTime", value="", reference=target, title=title))
+            lambda: (
+                self.end_time.clear(),
+                self.send("endTime", value="", reference=target, title=title),
+            )
         )
         self.layout.addWidget(default, alignment=Qt.AlignmentFlag.AlignLeft)
         self.text(
@@ -240,15 +244,13 @@ class PlaybackDialog(PlayerDialog):
         cancel = QPushButton("Timer abbrechen")
         cancel.clicked.connect(lambda: self.send("sleepCancel"))
         self.layout.addWidget(cancel, alignment=Qt.AlignmentFlag.AlignLeft)
-        self.text(
-            "Repeat und gewählte Endaktionen gelten auch bei ausgeschaltetem Auto Next."
-        )
+        self.text("Repeat und gewählte Endaktionen gelten auch bei ausgeschaltetem Auto Next.")
         self.done_button()
         self.refresh(window.state)
 
     def refresh(self, state):
         self.status.setText(
-            "Noch " + clock(state["remainingSleep"])
+            "Noch " + playtime_text(state, "remainingSleep")
             if state.get("sleepActive")
             else "Stoppt am Ende des aktuellen Subtunes."
             if state.get("stopAfter")
@@ -268,9 +270,7 @@ class MixDialog(PlayerDialog):
             group = QGroupBox(f"SID {number + 1} · {chip['model']}")
             v = QVBoxLayout(group)
             mute = QCheckBox("Chip stumm")
-            mute.toggled.connect(
-                lambda checked, c=number: self.send("chipMute", chip=c)
-            )
+            mute.toggled.connect(lambda checked, c=number: self.send("chipMute", chip=c))
             self.chip_boxes.append((number, mute))
             v.addWidget(mute)
             row, r = row_widget(12)
@@ -286,9 +286,7 @@ class MixDialog(PlayerDialog):
                 )
                 solo = QPushButton("Solo")
                 solo.setCheckable(True)
-                solo.clicked.connect(
-                    lambda checked=False, c=channel: self.send("solo", channel=c)
-                )
+                solo.clicked.connect(lambda checked=False, c=channel: self.send("solo", channel=c))
                 b.addWidget(muted)
                 b.addWidget(solo)
                 column.addWidget(buttons)
@@ -299,9 +297,7 @@ class MixDialog(PlayerDialog):
         clear = QPushButton("Solos aufheben")
         clear.clicked.connect(lambda: self.send("clearSolos"))
         self.layout.addWidget(clear)
-        self.text(
-            "Mehrere Solos wirken gemeinsam. Stimmen- und Chip-Mute haben Vorrang."
-        )
+        self.text("Mehrere Solos wirken gemeinsam. Stimmen- und Chip-Mute haben Vorrang.")
         self.done_button()
         self.refresh(window.state)
 
@@ -315,9 +311,7 @@ class MixDialog(PlayerDialog):
             muted.setIcon(
                 icon(
                     "mute" if is_muted else "sound",
-                    "#ff453a"
-                    if is_muted
-                    else self.window.colors["traces"][channel % 3],
+                    "#ff453a" if is_muted else self.window.colors["traces"][channel % 3],
                 )
             )
             solo.setChecked(channel in state.get("solos", []))
@@ -350,15 +344,12 @@ class ExportDialog(PlayerDialog):
         self.items = QListWidget()
         self.items.setMinimumHeight(180)
         self.items.itemChanged.connect(
-            lambda item: self.send(
-                "exportSelect", id=item.data(Qt.ItemDataRole.UserRole)
-            )
+            lambda item: self.send("exportSelect", id=item.data(Qt.ItemDataRole.UserRole))
         )
         self.layout.addWidget(self.items)
         self.slice = QCheckBox("A/B-Ausschnitt verwenden")
         self.slice.setEnabled(
-            window.state.get("loopA") is not None
-            and window.state.get("loopB") is not None
+            window.state.get("loopA") is not None and window.state.get("loopB") is not None
         )
         self.slice.toggled.connect(
             lambda enabled: (
@@ -471,9 +462,7 @@ class CollectionDialog(PlayerDialog):
             check = QCheckBox(title)
             check.setChecked(key != "history")
             check.toggled.connect(
-                lambda checked, area=key: self.send(
-                    "collectionArea", area=area, enabled=checked
-                )
+                lambda checked, area=key: self.send("collectionArea", area=area, enabled=checked)
             )
             self.areas[key] = check
             self.layout.addWidget(check)
@@ -495,12 +484,8 @@ class CollectionDialog(PlayerDialog):
         self.results.setMinimumHeight(130)
         self.results.itemChanged.connect(self.check_result)
         self.layout.addWidget(self.results)
-        self.skip = QCheckBox(
-            "Nicht zugeordnete Favoriten- und Listeneinträge auslassen"
-        )
-        self.skip.toggled.connect(
-            lambda checked: self.send("collectionSkipped", enabled=checked)
-        )
+        self.skip = QCheckBox("Nicht zugeordnete Favoriten- und Listeneinträge auslassen")
+        self.skip.toggled.connect(lambda checked: self.send("collectionSkipped", enabled=checked))
         self.layout.addWidget(self.skip)
         self.apply = QPushButton("Ausgewählte Daten zusammenführen")
         self.apply.setEnabled(False)
@@ -556,9 +541,7 @@ class CollectionDialog(PlayerDialog):
             if issue.get("checkable"):
                 item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
                 item.setCheckState(
-                    Qt.CheckState.Checked
-                    if issue.get("selected")
-                    else Qt.CheckState.Unchecked
+                    Qt.CheckState.Checked if issue.get("selected") else Qt.CheckState.Unchecked
                 )
             self.results.addItem(item)
         self.results.blockSignals(False)
@@ -604,9 +587,7 @@ class CollectionDialog(PlayerDialog):
         if issue.get("kind") == "repair":
             self.send("auditSelect", id=issue["id"], enabled=enabled)
         else:
-            self.send(
-                "collectionAcceptPath", reference=issue["reference"], enabled=enabled
-            )
+            self.send("collectionAcceptPath", reference=issue["reference"], enabled=enabled)
 
     def closeEvent(self, event):
         self.send("auditCancel")

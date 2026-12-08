@@ -2,6 +2,7 @@
 """Benutzerinstallation mit unveränderlichen Versionen und atomarem Zeigerwechsel."""
 
 import argparse
+import fcntl
 import hashlib
 import os
 from pathlib import Path
@@ -12,10 +13,24 @@ import tempfile
 
 
 def install(source, prefix):
-    source = source.resolve()
     prefix = prefix.resolve()
     if prefix in (Path("/"), Path.home()):
         raise ValueError("Ein eigener Installationspräfix ist erforderlich.")
+    root = prefix / "share/vicious-sid-player"
+    if root.is_relative_to(source.resolve()):
+        raise ValueError("Das Installationsziel darf nicht im Build liegen.")
+    root.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(root / ".update-lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        install_with_update_lock(source, prefix)
+    finally:
+        os.close(descriptor)
+
+
+def install_with_update_lock(source, prefix):
+    source = source.resolve()
+    prefix = prefix.resolve()
     for name in [
         "vicious-sid-player",
         "bin/vicious-sid-desktop-engine",
@@ -32,14 +47,35 @@ def install(source, prefix):
         os.environ,
         PYTHONPATH=str(source / "python") + ":" + str(source / "ui"),
         PYTHONDONTWRITEBYTECODE="1",
+        PYTHONNOUSERSITE="1",
+        QT_PLUGIN_PATH=str(source / "python/PySide6/Qt/plugins"),
     )
     subprocess.run(
         [
             "python3",
             "-c",
-            "from vicious_sid.window import PlayerWindow; from PySide6.QtDBus import QDBusConnection; from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey",
+            """
+from pathlib import Path
+import sys
+import _cffi_backend
+import PySide6.QtDBus
+import cryptography.hazmat.primitives.asymmetric.ed25519
+import vicious_sid.window
+
+source = Path(sys.argv[1])
+for module, directory in (
+    (vicious_sid.window, "ui"),
+    (PySide6.QtDBus, "python"),
+    (cryptography.hazmat.primitives.asymmetric.ed25519, "python"),
+    (_cffi_backend, "python"),
+):
+    if not Path(module.__file__).resolve().is_relative_to(source / directory):
+        raise ImportError(f"{module.__name__} fehlt im Installationspaket.")
+""",
+            str(source),
         ],
         env=env,
+        cwd=source,
         check=True,
     )
     digest = hashlib.sha256()
@@ -110,9 +146,7 @@ def install(source, prefix):
         binary_dir.mkdir(parents=True, exist_ok=True)
         launcher = binary_dir / "vicious-sid-player"
         if launcher.exists() and not launcher.is_symlink():
-            raise ValueError(
-                "Ein vorhandener fremder Starter wird nicht überschrieben."
-            )
+            raise ValueError("Ein vorhandener fremder Starter wird nicht überschrieben.")
         put_link(current, target.relative_to(root))
         put_link(launcher, current / "vicious-sid-player")
         applications = prefix / "share/applications"

@@ -10,6 +10,8 @@
 		AA00000000000000000060 /* PersonalCollectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000000000000000061 /* PersonalCollectionView.swift */; };
 		AA00000000000000000042 /* ViciousSIDPlayerCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000041 /* ViciousSIDPlayerCore */; };
 		AA00000000000000000043 /* ViciousSIDPlayerCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000044 /* ViciousSIDPlayerCore */; };
+		AA00000000000000000046 /* ViciousSIDPlayerUI in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000045 /* ViciousSIDPlayerUI */; };
+		AA00000000000000000048 /* ViciousSIDTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = AA00000000000000000047 /* ViciousSIDTestSupport */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,6 +63,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA00000000000000000042 /* ViciousSIDPlayerCore in Frameworks */,
+				AA00000000000000000046 /* ViciousSIDPlayerUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -69,6 +72,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA00000000000000000043 /* ViciousSIDPlayerCore in Frameworks */,
+				AA00000000000000000048 /* ViciousSIDTestSupport in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -124,6 +128,7 @@
 			name = ViciousSIDPlayer;
 			packageProductDependencies = (
 				AA00000000000000000041 /* ViciousSIDPlayerCore */,
+				AA00000000000000000045 /* ViciousSIDPlayerUI */,
 			);
 			productName = ViciousSIDPlayer;
 			productReference = AA00000000000000000011 /* ViciousSIDPlayer.app */;
@@ -148,6 +153,7 @@
 			name = ViciousSIDPlayerTests;
 			packageProductDependencies = (
 				AA00000000000000000044 /* ViciousSIDPlayerCore */,
+				AA00000000000000000047 /* ViciousSIDTestSupport */,
 			);
 			productName = ViciousSIDPlayerTests;
 			productReference = AA00000000000000000021 /* ViciousSIDPlayerTests.xctest */;
@@ -255,7 +261,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.9.56;
+				MARKETING_VERSION = 1.9.63;
 				PRODUCT_BUNDLE_IDENTIFIER = com.viben.ViciousSIDPlayer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -278,7 +284,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.9.56;
+				MARKETING_VERSION = 1.9.63;
 				PRODUCT_BUNDLE_IDENTIFIER = com.viben.ViciousSIDPlayer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -293,7 +299,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.9.56;
+				MARKETING_VERSION = 1.9.63;
 				PRODUCT_BUNDLE_IDENTIFIER = com.viben.ViciousSIDPlayer.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -309,7 +315,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.9.56;
+				MARKETING_VERSION = 1.9.63;
 				PRODUCT_BUNDLE_IDENTIFIER = com.viben.ViciousSIDPlayer.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -419,6 +425,14 @@
 		AA00000000000000000044 /* ViciousSIDPlayerCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ViciousSIDPlayerCore;
+		};
+		AA00000000000000000045 /* ViciousSIDPlayerUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ViciousSIDPlayerUI;
+		};
+		AA00000000000000000047 /* ViciousSIDTestSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ViciousSIDTestSupport;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

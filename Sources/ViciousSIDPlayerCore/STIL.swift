@@ -55,9 +55,11 @@ public struct STILEntry: Sendable, Equatable {
     /// EINSBASIERT — genau wie in der Datei und in der Oberflaeche.
     public let subtunes: [Int: [STILField]]
 
-    public init(path: String,
-                global: [STILField] = [],
-                subtunes: [Int: [STILField]] = [:]) {
+    public init(
+        path: String,
+        global: [STILField] = [],
+        subtunes: [Int: [STILField]] = [:]
+    ) {
         self.path = path
         self.global = global
         self.subtunes = subtunes
@@ -163,8 +165,10 @@ public struct STILDatabase: Sendable {
         (try? parse(text: text, cancellationCheck: {})) ?? STILDatabase()
     }
 
-    static func parse(text: String,
-                      cancellationCheck: () throws -> Void) throws -> STILDatabase {
+    static func parse(
+        text: String,
+        cancellationCheck: () throws -> Void
+    ) throws -> STILDatabase {
         var files: [String: STILEntry] = [:]
         var folders: [String: STILEntry] = [:]
 
@@ -180,8 +184,9 @@ public struct STILDatabase: Sendable {
 
         func closeField() {
             guard let label = openLabel else { return }
-            let field = STILField(label: label,
-                                  value: openValue.trimmingCharacters(in: .whitespaces))
+            let field = STILField(
+                label: label,
+                value: openValue.trimmingCharacters(in: .whitespaces))
             if let sub = currentSubtune {
                 subtunes[sub, default: []].append(field)
             } else {
@@ -306,9 +311,10 @@ public struct STILDatabase: Sendable {
     public func info(forHVSCPath path: String, subtune: Int) -> STILInfo {
         let entry = entry(forHVSCPath: path)
         let folder = folderEntry(forHVSCPath: path)
-        return STILInfo(folder: folder?.global ?? [],
-                        file: entry?.global ?? [],
-                        subtune: entry?.subtunes[subtune + 1] ?? [])
+        return STILInfo(
+            folder: folder?.global ?? [],
+            file: entry?.global ?? [],
+            subtune: entry?.subtunes[subtune + 1] ?? [])
     }
 
     /// Der Eintrag zu einem Pfad, dessen ENDE bekannt ist.
@@ -353,18 +359,29 @@ public struct STILDatabase: Sendable {
     ///   - hvscRoot: Wurzel der HVSC (der Ordner ueber `DOCUMENTS/`); `nil`,
     ///     wenn sie nicht bekannt ist.
     ///   - relativePath: der Pfad des Titels in der Bibliothek des Nutzers.
-    public func resolvedPath(forFileURL fileURL: URL?,
-                             hvscRoot: URL?,
-                             relativePath: String?) -> String? {
+    public func resolvedPath(
+        forFileURL fileURL: URL?,
+        hvscRoot: URL?,
+        relativePath: String?
+    ) -> String? {
         if let fileURL, let hvscRoot,
-           let exact = STILDatabase.hvscPath(for: fileURL, root: hvscRoot),
-           files[Self.normalizedKey(exact)] != nil || folderEntry(forHVSCPath: exact) != nil {
+            let exact = STILDatabase.hvscPath(for: fileURL, root: hvscRoot),
+            files[Self.normalizedKey(exact)] != nil || folderEntry(forHVSCPath: exact) != nil
+        {
             return exact
         }
         if let relativePath, let matched = path(matchingSuffix: relativePath) {
             return matched
         }
         return nil
+    }
+
+    public func info(forFileURL fileURL: URL?, hvscRoot: URL?, relativePath: String?, subtune: Int) -> STILInfo? {
+        guard let path = resolvedPath(forFileURL: fileURL, hvscRoot: hvscRoot, relativePath: relativePath) else {
+            return nil
+        }
+        let info = info(forHVSCPath: path, subtune: subtune)
+        return info.isEmpty ? nil : info
     }
 
     /// Vergleichbar machen: Gross-/Kleinschreibung egal, fuehrender Schraegstrich
@@ -410,10 +427,12 @@ public struct STILDatabase: Sendable {
     /// - Returns: `nil`, wenn die Datei gar nicht unterhalb der Wurzel liegt —
     ///   dann kennt die STIL sie nicht, und Raten waere schlechter als nichts.
     public static func hvscPath(for fileURL: URL, root: URL) -> String? {
-        guard let relative = LibraryPath.relativePath(
-            of: fileURL,
-            underRootComponents: LibraryPath.normalizedComponents(root)
-        ) else { return nil }
+        guard
+            let relative = LibraryPath.relativePath(
+                of: fileURL,
+                underRootComponents: LibraryPath.normalizedComponents(root)
+            )
+        else { return nil }
         return "/" + relative
     }
 }

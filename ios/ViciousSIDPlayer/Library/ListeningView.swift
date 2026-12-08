@@ -28,10 +28,16 @@ struct ListeningView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 if page == .lists {
                     Button {
-                        name = ""; entriesToSave = []; showName = true
-                    } label: { Label("Neue Hörfolge", systemImage: "plus") }
+                        name = ""
+                        entriesToSave = []
+                        showName = true
+                    } label: {
+                        Label("Neue Hörfolge", systemImage: "plus")
+                    }
                     .disabled(controller.isReadOnly || !controller.isLoaded)
-                } else { EditButton() }
+                } else {
+                    EditButton()
+                }
             }
         }
         .sheet(isPresented: $showName) {
@@ -45,7 +51,8 @@ struct ListeningView: View {
     private var lists: some View {
         Section {
             if controller.activeLists.isEmpty {
-                ContentUnavailableView("Noch keine Hörfolgen", systemImage: "music.note.list",
+                ContentUnavailableView(
+                    "Noch keine Hörfolgen", systemImage: "music.note.list",
                     description: Text("Lege eine Liste an oder sichere eine Auswahl aus der Bibliothek."))
             }
             ForEach(controller.activeLists) { list in
@@ -73,7 +80,9 @@ struct ListeningView: View {
                 Text("\((queue.currentIndex ?? 0) + 1) / \(queue.items.count)")
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Als Liste sichern") {
-                    name = queue.name; entriesToSave = queue.items; showName = true
+                    name = queue.name
+                    entriesToSave = queue.items
+                    showName = true
                 }.disabled(controller.isReadOnly)
                 Button("Hörfolge beenden", role: .destructive) {
                     model.endListeningQueue()
@@ -81,8 +90,10 @@ struct ListeningView: View {
             }
             Section {
                 ForEach(queue.items) { entry in
-                    ListeningEntryRow(entry: entry, current: queue.currentID == entry.id,
-                        available: controller.availableTrackIDs.contains(entry.trackID)) {
+                    ListeningEntryRow(
+                        entry: entry, current: queue.currentID == entry.id,
+                        available: controller.availableTrackIDs.contains(entry.trackID)
+                    ) {
                         model.selectListeningEntry(entry.id)
                     }
                     .deleteDisabled(queue.currentID == entry.id)
@@ -91,7 +102,8 @@ struct ListeningView: View {
                 .onMove { controller.moveQueueEntries(fromOffsets: $0, toOffset: $1) }
             }
         } else {
-            ContentUnavailableView("Noch keine Hörfolge", systemImage: "text.line.first.and.arrowtriangle.forward",
+            ContentUnavailableView(
+                "Noch keine Hörfolge", systemImage: "text.line.first.and.arrowtriangle.forward",
                 description: Text("Starte eine Auswahl oder eine gespeicherte Liste."))
         }
     }
@@ -119,23 +131,31 @@ private struct ListeningListDetail: View {
                 }
                 Section {
                     ForEach(list.entries) { entry in
-                        ListeningEntryRow(entry: entry, current: false,
-                            available: controller.availableTrackIDs.contains(entry.trackID)) {
+                        ListeningEntryRow(
+                            entry: entry, current: false,
+                            available: controller.availableTrackIDs.contains(entry.trackID)
+                        ) {
                             model.startSavedListeningList(list, entryID: entry.id)
                         }
                         .contextMenu {
                             Button("Als Nächstes") { model.enqueueNext(trackID: entry.trackID, subtune: entry.subtune) }
                             if list.kind == .regular {
-                                Button("Alle Subtunes") { controller.setSubtune(nil, entryID: entry.id, listID: listID) }
-                                    .disabled(controller.isReadOnly)
+                                Button("Alle Subtunes") {
+                                    controller.setSubtune(nil, entryID: entry.id, listID: listID)
+                                }
+                                .disabled(controller.isReadOnly)
                                 Button("Subtune auswählen") {
                                     guard let count = model.listeningSubtuneCount(for: entry) else { return }
-                                    subtuneCount = count; selectedSubtune = min(count, (entry.subtune ?? 0) + 1); editingEntry = entry
+                                    subtuneCount = count
+                                    selectedSubtune = min(count, (entry.subtune ?? 0) + 1)
+                                    editingEntry = entry
                                 }.disabled(controller.isReadOnly)
                             }
                         }
                     }
-                    .onDelete { offsets in offsets.map { list.entries[$0].id }.forEach { controller.removeListEntry($0, from: listID) } }
+                    .onDelete { offsets in
+                        offsets.map { list.entries[$0].id }.forEach { controller.removeListEntry($0, from: listID) }
+                    }
                     .onMove { controller.moveListEntries(in: listID, fromOffsets: $0, toOffset: $1) }
                     .deleteDisabled(controller.isReadOnly)
                     .moveDisabled(controller.isReadOnly)
@@ -143,31 +163,46 @@ private struct ListeningListDetail: View {
                 }
             }
         }
-        .navigationTitle(list.map { $0.kind == .subtuneFavorites ? String(localized: "Lieblings-Subtunes") : $0.name } ?? "")
+        .navigationTitle(
+            list.map { $0.kind == .subtuneFavorites ? String(localized: "Lieblings-Subtunes") : $0.name } ?? ""
+        )
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if list?.kind == .regular {
-                    Button { name = list?.name ?? ""; showRename = true } label: { Label("Umbenennen", systemImage: "pencil") }
-                        .disabled(controller.isReadOnly)
+                    Button {
+                        name = list?.name ?? ""
+                        showRename = true
+                    } label: {
+                        Label("Umbenennen", systemImage: "pencil")
+                    }
+                    .disabled(controller.isReadOnly)
                 }
                 EditButton()
             }
         }
         .sheet(isPresented: $showRename) {
-            ListeningNameSheet(name: $name) { controller.renameList(listID, to: name); showRename = false }
+            ListeningNameSheet(name: $name) {
+                controller.renameList(listID, to: name)
+                showRename = false
+            }
         }
         .sheet(item: $editingEntry) { entry in
             NavigationStack {
-                Form { Stepper("Subtune \(selectedSubtune) / \(subtuneCount)", value: $selectedSubtune, in: 1...max(1, subtuneCount)) }
-                    .navigationTitle("Subtune auswählen")
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { editingEntry = nil } }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Übernehmen") {
-                                controller.setSubtune(selectedSubtune - 1, entryID: entry.id, listID: listID); editingEntry = nil
-                            }
+                Form {
+                    Stepper(
+                        "Subtune \(selectedSubtune) / \(subtuneCount)", value: $selectedSubtune,
+                        in: 1...max(1, subtuneCount))
+                }
+                .navigationTitle("Subtune auswählen")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { editingEntry = nil } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Übernehmen") {
+                            controller.setSubtune(selectedSubtune - 1, entryID: entry.id, listID: listID)
+                            editingEntry = nil
                         }
                     }
+                }
             }
         }
     }
@@ -184,8 +219,11 @@ private struct ListeningEntryRow: View {
                 if current { Image(systemName: "play.fill") }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(entry.title).foregroundStyle(.primary)
-                    if let sub = entry.subtune { Text("Subtune \(sub + 1)").font(.caption).foregroundStyle(.secondary) }
-                    else { Text("Alle Subtunes").font(.caption).foregroundStyle(.secondary) }
+                    if let sub = entry.subtune {
+                        Text("Subtune \(sub + 1)").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("Alle Subtunes").font(.caption).foregroundStyle(.secondary)
+                    }
                     if !available { Text("Nicht in Bibliothek").font(.caption).foregroundStyle(.secondary) }
                 }
             }.frame(minHeight: 44, alignment: .leading)
@@ -205,7 +243,8 @@ struct ListeningNameSheet: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Sichern", action: onSave).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        Button("Sichern", action: onSave).disabled(
+                            name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
         }

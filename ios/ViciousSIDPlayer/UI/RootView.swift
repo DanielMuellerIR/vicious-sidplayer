@@ -69,7 +69,7 @@ struct RootView: View {
             model.start()
         }
         .alert("Fehler", isPresented: errorAlertBinding) {
-            Button("OK", role: .cancel) { }
+            Button("OK", role: .cancel) {}
         } message: {
             Text(model.errorMessage ?? "")
         }

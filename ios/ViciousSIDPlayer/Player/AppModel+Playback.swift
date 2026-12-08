@@ -39,39 +39,22 @@ extension AppModel {
             return false
         }
 
-        // Die Datei liegt im eigenen App-Container, dort braucht es keinen
-        // Sicherheits-Scope. Der Aufruf kostet nichts und deckt zusaetzlich den
-        // Fall ab, dass ein Titel spaeter einmal von aussen geoeffnet wird.
-        let accessed = fileURL.startAccessingSecurityScopedResource()
-        defer { if accessed { fileURL.stopAccessingSecurityScopedResource() } }
-
         do {
-            // Synchrones Lesen ist hier vertretbar: eine SID-Datei passt in den
-            // 64-KB-Speicher eines C64, ist also winzig.
-            let data = try Data(contentsOf: fileURL)
-            let sidFile = try SidParser.parse(data: data)
-            guard (0..<sidFile.subtuneAmount).contains(subtune) else {
-                errorMessage = String(localized: "Der gewählte Subtune ist nicht vorhanden.")
-                return false
-            }
-
+            let loaded = try PlaybackTrack.load(from: fileURL, subtune: subtune)
             services.audioSession.cancelAutomaticResume()
             cancelLengthEstimate()
             observeHistory(force: true, playing: false)
             coordinator.stop()
             setCurrentTrackID(id)
             pendingListeningRestore = false
-            coordinator.setSid(sidFile, fallbackTitle: fileURL.deletingPathExtension().lastPathComponent)
+            coordinator.setSid(loaded.sid, fallbackTitle: loaded.fallbackTitle)
             if subtune > 0 { coordinator.setSubtune(sub: subtune) }
             coordinator.setVolume(volume)
             if updateListeningQueue { makeDefaultListeningQueue(trackID: id) }
 
-            // Songlaenge aufloesen. Der MD5 der ganzen Datei ist der Schluessel
-            // sowohl der HVSC-Datenbank als auch des berechneten Caches.
-            let md5 = SonglengthDB.md5Hex(of: data)
-            currentMD5 = md5
-            currentEmbeddedLengths = sidFile.embeddedSongLengths
-            currentTrackLengths = songlengthDB?.lengths(forMD5: md5)
+            currentMD5 = loaded.md5
+            currentEmbeddedLengths = loaded.sid.embeddedSongLengths
+            currentTrackLengths = songlengthDB?.lengths(forMD5: loaded.md5)
             resolveComputedLengthIfNeeded()
 
             errorMessage = nil
@@ -82,8 +65,12 @@ extension AppModel {
             syncPlaybackLoop()
             updateNowPlaying(force: true)
             return true
+        } catch PlaybackTrack.LoadError.invalidSubtune {
+            errorMessage = String(localized: "Der gewählte Subtune ist nicht vorhanden.")
+            return false
         } catch {
-            errorMessage = String(format: String(localized: "Datei konnte nicht gelesen werden: %@"), error.localizedDescription)
+            errorMessage = String(
+                format: String(localized: "Datei konnte nicht gelesen werden: %@"), error.localizedDescription)
             return false
         }
     }
@@ -100,7 +87,10 @@ extension AppModel {
     // MARK: - Transport
 
     func togglePlayPause() {
-        guard !collectionTransfer.isApplying else { collectionImportMayResume = false; return }
+        guard !collectionTransfer.isApplying else {
+            collectionImportMayResume = false
+            return
+        }
         if coordinator.isPlaying {
             playbackLogger.notice("Pause durch Transport-Bedienung")
             services.audioSession.cancelAutomaticResume()
@@ -209,7 +199,13 @@ extension AppModel {
         if manual { playbackOptions.acknowledgeManualPlayback() }
         guard !playbackOptions.didExpire else { return }
         applyPlaybackOptions()
-        services.audioSession.activate()
+        do {
+            try services.audioSession.activate()
+        } catch {
+            errorMessage = String(
+                format: String(localized: "Audio konnte nicht gestartet werden: %@"), error.localizedDescription)
+            return
+        }
         coordinator.play()
         playbackLogger.notice("Wiedergabestart; bewusst: \(manual), erfolgreich: \(self.coordinator.isPlaying)")
         observeHistory(force: true)
@@ -297,12 +293,17 @@ extension AppModel {
             self.syncPlaybackLoop()
             self.updateNowPlaying(force: true)
         }
-        session.mediaServicesResetHandler = { [weak self] in
+        session.mediaServicesResetHandler = { [weak self] configuration in
             guard let self else { return }
             if self.collectionTransfer.isApplying {
-                self.pendingCollectionAudioReset = true
+                self.pendingCollectionAudioReset = configuration
                 self.collectionImportMayResume = false
-            } else { self.rebuildAfterMediaServicesReset() }
+            } else {
+                self.restoreAfterMediaServicesReset(configuration: configuration)
+            }
+        }
+        session.configurationErrorHandler = { [weak self] error in
+            self?.reportAudioConfigurationError(error)
         }
         session.configure()
 
@@ -316,7 +317,10 @@ extension AppModel {
             // Siri kann Pause anfordern, obwohl die Unterbrechung bereits
             // pausiert hat. Auch dann muss die spätere Freigabe entfallen.
             self.services.audioSession.cancelAutomaticResume()
-            if self.collectionTransfer.isApplying { self.collectionImportMayResume = false; return }
+            if self.collectionTransfer.isApplying {
+                self.collectionImportMayResume = false
+                return
+            }
             guard self.coordinator.isPlaying else { return }
             self.togglePlayPause()
         }
@@ -327,10 +331,25 @@ extension AppModel {
         nowPlaying.configureCommands()
     }
 
+    private func reportAudioConfigurationError(_ error: Error) {
+        errorMessage = String(
+            format: String(localized: "Audio konnte nicht gestartet werden: %@"), error.localizedDescription)
+    }
+
+    func restoreAfterMediaServicesReset(configuration: Result<Void, Error>) {
+        switch configuration {
+        case .success:
+            rebuildAfterMediaServicesReset()
+        case .failure(let error):
+            rebuildAfterMediaServicesReset(resumePlayback: false)
+            reportAudioConfigurationError(error)
+        }
+    }
+
     /// Der Audio-Dienst des Systems ist neu gestartet: Engine und Emulator sind
     /// weg. Denselben Titel an derselben Stelle neu aufbauen, damit der Nutzer
     /// hoechstens eine Luecke hoert statt dauerhafter Stille.
-    func rebuildAfterMediaServicesReset() {
+    func rebuildAfterMediaServicesReset(resumePlayback: Bool = true) {
         guard let id = currentTrackID else { return }
         let subtune = coordinator.currentSubtune
         let position = coordinator.elapsedSeconds
@@ -362,7 +381,7 @@ extension AppModel {
         // wieder bei 0/0 (gleiches Muster wie in `restoreSessionIfPossible`).
         services.lastSessionBucket = -1
         saveSessionState()
-        if wasPlaying { startPlayback() }
+        if wasPlaying && resumePlayback { startPlayback() }
         syncPlaybackLoop()
         updateNowPlaying(force: true)
     }
@@ -426,7 +445,6 @@ extension AppModel {
         services.songlengthLoadTask = nil
         // Dasselbe Wettrennen wie beim STIL-Import: ohne Griff und Generation
         // gewinnt bei zwei schnellen Auswahlen der langsamere Kopiervorgang
-        // (Review-Fund 2026-08-25).
         services.songlengthImportTask?.cancel()
         let previous = services.songlengthImportTask
         services.songlengthImportGeneration &+= 1
@@ -471,18 +489,18 @@ extension AppModel {
         services.songlengthLoadTask = nil
 
         guard let fileURL = songlengthsFileURL,
-              fileManager.fileExists(atPath: fileURL.path) else {
+            fileManager.fileExists(atPath: fileURL.path)
+        else {
             songlengthDB = nil
             setSonglengthsStatus(AppModel.missingSonglengthsStatus)
             return
         }
 
-        services.songlengthLoadTask = Task { [self] in
+        services.songlengthLoadTask = Task(priority: .utility) { [self] in
             // Die HVSC-Datei hat mehrere Megabyte und zehntausende Zeilen —
             // Parsen gehoert nicht auf den Hauptthread.
-            let database = await Task.detached(priority: .utility) { () -> SonglengthDB? in
-                try? SonglengthDB.loadCancellable(url: fileURL)
-            }.value
+            async let loading = try? SonglengthDB.loadCancellable(url: fileURL)
+            let database = await loading
 
             guard !Task.isCancelled else { return }
             services.songlengthLoadTask = nil
@@ -501,95 +519,24 @@ extension AppModel {
         }
     }
 
-    /// Loest die Laenge des laufenden Subtunes auf, wenn die HVSC-Datenbank
-    /// nichts liefert.
-    ///
-    /// Die Reihenfolge ist ein Architekturvertrag und steht deshalb im Core
-    /// (`SongLengthResolver`), zusammen mit der Buchfuehrung darueber, welche
-    /// Berechnung gerade laeuft und welches spaet eintreffende Ergebnis noch
-    /// gelten darf. Hier bleibt nur der Hintergrund-Task und das, was danach in
-    /// der Oberflaeche passiert.
     func resolveComputedLengthIfNeeded() {
-        // Reset wartet alle zuvor gestarteten Schaetzer ab. Bis zum Commit
-        // darf auch ein Titel-/Subtunewechsel keinen neuen Cache-Schreiber starten.
+        // Beim Zurücksetzen der Bibliothek dürfen keine neuen Cache-Schreiber starten.
         guard services.resetTask == nil else { return }
-        computedLength = nil
-        let fileURL = currentTrackID.flatMap { trackURL(for: $0) }
-        switch lengthResolver.plan(md5: currentMD5,
-                                   subtune: coordinator.currentSubtune,
-                                   databaseLengths: currentTrackLengths,
-                                   fileURL: fileURL, clockMode: coordinator.clockMode, personalDuration: personalDuration, embeddedLengths: currentEmbeddedLengths) {
-        case .databaseProvidesLength, .personalProvidesLength, .embeddedProvidesLength, .noLengthKnown:
-            lengthEstimateTask?.cancel()
-            lengthEstimateTask = nil
-            lengthEstimateOwner = nil
-        case .trackNotReady, .alreadyRunning:
-            // Titelwechsel noch nicht abgeschlossen, oder genau diese Analyse
-            // laeuft bereits: in beiden Faellen nichts anfassen.
-            break
-        case .cached(let seconds):
-            lengthEstimateTask?.cancel()
-            lengthEstimateTask = nil
-            lengthEstimateOwner = nil
-            computedLength = seconds
-        case .estimate(let ticket):
-            lengthEstimateTask?.cancel()
-            lengthEstimateOwner = ticket
-            lengthEstimateTask = startLengthEstimate(ticket)
-        }
-    }
-
-    /// Startet die Berechnung neben dem Hauptthread. Wird ein Ergebnis
-    /// uebernommen, muss auch der Sperrbildschirm die neue Dauer erfahren —
-    /// deshalb hier das zusaetzliche `updateNowPlaying`.
-    private func startLengthEstimate(_ ticket: SongLengthEstimateTicket) -> Task<Void, Never> {
-        // Den Resolver VOR dem Task greifen: `lengthResolver` ist eine `lazy`
-        // Eigenschaft des MainActor-gebundenen AppModel und darf aus dem
-        // abgeloesten Task nicht mehr angefasst werden.
-        let resolver = lengthResolver
-        return Task.detached(priority: .utility) { [self] in
-            do {
-                let result = try resolver.runEstimate(ticket: ticket)
-                await MainActor.run {
-                    // NUR den eigenen, noch aktuellen Griff leeren.
-                    self.releaseLengthEstimateHandle(ticket)
-                    if let accepted = resolver.accept(
-                        result,
-                        ticket: ticket,
-                        currentMD5: self.currentMD5,
-                        currentSubtune: self.coordinator.currentSubtune) {
-                        self.computedLength = accepted
-                        self.updateNowPlaying(force: true)
-                    }
-                }
-            } catch is CancellationError {
-                // Titel gewechselt: fuer eine absichtlich abgebrochene Analyse
-                // cached der Resolver bewusst nichts.
-            } catch {
-                await MainActor.run {
-                    self.releaseLengthEstimateHandle(ticket)
-                    resolver.fail(ticket: ticket)
-                }
-            }
-        }
-    }
-
-    /// Den Griff freigeben, wenn er noch diesem Ticket gehoert.
-    ///
-    /// Steht inzwischen eine neuere Schaetzung im Property, bleibt sie stehen:
-    /// Sonst verloere `cancelLengthEstimate`/`resetLibrary` den Zugriff auf den
-    /// laufenden Task (Review-Fund 2026-08-17).
-    func releaseLengthEstimateHandle(_ ticket: SongLengthEstimateTicket) {
-        guard lengthEstimateOwner == ticket else { return }
-        lengthEstimateOwner = nil
-        lengthEstimateTask = nil
+        lengthEstimation.resolve(
+            md5: currentMD5, subtune: coordinator.currentSubtune,
+            databaseLengths: currentTrackLengths, fileURL: currentTrackID.flatMap { trackURL(for: $0) },
+            clockMode: coordinator.clockMode, personalDuration: personalDuration,
+            embeddedLengths: currentEmbeddedLengths,
+            currentTrack: { [weak self] in (self?.currentMD5, self?.coordinator.currentSubtune ?? 0) },
+            update: { [weak self] seconds in
+                guard let self else { return }
+                computedLength = seconds
+                if seconds != nil { updateNowPlaying(force: true) }
+            })
     }
 
     func cancelLengthEstimate() {
-        lengthEstimateTask?.cancel()
-        lengthEstimateTask = nil
-        lengthEstimateOwner = nil
-        lengthResolver.cancel()
+        lengthEstimation.cancel()
     }
 
     // MARK: - Sitzung
@@ -600,31 +547,32 @@ extension AppModel {
     /// der App-Container bekommt bei jeder Neuinstallation eine neue UUID.
     func saveSessionState() {
         guard sessionRestoreEnabled, let id = currentTrackID else { return }
-        defaults.set(id, forKey: Keys.lastTrackID)
-        defaults.set(coordinator.currentSubtune, forKey: Keys.lastSubtune)
-        defaults.set(coordinator.elapsedSeconds, forKey: Keys.lastPosition)
+        sessionStore.save(
+            PlaybackSessionPosition(
+                trackID: id, subtune: coordinator.currentSubtune,
+                seconds: coordinator.elapsedSeconds))
         if let entry = listening.queue?.current, entry.trackID == id,
-           entry.subtune == nil || entry.subtune == coordinator.currentSubtune || playbackOptions.document.repeatMode == .file {
+            entry.subtune == nil || entry.subtune == coordinator.currentSubtune
+                || playbackOptions.document.repeatMode == .file
+        {
             defaults.set(entry.id.uuidString, forKey: Keys.lastListeningEntryID)
         } else {
             defaults.removeObject(forKey: Keys.lastListeningEntryID)
         }
-        services.lastSessionBucket = Int(coordinator.elapsedSeconds / 5.0)
+        services.lastSessionBucket = PlaybackSessionPosition.bucket(for: coordinator.elapsedSeconds)
     }
 
     /// Wie oben, aber hoechstens alle fuenf Sekunden. Der Hintergrund-Lauf ruft
     /// diese Variante — im Sekundentakt in die Benutzereinstellungen zu
     /// schreiben waere Verschwendung.
     private func saveSessionStateThrottled(elapsed: Double) {
-        let bucket = Int(elapsed / 5.0)
+        let bucket = PlaybackSessionPosition.bucket(for: elapsed)
         guard bucket != services.lastSessionBucket else { return }
         saveSessionState()
     }
 
     func clearSessionState() {
-        defaults.removeObject(forKey: Keys.lastTrackID)
-        defaults.removeObject(forKey: Keys.lastSubtune)
-        defaults.removeObject(forKey: Keys.lastPosition)
+        sessionStore.clear()
         defaults.removeObject(forKey: Keys.lastListeningEntryID)
         services.lastSessionBucket = -1
     }
@@ -644,7 +592,10 @@ extension AppModel {
     ///    macht der Nutzer.
     func restoreSessionIfPossible() {
         guard currentTrackID == nil, !tracks.isEmpty else { return }
-        guard listening.isLoaded && playbackOptions.isLoaded else { pendingListeningRestore = true; return }
+        guard listening.isLoaded && playbackOptions.isLoaded else {
+            pendingListeningRestore = true
+            return
+        }
         activateListeningLibrary()
         if restoreListeningQueueIfPossible() { return }
 
@@ -656,7 +607,7 @@ extension AppModel {
             // eingeschalteter Sitzungswiederherstellung selbst speichert, entstand
             // so aus dem Nichts eine wiederherstellbare Sitzung: Wer Shuffle
             // spaeter ausschaltete, bekam den nur vorbereiteten Zufallstitel als
-            // angeblich letzten Stand zurueck (Review-Fund 2026-08-20).
+            // angeblich letzten Stand zurueck.
             let keys = [Keys.lastTrackID, Keys.lastSubtune, Keys.lastPosition, Keys.lastListeningEntryID]
             let saved = keys.map { defaults.object(forKey: $0) }
             if let random = tracks.randomElement() {
@@ -668,18 +619,13 @@ extension AppModel {
             return
         }
 
-        guard sessionRestoreEnabled,
-              let id = defaults.string(forKey: Keys.lastTrackID),
-              tracks.contains(where: { $0.id == id }) else { return }
+        guard sessionRestoreEnabled, let position = sessionStore.position,
+            tracks.contains(where: { $0.id == position.trackID }),
+            loadTrack(id: position.trackID, autoplay: false)
+        else { return }
 
-        let subtune = defaults.integer(forKey: Keys.lastSubtune)
-        let position = defaults.double(forKey: Keys.lastPosition)
-        guard loadTrack(id: id, autoplay: false) else { return }
-
-        // Direkt am Coordinator und nicht ueber `setSubtune`/`seek`: die beiden
-        // wuerden den gerade gelesenen Sitzungsstand sofort wieder ueberschreiben.
-        if subtune > 0 { coordinator.setSubtune(sub: subtune) }
-        if position > 1.0 { coordinator.seek(seconds: position) }
+        if position.subtune > 0 { coordinator.setSubtune(sub: position.subtune) }
+        if let seconds = position.restoreSeconds { coordinator.seek(seconds: seconds) }
         resolveComputedLengthIfNeeded()
         // `loadTrack` hat oben bereits Subtune 0 / Position 0 gespeichert. Den
         // wiederhergestellten Stand ausdruecklich zuruecksichern — der Titel

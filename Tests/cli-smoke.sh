@@ -19,7 +19,7 @@
 # Aufruf:  bash Tests/cli-smoke.sh
 # Exit 0 = alle Pruefungen gruen.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 command -v python3 >/dev/null || { echo "python3 fehlt — Testdatei nicht erzeugbar" >&2; exit 2; }
 

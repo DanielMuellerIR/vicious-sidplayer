@@ -2,7 +2,7 @@ import XCTest
 @testable import ViciousSIDPlayerCore
 
 #if canImport(CryptoKit)
-import CryptoKit
+    import CryptoKit
 #endif
 
 // Tests fuer die eigene MD5-Implementierung (Sources/ViciousSIDPlayerCore/MD5.swift).
@@ -76,13 +76,13 @@ final class MD5Tests: XCTestCase {
         // Padding-Sonderfaelle: 55/56 an der 56er-Grenze, 63/64 an der Blockgrenze,
         // 119/120 und 127/128 an der naechsten.
         let expected: [Int: String] = [
-            0:   "d41d8cd98f00b204e9800998ecf8427e",
-            1:   "93b885adfe0da089cdf634904fd59f71",
-            55:  "6912ee65fff2d9f9ce2508cddf8bcda0",
-            56:  "51fdd1acda72405dfdfa03fcb85896d7",
-            63:  "48a6295221902e8e0938f773a7185e72",
-            64:  "b2d3f56bc197fd985d5965079b5e7148",
-            65:  "8bd7053801c768420faf816fadba971c",
+            0: "d41d8cd98f00b204e9800998ecf8427e",
+            1: "93b885adfe0da089cdf634904fd59f71",
+            55: "6912ee65fff2d9f9ce2508cddf8bcda0",
+            56: "51fdd1acda72405dfdfa03fcb85896d7",
+            63: "48a6295221902e8e0938f773a7185e72",
+            64: "b2d3f56bc197fd985d5965079b5e7148",
+            65: "8bd7053801c768420faf816fadba971c",
             119: "1c772251899a7ff007400b888d6b2042",
             120: "b7ba1efc6022e9ed272f00b8831e26e6",
             127: "8402b21e7bc7906493bae0dac017f1f9",
@@ -112,30 +112,30 @@ final class MD5Tests: XCTestCase {
     // Laeuft nur auf Apple-Plattformen; auf Linux existiert CryptoKit nicht.
     // Deckt denselben Laengen-Sweep 0...130 ab, also alle Padding-Sonderfaelle.
     #if canImport(CryptoKit)
-    func testCrossCheckAgainstCryptoKit() {
-        for length in 0...130 {
-            let data = sweepData(length: length)
-            let reference = Insecure.MD5.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            XCTAssertEqual(
-                MD5.hexString(of: data),
-                reference,
-                "Eigene MD5 weicht bei Laenge \(length) von CryptoKit ab"
-            )
+        func testCrossCheckAgainstCryptoKit() {
+            for length in 0...130 {
+                let data = sweepData(length: length)
+                let reference = Insecure.MD5.hash(data: data).map { String(format: "%02x", $0) }.joined()
+                XCTAssertEqual(
+                    MD5.hexString(of: data),
+                    reference,
+                    "Eigene MD5 weicht bei Laenge \(length) von CryptoKit ab"
+                )
+            }
         }
-    }
 
-    // Kreuzvergleich mit groesseren, unregelmaessigen Laengen: mehrere volle
-    // Bloecke plus krummer Rest — so wie echte SID-Dateien aussehen.
-    func testCrossCheckAgainstCryptoKitLargeInputs() {
-        for length in [255, 256, 257, 511, 512, 513, 1000, 4096, 65535] {
-            let data = sweepData(length: length)
-            let reference = Insecure.MD5.hash(data: data).map { String(format: "%02x", $0) }.joined()
-            XCTAssertEqual(
-                MD5.hexString(of: data),
-                reference,
-                "Eigene MD5 weicht bei Laenge \(length) von CryptoKit ab"
-            )
+        // Kreuzvergleich mit groesseren, unregelmaessigen Laengen: mehrere volle
+        // Bloecke plus krummer Rest — so wie echte SID-Dateien aussehen.
+        func testCrossCheckAgainstCryptoKitLargeInputs() {
+            for length in [255, 256, 257, 511, 512, 513, 1000, 4096, 65535] {
+                let data = sweepData(length: length)
+                let reference = Insecure.MD5.hash(data: data).map { String(format: "%02x", $0) }.joined()
+                XCTAssertEqual(
+                    MD5.hexString(of: data),
+                    reference,
+                    "Eigene MD5 weicht bei Laenge \(length) von CryptoKit ab"
+                )
+            }
         }
-    }
     #endif
 }

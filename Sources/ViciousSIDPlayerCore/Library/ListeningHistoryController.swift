@@ -1,6 +1,6 @@
 import Foundation
 #if canImport(Combine)
-import Combine
+    import Combine
 #endif
 
 @MainActor
@@ -21,7 +21,10 @@ public final class ListeningHistoryController: ObservableObject {
     private var lastObservationUptime: Double?
     private let startup: PersonalCollectionStartup?
 
-    public init(fileURL: URL? = MusicLibraryLocation.support()?.appendingPathComponent(ListeningHistoryStore.fileName), startup: PersonalCollectionStartup? = nil) {
+    public init(
+        fileURL: URL? = MusicLibraryLocation.support()?.appendingPathComponent(ListeningHistoryStore.fileName),
+        startup: PersonalCollectionStartup? = nil
+    ) {
         store = fileURL.map { ListeningHistoryStore(fileURL: $0) }
         self.startup = startup
         loadTask = Task { [weak self] in await self?.load() }
@@ -29,7 +32,10 @@ public final class ListeningHistoryController: ObservableObject {
 
     private func load() async {
         defer { isLoaded = true }
-        guard let store else { fail(ListeningHistoryError.readOnly); return }
+        guard let store else {
+            fail(ListeningHistoryError.readOnly)
+            return
+        }
         do {
             try await startup?.ready()
             var loaded = try await store.load()
@@ -49,18 +55,28 @@ public final class ListeningHistoryController: ObservableObject {
         return document.hasHeard(md5: md5)
     }
 
-    public func observe(reference: ListeningPersonalReference?, title: String, position: Double,
-                        knownDuration: Double?, isPlaying: Bool, force: Bool = false,
-                        uptime: Double = ProcessInfo.processInfo.systemUptime, now: Date = Date()) {
+    public func observe(
+        reference: ListeningPersonalReference?, title: String, position: Double,
+        knownDuration: Double?, isPlaying: Bool, force: Bool = false,
+        uptime: Double = ProcessInfo.processInfo.systemUptime, now: Date = Date()
+    ) {
         guard isLoaded, !isReadOnly, !isPersistenceSuspended else { return }
-        if !force, let lastObservationUptime, uptime >= lastObservationUptime, uptime - lastObservationUptime < 1 { return }
+        if !force, let lastObservationUptime, uptime >= lastObservationUptime, uptime - lastObservationUptime < 1 {
+            return
+        }
         lastObservationUptime = uptime
-        guard let event = recorder.observe(reference: reference, title: title, position: position,
-            knownDuration: knownDuration, isPlaying: isPlaying, uptime: uptime, now: now) else { return }
+        guard
+            let event = recorder.observe(
+                reference: reference, title: title, position: position,
+                knownDuration: knownDuration, isPlaying: isPlaying, uptime: uptime, now: now)
+        else { return }
         do {
             var updated = document
             try updated.record(event, now: now)
-            if updated != document { document = updated; changed() }
+            if updated != document {
+                document = updated
+                changed()
+            }
         } catch { fail(error) }
     }
 
@@ -73,7 +89,8 @@ public final class ListeningHistoryController: ObservableObject {
     }
     public func clearHistory() {
         guard isLoaded, !isReadOnly, !isPersistenceSuspended else { return }
-        recorder.reset(); lastObservationUptime = nil
+        recorder.reset()
+        lastObservationUptime = nil
         edit { $0.clearHistory() }
     }
 
@@ -82,8 +99,14 @@ public final class ListeningHistoryController: ObservableObject {
         do {
             var updated = document
             try change(&updated)
-            if updated != document { document = updated; changed() }
-        } catch { storageError = NSLocalizedString("Die persönlichen Daten konnten nicht geändert werden. Namen und Textlänge prüfen.", comment: "") }
+            if updated != document {
+                document = updated
+                changed()
+            }
+        } catch {
+            storageError = CoreLocalization.string(
+                "Die persönlichen Daten konnten nicht geändert werden. Namen und Textlänge prüfen.")
+        }
     }
 
     private func changed() {
@@ -105,7 +128,8 @@ public final class ListeningHistoryController: ObservableObject {
         return await flushPending()
     }
     private func flushPending() async -> Bool {
-        pendingSave?.cancel(); pendingSave = nil
+        pendingSave?.cancel()
+        pendingSave = nil
         await ready()
         guard let store, !isReadOnly else { return false }
         let snapshot = document, savingRevision = revision, previous = writer
@@ -144,7 +168,11 @@ public final class ListeningHistoryController: ObservableObject {
     }
     public func acceptImportedDocument(_ value: ListeningHistoryDocument) {
         guard isPersistenceSuspended else { return }
-        document = value; revision += 1; savedRevision = revision; storageError = nil; isSaving = false
+        document = value
+        revision += 1
+        savedRevision = revision
+        storageError = nil
+        isSaving = false
         recorder.reconcile(afterImport: value)
         // Die Pause bleibt Teil derselben Hör-Episode. Ihr letzter Snapshot
         // enthält den inzwischen gehörten Abschnitt bereits im Importergebnis.
@@ -152,7 +180,10 @@ public final class ListeningHistoryController: ObservableObject {
     public func resumeAfterImport() { isPersistenceSuspended = false }
 
     private func fail(_ error: Error) {
-        isReadOnly = true; isSaving = false
-        storageError = NSLocalizedString("Verlauf, Lesezeichen und Notizen sind schreibgeschützt. Die vorhandene Datei bleibt erhalten; sie konnte nicht gelesen oder sicher gespeichert werden.", comment: "")
+        isReadOnly = true
+        isSaving = false
+        storageError = CoreLocalization.string(
+            "Verlauf, Lesezeichen und Notizen sind schreibgeschützt. Die vorhandene Datei bleibt erhalten; sie konnte nicht gelesen oder sicher gespeichert werden."
+        )
     }
 }

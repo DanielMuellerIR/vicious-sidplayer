@@ -15,9 +15,9 @@ try key.publicKey.rawRepresentation.base64EncodedString().write(to: publicKeyURL
 let download = "https://example.invalid/Vicious%20SID%20Player.dmg"
 let archiveSignature = try key.signature(for: archive).base64EncodedString()
 let xml = """
-<?xml version="1.0" encoding="UTF-8"?>
-<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Änderungen</title><item><sparkle:version>1.9.26</sparkle:version><enclosure url="\(download)" length="\(archive.count)" sparkle:edSignature="\(archiveSignature)" /></item></channel></rss>
-"""
+    <?xml version="1.0" encoding="UTF-8"?>
+    <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0"><channel><title>Änderungen</title><item><sparkle:version>1.9.26</sparkle:version><enclosure url="\(download)" length="\(archive.count)" sparkle:edSignature="\(archiveSignature)" /></item></channel></rss>
+    """
 
 func signed(_ content: String) throws -> String {
     let data = Data(content.utf8)
@@ -48,12 +48,20 @@ try check("Signierter Unicode-Feed ohne Umbruch vor Signatur", valid, succeeds: 
 try check("Unsigned feed", xml, succeeds: false)
 try check("Manipulierter Feed", valid.replacingOccurrences(of: "Änderungen", with: "Manipuliert"), succeeds: false)
 try check("Nachgestellter Inhalt", valid + "<item/>", succeeds: false)
-try check("Falsche signierte Länge", valid.replacingOccurrences(of: "length: \(Data(xml.utf8).count)", with: "length: 1"), succeeds: false)
+try check(
+    "Falsche signierte Länge", valid.replacingOccurrences(of: "length: \(Data(xml.utf8).count)", with: "length: 1"),
+    succeeds: false)
 try check("Falsche Version", signed(xml.replacingOccurrences(of: "1.9.26", with: "1.9.25")), succeeds: false)
-try check("Falsche Download-URL", signed(xml.replacingOccurrences(of: "example.invalid", with: "other.invalid")), succeeds: false)
-try check("Falsche Archivlänge", signed(xml.replacingOccurrences(of: "length=\"\(archive.count)\"", with: "length=\"1\"")), succeeds: false)
+try check(
+    "Falsche Download-URL", signed(xml.replacingOccurrences(of: "example.invalid", with: "other.invalid")),
+    succeeds: false)
+try check(
+    "Falsche Archivlänge", signed(xml.replacingOccurrences(of: "length=\"\(archive.count)\"", with: "length=\"1\"")),
+    succeeds: false)
 let secondItem = "<item><sparkle:version>1.9.25</sparkle:version></item>"
-try check("Mehrere Updates", signed(xml.replacingOccurrences(of: "</channel>", with: secondItem + "</channel>")), succeeds: false)
+try check(
+    "Mehrere Updates", signed(xml.replacingOccurrences(of: "</channel>", with: secondItem + "</channel>")),
+    succeeds: false)
 var tamperedArchive = archive
 tamperedArchive[0] ^= 1
 try tamperedArchive.write(to: archiveURL)

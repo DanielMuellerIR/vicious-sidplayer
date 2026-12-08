@@ -264,6 +264,8 @@ In den Einstellungen bietet das Linux-Oszilloskop flüssige Animation (ca. 60 FP
 Standard), einen sparsamen Modus mit 15 FPS und Aus. Piano und Register bleiben
 verfügbar. Ausgeblendete oder minimierte Fenster und der Mini-Player halten die
 Kurvenanimation an.
+Desktop-Medientasten steuern Play/Pause, Stop und Nächster/Vorheriger über MPRIS,
+auch bei minimiertem Fenster. Siehe [Mediensteuerung](linux/README.md#media-keys).
 
 ```bash
 ./build.sh
@@ -356,7 +358,7 @@ Gegenüber dem Original wurden folgende Korrekturen vorgenommen:
 
 ```bash
 python3 build.py                  # → vicious-sid-player.html
-python3 build.py --no-min         # ohne Minifizierung
+python3 build.py --no-min         # ohne HTML-/CSS-Komprimierung
 ```
 
 ### macOS App
@@ -371,6 +373,9 @@ Für Release-Builds signiert `build_app.sh` automatisch mit der Developer-ID
 `Developer ID Application: Daniel Mueller (9QSWKSR4NQ)`, sofern sie im
 Schlüsselbund verfügbar ist. Lokale unsignierte Builds sind mit
 `SIGN_APP=0 bash build_app.sh` möglich.
+
+Der macOS-Build speichert private Debugsymbole unter `release-symbols/<Version>/<UUID>/`.
+Jeder Build prüft die Archivprüfsummen und gleicht die Mach-O-UUIDs ab.
 
 Die Quick-Look-Erweiterung wird als Teil des App-Bundles gebaut
 (`Contents/PlugIns/ViciousSIDQuickLook.appex`) und ist damit automatisch in

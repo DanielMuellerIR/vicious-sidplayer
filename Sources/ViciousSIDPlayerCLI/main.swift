@@ -23,28 +23,28 @@ import ViciousSIDPlayerCore
 // ============================================================================
 
 let usage = """
-usage: vicious-sid <datei.sid> [optionen]
+    usage: vicious-sid <datei.sid> [optionen]
 
-Optionen:
-  --subtune N     Subtune N abspielen (0-basiert, Default: 0)
-  --seconds S     Nach S Sekunden beenden (max. 3600; Default: endlos bzw. 180 bei --wav)
-  --clock MODE    C64-Takt: auto, pal oder ntsc (Default: auto)
-  --wav <datei>   Statt abzuspielen als WAV-Datei rendern (schneller als Echtzeit)
-  --stdout        Rohes PCM (s16le, interleaved) nach stdout statt an die Soundkarte
-  -h, --help      Diese Hilfe
+    Optionen:
+      --subtune N     Subtune N abspielen (0-basiert, Default: 0)
+      --seconds S     Nach S Sekunden beenden (max. 3600; Default: endlos bzw. 180 bei --wav)
+      --clock MODE    C64-Takt: auto, pal oder ntsc (Default: auto)
+      --wav <datei>   Statt abzuspielen als WAV-Datei rendern (schneller als Echtzeit)
+      --stdout        Rohes PCM (s16le, interleaved) nach stdout statt an die Soundkarte
+      -h, --help      Diese Hilfe
 
-Tasten während der Wiedergabe (nur am Terminal):
-  Leertaste       Pause / Weiter
-  n / + / →       nächster Subtune
-  p / - / ←       vorheriger Subtune
-  q / Strg-C      beenden
+    Tasten während der Wiedergabe (nur am Terminal):
+      Leertaste       Pause / Weiter
+      n / + / →       nächster Subtune
+      p / - / ←       vorheriger Subtune
+      q / Strg-C      beenden
 
-Beispiele:
-  vicious-sid tune.sid --subtune 2
-  vicious-sid tune.sid --stdout | aplay -f S16_LE -r 44100 -c 2      # Linux
-  vicious-sid tune.sid --stdout | ffplay -f s16le -ar 44100 -ac 2 -i -   # macOS
-  vicious-sid tune.sid --wav out.wav --seconds 30
-"""
+    Beispiele:
+      vicious-sid tune.sid --subtune 2
+      vicious-sid tune.sid --stdout | aplay -f S16_LE -r 44100 -c 2      # Linux
+      vicious-sid tune.sid --stdout | ffplay -f s16le -ar 44100 -ac 2 -i -   # macOS
+      vicious-sid tune.sid --wav out.wav --seconds 30
+    """
 
 /// Schreibt eine Meldung nach stderr — niemals nach stdout, dort liegen die Audiodaten.
 func note(_ message: String) {
@@ -93,10 +93,13 @@ while argIndex < args.count {
     case "--seconds":
         let raw = value(for: "--seconds")
         guard let parsed = Double(raw),
-              parsed.isFinite,
-              parsed > 0,
-              parsed <= WavRenderer.maximumDurationSeconds else {
-            fail("Fehler: --seconds erwartet eine Zahl zwischen 0 und \(Int(WavRenderer.maximumDurationSeconds)) Sekunden, bekam '\(raw)'.", code: 1)
+            parsed.isFinite,
+            parsed > 0,
+            parsed <= WavRenderer.maximumDurationSeconds
+        else {
+            fail(
+                "Fehler: --seconds erwartet eine Zahl zwischen 0 und \(Int(WavRenderer.maximumDurationSeconds)) Sekunden, bekam '\(raw)'.",
+                code: 1)
         }
         seconds = parsed
     case "--wav":
@@ -150,8 +153,9 @@ do {
 
 // Subtune-Nummer gegen die Datei pruefen, bevor irgendetwas klingt.
 guard subtune < sid.metadata.subtunesCount else {
-    fail("Fehler: Subtune \(subtune) gibt es nicht — die Datei hat \(sid.metadata.subtunesCount) (0…\(sid.metadata.subtunesCount - 1)).",
-         code: 1)
+    fail(
+        "Fehler: Subtune \(subtune) gibt es nicht — die Datei hat \(sid.metadata.subtunesCount) (0…\(sid.metadata.subtunesCount - 1)).",
+        code: 1)
 }
 
 // Metadaten nach stderr (siehe Ausgabe-Disziplin oben).
@@ -170,9 +174,10 @@ for diagnostic in ViciousProcessor.loadDiagnostics(for: sid) {
 if let wavPath {
     let duration = seconds ?? 180.0
     do {
-        try WavRenderer.render(sidFile: sid, subtune: subtune, seconds: duration,
-                               clockMode: clockMode,
-                               to: URL(fileURLWithPath: wavPath))
+        try WavRenderer.render(
+            sidFile: sid, subtune: subtune, seconds: duration,
+            clockMode: clockMode,
+            to: URL(fileURLWithPath: wavPath))
     } catch {
         fail("Fehler beim WAV-Export: \(error.localizedDescription)", code: 2)
     }
@@ -184,11 +189,13 @@ if let wavPath {
 
 // Das Format zuerst bestimmen, DANN den Controller damit bauen — der Processor
 // muss seine Samplerate von Anfang an kennen (siehe PCMSinkFactory.preferredFormat).
-let format = useStdout
-    ? PCMFormat(sampleRate: 44100.0, channels: 2)   // Pipe: wir geben die Rate vor
+let format =
+    useStdout
+    ? PCMFormat(sampleRate: 44100.0, channels: 2)  // Pipe: wir geben die Rate vor
     : PCMSinkFactory.preferredFormat(channels: 2)
 
-let sink: PCMSink = useStdout
+let sink: PCMSink =
+    useStdout
     ? StdoutPCMSink(format: format)
     : PCMSinkFactory.makeDefault(format: format)
 
@@ -196,11 +203,12 @@ let sink: PCMSink = useStdout
 // den Controller. Tastatur und (auf Linux) MPRIS2 sind nur Bedienfelder davor.
 let controller: PlayerController
 do {
-    controller = try PlayerController(sid: sid,
-                                      sink: sink,
-                                      format: format,
-                                      startSubtune: subtune,
-                                      seconds: seconds, clockMode: clockMode)
+    controller = try PlayerController(
+        sid: sid,
+        sink: sink,
+        format: format,
+        startSubtune: subtune,
+        seconds: seconds, clockMode: clockMode)
 } catch {
     // Erreichbar ueber eine unbrauchbare Dauer und ueber ein Ausgabeformat, das
     // der Controller nicht bedienen kann — deshalb hier keine der beiden
@@ -319,53 +327,60 @@ func runInteractive(controller: PlayerController) -> PCMSinkFinishReason {
     return box.reason ?? .stopped
 }
 
-do {
-    try controller.start()
-} catch {
-    fail("Fehler: Audio-Ausgabe konnte nicht starten — \(error.localizedDescription)", code: 2)
+func runPlayback(controller: PlayerController) -> Int32 {
+    do {
+        try controller.start()
+    } catch {
+        note("Fehler: Audio-Ausgabe konnte nicht starten — \(error.localizedDescription)")
+        return 2
+    }
+
+    // MPRIS2 anmelden, damit Medientasten und das Sound-Applet des Desktops den
+    // Player finden. Nur auf Linux, und nur als Zugabe: klappt es nicht (kein
+    // Session-Bus, etwa via SSH oder in einem Container), spielt der Player normal
+    // weiter — dafuer ist es kein Grund abzubrechen.
+    #if os(Linux)
+        let mpris = MPRISServer(controller: controller)
+        do {
+            try mpris.start()
+            note("MPRIS2:   angemeldet (Medientasten und Sound-Applet steuern mit)")
+        } catch {
+            note("MPRIS2:   nicht verfügbar (\(error.localizedDescription)) — Wiedergabe läuft trotzdem")
+        }
+        defer { mpris.stop() }
+    #endif
+
+    // Tastatursteuerung nur, wenn stdin wirklich an einem Terminal haengt. Laeuft das
+    // CLI aus einem Skript oder mit umgeleiteter Eingabe, gibt es niemanden, der Tasten
+    // druecken koennte — dann einfach warten.
+    let finishReason: PCMSinkFinishReason
+    if RawTerminal.isInteractive {
+        note("Tasten:   [Leer] Pause · [n]/[p] oder [→]/[←] Subtune vor/zurück · [q] Ende")
+        finishReason = runInteractive(controller: controller)
+    } else {
+        finishReason = controller.waitUntilFinished()
+    }
+
+    // Den Grund in einen Exit-Code uebersetzen.
+    switch finishReason {
+    case .sourceFinished:
+        note("Fertig.")
+        return 0
+    case .stopped:
+        note("Abgebrochen.")
+        return 0
+    case .outputClosed:
+        // Der Empfaenger der Pipe ist weg (aplay beendet, `| head`). Das ist bei
+        // einem Programm, das nach stdout schreibt, voellig normal — kein Fehler.
+        note("Ausgabe geschlossen.")
+        return 0
+    case .failed(let detail):
+        note("Fehler während der Wiedergabe: \(detail)")
+        return 2
+    case .notStarted:
+        note("Fehler: Wiedergabe lief nie an.")
+        return 2
+    }
 }
 
-// MPRIS2 anmelden, damit Medientasten und das Sound-Applet des Desktops den
-// Player finden. Nur auf Linux, und nur als Zugabe: klappt es nicht (kein
-// Session-Bus, etwa via SSH oder in einem Container), spielt der Player normal
-// weiter — dafuer ist es kein Grund abzubrechen.
-#if os(Linux)
-let mpris = MPRISServer(controller: controller)
-do {
-    try mpris.start()
-    note("MPRIS2:   angemeldet (Medientasten und Sound-Applet steuern mit)")
-} catch {
-    note("MPRIS2:   nicht verfügbar (\(error.localizedDescription)) — Wiedergabe läuft trotzdem")
-}
-defer { mpris.stop() }
-#endif
-
-// Tastatursteuerung nur, wenn stdin wirklich an einem Terminal haengt. Laeuft das
-// CLI aus einem Skript oder mit umgeleiteter Eingabe, gibt es niemanden, der Tasten
-// druecken koennte — dann einfach warten.
-let finishReason: PCMSinkFinishReason
-if RawTerminal.isInteractive {
-    note("Tasten:   [Leer] Pause · [n]/[p] oder [→]/[←] Subtune vor/zurück · [q] Ende")
-    finishReason = runInteractive(controller: controller)
-} else {
-    finishReason = controller.waitUntilFinished()
-}
-
-// Den Grund in einen Exit-Code uebersetzen.
-switch finishReason {
-case .sourceFinished:
-    note("Fertig.")
-    exit(0)
-case .stopped:
-    note("Abgebrochen.")
-    exit(0)
-case .outputClosed:
-    // Der Empfaenger der Pipe ist weg (aplay beendet, `| head`). Das ist bei
-    // einem Programm, das nach stdout schreibt, voellig normal — kein Fehler.
-    note("Ausgabe geschlossen.")
-    exit(0)
-case .failed(let detail):
-    fail("Fehler während der Wiedergabe: \(detail)", code: 2)
-case .notStarted:
-    fail("Fehler: Wiedergabe lief nie an.", code: 2)
-}
+exit(runPlayback(controller: controller))

@@ -47,15 +47,16 @@ final class AppModelTests: XCTestCase {
     @MainActor
     private func modelWithSTIL() -> AppModel {
         let model = makeModel()
-        model.stilDB = STILDatabase.parse(text: [
-            "/MUSICIANS/H/Hubbard_Rob/",
-            "COMMENT: Anmerkung zum ganzen Ordner.",
-            "",
-            "/MUSICIANS/H/Hubbard_Rob/Commando.sid",
-            "COMMENT: Anmerkung zur Datei.",
-            "(#2)",
-            "  NAME: Highscore"
-        ].joined(separator: "\n"))
+        model.stilDB = STILDatabase.parse(
+            text: [
+                "/MUSICIANS/H/Hubbard_Rob/",
+                "COMMENT: Anmerkung zum ganzen Ordner.",
+                "",
+                "/MUSICIANS/H/Hubbard_Rob/Commando.sid",
+                "COMMENT: Anmerkung zur Datei.",
+                "(#2)",
+                "  NAME: Highscore",
+            ].joined(separator: "\n"))
         return model
     }
 
@@ -191,8 +192,9 @@ final class AppModelTests: XCTestCase {
 
         model.scenePhaseChanged(to: .background)
         XCTAssertFalse(model.isSceneActive, "Im Hintergrund darf nicht gezeichnet werden.")
-        XCTAssertFalse(model.coordinator.isPaused,
-                       "Der Wechsel in den Hintergrund darf die Wiedergabe NICHT pausieren.")
+        XCTAssertFalse(
+            model.coordinator.isPaused,
+            "Der Wechsel in den Hintergrund darf die Wiedergabe NICHT pausieren.")
 
         model.scenePhaseChanged(to: .active)
         XCTAssertTrue(model.isSceneActive)
@@ -212,8 +214,9 @@ final class AppModelTests: XCTestCase {
         // 1. Nichts bekannt -> Fallback.
         model.currentTrackLengths = nil
         model.computedLength = nil
-        XCTAssertEqual(model.currentDuration, AppModel.fallbackDurationSeconds,
-                       "Ohne jede Quelle muss das Fallback gelten")
+        XCTAssertEqual(
+            model.currentDuration, AppModel.fallbackDurationSeconds,
+            "Ohne jede Quelle muss das Fallback gelten")
 
         // 2. Nur eine berechnete Laenge -> die gewinnt gegen das Fallback.
         model.computedLength = 42
@@ -221,8 +224,9 @@ final class AppModelTests: XCTestCase {
 
         // 3. Die HVSC-Datenbank gewinnt gegen die berechnete Laenge.
         model.currentTrackLengths = [111, 222]
-        XCTAssertEqual(model.currentDuration, 111,
-                       "Der kuratierte Datenbankwert hat immer Vorrang")
+        XCTAssertEqual(
+            model.currentDuration, 111,
+            "Der kuratierte Datenbankwert hat immer Vorrang")
 
         // 4. Kennt die Datenbank den laufenden Subtune nicht, faellt es auf die
         //    berechnete Laenge zurueck — nicht auf einen fremden Subtune.
@@ -241,25 +245,28 @@ final class AppModelTests: XCTestCase {
         let tracks = [
             LibraryTrack(id: "Hubbard/Commando.sid", name: "Commando", folderPath: "Hubbard"),
             LibraryTrack(id: "Hubbard/Sanxion.sid", name: "Sanxion", folderPath: "Hubbard"),
-            LibraryTrack(id: "Galway/Rambo.sid", name: "Rambo", folderPath: "Galway")
+            LibraryTrack(id: "Galway/Rambo.sid", name: "Rambo", folderPath: "Galway"),
         ]
         model.applyLibrary(tracks: tracks, folderTree: AppModel.emptyFolderTree)
         XCTAssertEqual(model.visibleTracks.count, 3)
 
         // Suche greift auf Titel UND Ordnernamen.
         model.searchText = "galway"
-        XCTAssertEqual(model.visibleTracks.map(\.name), ["Rambo"],
-                       "Die Suche muss auch den Ordnernamen erfassen")
+        XCTAssertEqual(
+            model.visibleTracks.map(\.name), ["Rambo"],
+            "Die Suche muss auch den Ordnernamen erfassen")
         model.searchText = "SANX"
-        XCTAssertEqual(model.visibleTracks.map(\.name), ["Sanxion"],
-                       "Die Suche ist unabhaengig von Gross- und Kleinschreibung")
+        XCTAssertEqual(
+            model.visibleTracks.map(\.name), ["Sanxion"],
+            "Die Suche ist unabhaengig von Gross- und Kleinschreibung")
 
         // Beide Filter zusammen: nur Favoriten, die auch zur Suche passen.
         model.searchText = "hubbard"
         model.setFavorites(["Hubbard/Sanxion.sid", "Galway/Rambo.sid"])
         model.favoritesOnly = true
-        XCTAssertEqual(model.visibleTracks.map(\.name), ["Sanxion"],
-                       "Suche und Favoritenfilter muessen gemeinsam greifen")
+        XCTAssertEqual(
+            model.visibleTracks.map(\.name), ["Sanxion"],
+            "Suche und Favoritenfilter muessen gemeinsam greifen")
 
         // Leerraum in der Suche darf nicht alles ausfiltern.
         model.searchText = "   "
@@ -297,8 +304,9 @@ final class AppModelTests: XCTestCase {
 
         model.toggleFavorite(id)
         XCTAssertTrue(model.isFavorite(id))
-        XCTAssertEqual(model.defaults.stringArray(forKey: AppModel.Keys.favorites), [id],
-                       "Der Favorit muss als relativer Pfad gespeichert sein")
+        XCTAssertEqual(
+            model.defaults.stringArray(forKey: AppModel.Keys.favorites), [id],
+            "Der Favorit muss als relativer Pfad gespeichert sein")
 
         model.toggleFavorite(id)
         XCTAssertFalse(model.isFavorite(id))
@@ -325,16 +333,18 @@ final class AppModelTests: XCTestCase {
 
         model.sessionRestoreEnabled = false
         model.saveSessionState()
-        XCTAssertNil(defaults.string(forKey: AppModel.Keys.lastTrackID),
-                     "Bei abgeschalteter Wiederherstellung darf nichts gesichert werden")
+        XCTAssertNil(
+            defaults.string(forKey: AppModel.Keys.lastTrackID),
+            "Bei abgeschalteter Wiederherstellung darf nichts gesichert werden")
 
         model.sessionRestoreEnabled = true
         model.saveSessionState()
         XCTAssertEqual(defaults.string(forKey: AppModel.Keys.lastTrackID), "A/x.sid")
 
         model.clearSessionState()
-        XCTAssertNil(defaults.string(forKey: AppModel.Keys.lastTrackID),
-                     "clearSessionState muss den Stand wirklich entfernen")
+        XCTAssertNil(
+            defaults.string(forKey: AppModel.Keys.lastTrackID),
+            "clearSessionState muss den Stand wirklich entfernen")
     }
 
     // Ohne Titel in der Bibliothek passiert nichts — mehr belegt dieser Test
@@ -364,8 +374,9 @@ final class AppModelTests: XCTestCase {
         let modes = try XCTUnwrap(
             Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
         )
-        XCTAssertTrue(modes.contains("audio"),
-                      "Ohne UIBackgroundModes=audio friert iOS die App beim Sperren ein.")
+        XCTAssertTrue(
+            modes.contains("audio"),
+            "Ohne UIBackgroundModes=audio friert iOS die App beim Sperren ein.")
     }
 
     func testInfoPlistEnablesFileSharing() throws {
@@ -390,8 +401,9 @@ final class AppModelTests: XCTestCase {
     // MARK: - Privacy-Manifest
 
     func testPrivacyManifestDeclaresNoTracking() throws {
-        let url = try XCTUnwrap(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"),
-                                "PrivacyInfo.xcprivacy fehlt im App-Bundle.")
+        let url = try XCTUnwrap(
+            Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"),
+            "PrivacyInfo.xcprivacy fehlt im App-Bundle.")
         let data = try Data(contentsOf: url)
         let plist = try XCTUnwrap(
             try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]

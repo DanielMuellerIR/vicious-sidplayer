@@ -92,9 +92,10 @@ final class PCMSinkTests: XCTestCase {
     /// herauskommen — nicht als Fehler und nicht als `.stopped`.
     func testSourceExhaustionEndsPlaybackAndWritesSamples() throws {
         let (url, handle) = try makeOutputFile("run.pcm")
-        let sink = StdoutPCMSink(format: PCMFormat(sampleRate: 44100, channels: 1),
-                                 blockFrames: 64,
-                                 output: handle)
+        let sink = StdoutPCMSink(
+            format: PCMFormat(sampleRate: 44100, channels: 1),
+            blockFrames: 64,
+            output: handle)
         let rounds = Counter()
 
         try sink.start { buffer, frames in
@@ -116,15 +117,16 @@ final class PCMSinkTests: XCTestCase {
     /// Wenn er es doch taete, stuenden hier abwechselnd falsche Kanaele.
     func testStereoStaysInterleaved() throws {
         let (url, handle) = try makeOutputFile("stereo.pcm")
-        let sink = StdoutPCMSink(format: PCMFormat(sampleRate: 44100, channels: 2),
-                                 blockFrames: 4,
-                                 output: handle)
+        let sink = StdoutPCMSink(
+            format: PCMFormat(sampleRate: 44100, channels: 2),
+            blockFrames: 4,
+            output: handle)
         let rounds = Counter()
 
         try sink.start { buffer, frames in
             guard rounds.increment() <= 1 else { return 0 }
             for frame in 0..<frames {
-                buffer[frame * 2] = 1.0       // links: Vollausschlag
+                buffer[frame * 2] = 1.0  // links: Vollausschlag
                 buffer[frame * 2 + 1] = -1.0  // rechts: Gegenausschlag
             }
             return frames
@@ -145,16 +147,17 @@ final class PCMSinkTests: XCTestCase {
     /// NaN muss ebenfalls durchgehen, ohne den Pump-Thread zu zerlegen.
     func testOutOfRangeAndNaNSamplesAreClampedInsteadOfCrashing() throws {
         let (url, handle) = try makeOutputFile("clip.pcm")
-        let sink = StdoutPCMSink(format: PCMFormat(sampleRate: 44100, channels: 1),
-                                 blockFrames: 4,
-                                 output: handle)
+        let sink = StdoutPCMSink(
+            format: PCMFormat(sampleRate: 44100, channels: 1),
+            blockFrames: 4,
+            output: handle)
         let rounds = Counter()
 
         try sink.start { buffer, frames in
             guard rounds.increment() <= 1 else { return 0 }
-            buffer[0] = 5.0             // weit ueber dem Vollausschlag
-            buffer[1] = -5.0            // weit darunter
-            buffer[2] = Float.nan       // gar keine Zahl
+            buffer[0] = 5.0  // weit ueber dem Vollausschlag
+            buffer[1] = -5.0  // weit darunter
+            buffer[2] = Float.nan  // gar keine Zahl
             buffer[3] = 0.0
             return frames
         }
@@ -162,8 +165,9 @@ final class PCMSinkTests: XCTestCase {
         try handle.close()
 
         let samples = try readSamples(at: url)
-        XCTAssertEqual(samples, [32767, -32767, 32767, 0],
-                       "NaN landet auf dem oberen Rand — siehe Klemm-Kommentar im Sink")
+        XCTAssertEqual(
+            samples, [32767, -32767, 32767, 0],
+            "NaN landet auf dem oberen Rand — siehe Klemm-Kommentar im Sink")
     }
 
     // MARK: - Zustandsautomat
@@ -172,9 +176,10 @@ final class PCMSinkTests: XCTestCase {
     /// muss als solcher gemeldet werden, statt still nichts zu tun.
     func testSecondStartIsRejected() throws {
         let (_, handle) = try makeOutputFile("twice.pcm")
-        let sink = StdoutPCMSink(format: PCMFormat(sampleRate: 44100, channels: 1),
-                                 blockFrames: 8,
-                                 output: handle)
+        let sink = StdoutPCMSink(
+            format: PCMFormat(sampleRate: 44100, channels: 1),
+            blockFrames: 8,
+            output: handle)
         try sink.start { _, _ in 0 }
         XCTAssertEqual(sink.waitUntilFinished(), .sourceFinished)
 
@@ -209,20 +214,22 @@ final class PCMSinkTests: XCTestCase {
     /// der Test nicht zufaellig ueber das Quellenende gewinnt.
     func testStopDuringPlaybackReportsStopped() throws {
         let (_, handle) = try makeOutputFile("stopped.pcm")
-        let sink = StdoutPCMSink(format: PCMFormat(sampleRate: 44100, channels: 1),
-                                 blockFrames: 16,
-                                 output: handle)
+        let sink = StdoutPCMSink(
+            format: PCMFormat(sampleRate: 44100, channels: 1),
+            blockFrames: 16,
+            output: handle)
         let started = DispatchSemaphore(value: 0)
         let rounds = Counter()
 
         try sink.start { buffer, frames in
             if rounds.increment() == 1 { started.signal() }
             for i in 0..<frames { buffer[i] = 0.25 }
-            return frames   // nie erschoepft
+            return frames  // nie erschoepft
         }
 
-        XCTAssertEqual(started.wait(timeout: .now() + 5), .success,
-                       "Der Pump-Thread ist nicht angelaufen")
+        XCTAssertEqual(
+            started.wait(timeout: .now() + 5), .success,
+            "Der Pump-Thread ist nicht angelaufen")
         sink.stop()
         XCTAssertEqual(sink.waitUntilFinished(), .stopped)
         XCTAssertFalse(sink.isRunning)
@@ -268,8 +275,9 @@ final class PCMSinkTests: XCTestCase {
         try sink.start { _, _ in 0 }
         XCTAssertEqual(sink.waitUntilFinished(), .sourceFinished)
         sink.stop()
-        XCTAssertEqual(sink.waitUntilFinished(), .sourceFinished,
-                       "Ein nachtraegliches stop() darf den Grund nicht ueberschreiben")
+        XCTAssertEqual(
+            sink.waitUntilFinished(), .sourceFinished,
+            "Ein nachtraegliches stop() darf den Grund nicht ueberschreiben")
         try handle.close()
     }
 
@@ -278,16 +286,17 @@ final class PCMSinkTests: XCTestCase {
     /// steht waehrend der Pause still und laeuft danach weiter.
     func testPauseHaltsRenderingAndResumeContinues() throws {
         let (_, handle) = try makeOutputFile("pause.pcm")
-        let sink = StdoutPCMSink(format: PCMFormat(sampleRate: 44100, channels: 1),
-                                 blockFrames: 16,
-                                 output: handle)
+        let sink = StdoutPCMSink(
+            format: PCMFormat(sampleRate: 44100, channels: 1),
+            blockFrames: 16,
+            output: handle)
         let rounds = Counter()
         let started = DispatchSemaphore(value: 0)
 
         try sink.start { buffer, frames in
             if rounds.increment() == 1 { started.signal() }
             for i in 0..<frames { buffer[i] = 0.1 }
-            return frames   // unendliche Quelle
+            return frames  // unendliche Quelle
         }
 
         XCTAssertEqual(started.wait(timeout: .now() + 5), .success)
@@ -299,8 +308,9 @@ final class PCMSinkTests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.2)
         let duringPause = rounds.current
         Thread.sleep(forTimeInterval: 0.2)
-        XCTAssertEqual(rounds.current, duringPause,
-                       "Waehrend der Pause darf kein weiterer Renderaufruf passieren")
+        XCTAssertEqual(
+            rounds.current, duringPause,
+            "Waehrend der Pause darf kein weiterer Renderaufruf passieren")
 
         try sink.resume()
         XCTAssertTrue(sink.isRunning)
@@ -308,8 +318,9 @@ final class PCMSinkTests: XCTestCase {
         while rounds.current == duringPause && Date() < deadline {
             Thread.sleep(forTimeInterval: 0.01)
         }
-        XCTAssertGreaterThan(rounds.current, duringPause,
-                             "Nach resume() muss wieder gerendert werden")
+        XCTAssertGreaterThan(
+            rounds.current, duringPause,
+            "Nach resume() muss wieder gerendert werden")
 
         sink.stop()
         XCTAssertEqual(sink.waitUntilFinished(), .stopped)
@@ -327,16 +338,18 @@ final class PCMSinkTests: XCTestCase {
         // Lesende Seite sofort zumachen: der erste Schreibversuch bekommt EPIPE.
         try pipe.fileHandleForReading.close()
 
-        let sink = StdoutPCMSink(format: PCMFormat(sampleRate: 44100, channels: 1),
-                                 blockFrames: 16,
-                                 output: pipe.fileHandleForWriting)
+        let sink = StdoutPCMSink(
+            format: PCMFormat(sampleRate: 44100, channels: 1),
+            blockFrames: 16,
+            output: pipe.fileHandleForWriting)
         try sink.start { buffer, frames in
             for i in 0..<frames { buffer[i] = 0.5 }
-            return frames   // unendliche Quelle: nur die kaputte Pipe beendet das
+            return frames  // unendliche Quelle: nur die kaputte Pipe beendet das
         }
 
         let reason = sink.waitUntilFinished()
-        XCTAssertEqual(reason, .outputClosed,
-                       "Eine geschlossene Gegenstelle ist ein regulaeres Ende, kein Fehler")
+        XCTAssertEqual(
+            reason, .outputClosed,
+            "Eine geschlossene Gegenstelle ist ein regulaeres Ende, kein Fehler")
     }
 }

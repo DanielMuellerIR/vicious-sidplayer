@@ -1,5 +1,6 @@
 import SwiftUI
 import ViciousSIDPlayerCore
+import ViciousSIDPlayerUI
 
 public struct OscilloscopeView: View {
     @ObservedObject var coordinator: ViciousCoordinator
@@ -8,7 +9,9 @@ public struct OscilloscopeView: View {
     @State private var selectedChip = 0
     @State private var analysisMode = 0
     @State private var showsMixControls = false
-    private var displayedChip: Int { coordinator.activeSIDChips.contains(selectedChip) ? selectedChip : coordinator.activeSIDChips[0] }
+    private var displayedChip: Int {
+        coordinator.activeSIDChips.contains(selectedChip) ? selectedChip : coordinator.activeSIDChips[0]
+    }
 
     // Trace-Farben pro Theme: die Neon-Toene (Cyan/Gruen/Pink) leuchten nur auf
     // dunklem Grund — auf Weiss sind sie kaum lesbar. Der Hell-Modus bekommt
@@ -16,9 +19,11 @@ public struct OscilloscopeView: View {
     private var traceColors: [Color] {
         theme == .dark
             ? [.cyan, .green, .pink]
-            : [Color(red: 0.00, green: 0.45, blue: 0.55),
-               Color(red: 0.13, green: 0.50, blue: 0.13),
-               Color(red: 0.75, green: 0.10, blue: 0.45)]
+            : [
+                Color(red: 0.00, green: 0.45, blue: 0.55),
+                Color(red: 0.13, green: 0.50, blue: 0.13),
+                Color(red: 0.75, green: 0.10, blue: 0.45),
+            ]
     }
 
     public init(coordinator: ViciousCoordinator, theme: PlayerTheme, isVisible: Bool = true) {
@@ -38,61 +43,87 @@ public struct OscilloscopeView: View {
                     }
                     .pickerStyle(.segmented).labelsHidden()
                     .frame(maxWidth: 220)
-                } else { Text(verbatim: "SID 1").font(.caption) }
+                } else {
+                    Text(verbatim: "SID 1").font(.caption)
+                }
                 Text(verbatim: "\(coordinator.modelForChip(displayedChip))").font(.caption.monospaced())
                 Spacer(minLength: 8)
                 Picker("Analyseansicht", selection: $analysisMode) {
-                    Text("Oszilloskop").tag(0); Text("Piano / Hz").tag(1); Text("Register").tag(2)
+                    Text("Oszilloskop").tag(0)
+                    Text("Piano / Hz").tag(1)
+                    Text("Register").tag(2)
                 }.labelsHidden().frame(width: 130).accessibilityIdentifier("analysis-view")
                 Button("Mischung …") { showsMixControls.toggle() }
                     .popover(isPresented: $showsMixControls) { mixControls }
             }
             .padding(8)
             if analysisMode == 0 {
-            ZStack {
-                scopeCanvas
-                GeometryReader { geo in
-                    let channelH = geo.size.height / 3
-                    ForEach(0..<3, id: \.self) { voice in
-                        let channel = displayedChip * 3 + voice
-                        HStack(spacing: 4) {
-                            Button { coordinator.toggleChannelMuted(channel) } label: {
-                                Image(systemName: coordinator.analysisMix.channelMuted[channel] ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                ZStack {
+                    scopeCanvas
+                    GeometryReader { geo in
+                        let channelH = geo.size.height / 3
+                        ForEach(0..<3, id: \.self) { voice in
+                            let channel = displayedChip * 3 + voice
+                            HStack(spacing: 4) {
+                                Button {
+                                    coordinator.toggleChannelMuted(channel)
+                                } label: {
+                                    Image(
+                                        systemName: coordinator.analysisMix.channelMuted[channel]
+                                            ? "speaker.slash.fill" : "speaker.wave.2.fill"
+                                    )
                                     .frame(width: 24, height: 26)
-                            }
-                            .foregroundColor(coordinator.analysisMix.channelMuted[channel] ? .red : traceColors[voice])
-                            .accessibilityLabel(Text("SID \(displayedChip + 1), Stimme \(voice + 1) stummschalten"))
-                            .accessibilityValue(coordinator.analysisMix.channelMuted[channel] ? Text("An") : Text("Aus"))
-                            .help("Stimmen-Mute umschalten; Solo und Chip-Mute bleiben erhalten")
-                            Button { coordinator.toggleChannelSolo(channel) } label: {
-                                Image(systemName: coordinator.analysisMix.soloChannels.contains(channel) ? "s.circle.fill" : "s.circle").frame(width: 24, height: 26)
-                            }
-                                .foregroundColor(coordinator.analysisMix.soloChannels.contains(channel) ? .orange : .secondary)
+                                }
+                                .foregroundColor(
+                                    coordinator.analysisMix.channelMuted[channel] ? .red : traceColors[voice]
+                                )
+                                .accessibilityLabel(Text("SID \(displayedChip + 1), Stimme \(voice + 1) stummschalten"))
+                                .accessibilityValue(
+                                    coordinator.analysisMix.channelMuted[channel] ? Text("An") : Text("Aus")
+                                )
+                                .help("Stimmen-Mute umschalten; Solo und Chip-Mute bleiben erhalten")
+                                Button {
+                                    coordinator.toggleChannelSolo(channel)
+                                } label: {
+                                    Image(
+                                        systemName: coordinator.analysisMix.soloChannels.contains(channel)
+                                            ? "s.circle.fill" : "s.circle"
+                                    ).frame(width: 24, height: 26)
+                                }
+                                .foregroundColor(
+                                    coordinator.analysisMix.soloChannels.contains(channel) ? .orange : .secondary
+                                )
                                 .accessibilityLabel(Text("SID \(displayedChip + 1), Stimme \(voice + 1) Solo"))
-                                .accessibilityValue(coordinator.analysisMix.soloChannels.contains(channel) ? Text("An") : Text("Aus"))
+                                .accessibilityValue(
+                                    coordinator.analysisMix.soloChannels.contains(channel) ? Text("An") : Text("Aus")
+                                )
                                 .help("Solo umschalten; mehrere Solos wirken gemeinsam")
+                            }
+                            .buttonStyle(.borderless)
+                            .font(.system(size: 12, weight: .semibold))
+                            .background(theme == .dark ? Color.macDarkSurface : Color.macLightSurface)
+                            .position(x: geo.size.width - 34, y: channelH * CGFloat(voice) + 14)
+                        }
+                        Button {
+                            coordinator.toggleFilterEnabled()
+                        } label: {
+                            Text(coordinator.filterEnabled ? "FILTER: ON" : "FILTER: OFF")
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundColor(coordinator.filterEnabled ? traceColors[1] : .red)
+                                .frame(width: 100, height: 24)
                         }
                         .buttonStyle(.borderless)
-                        .font(.system(size: 12, weight: .semibold))
-                        .background(theme == .dark ? Color.macDarkSurface : Color.macLightSurface)
-                        .position(x: geo.size.width - 34, y: channelH * CGFloat(voice) + 14)
+                        .accessibilityLabel("SID-Filter")
+                        .accessibilityValue(coordinator.filterEnabled ? "An" : "Aus")
+                        .help("SID-Filter an/aus; der Filterzustand läuft weiter")
+                        .position(x: 52, y: geo.size.height - 12)
                     }
-                    Button { coordinator.toggleFilterEnabled() } label: {
-                        Text(coordinator.filterEnabled ? "FILTER: ON" : "FILTER: OFF")
-                            .font(.system(size: 9, design: .monospaced))
-                            .foregroundColor(coordinator.filterEnabled ? traceColors[1] : .red)
-                            .frame(width: 100, height: 24)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("SID-Filter")
-                    .accessibilityValue(coordinator.filterEnabled ? "An" : "Aus")
-                    .help("SID-Filter an/aus; der Filterzustand läuft weiter")
-                    .position(x: 52, y: geo.size.height - 12)
                 }
-            }
             } else {
-                SIDAnalysisPanel(coordinator: coordinator, chip: displayedChip, mode: analysisMode, isSceneActive: isVisible)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                SIDAnalysisPanel(
+                    coordinator: coordinator, chip: displayedChip, mode: analysisMode, isSceneActive: isVisible
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
         .onChange(of: coordinator.activeSIDChips) { chips in
@@ -106,13 +137,21 @@ public struct OscilloscopeView: View {
             ForEach(coordinator.activeSIDChips, id: \.self) { chip in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(verbatim: "SID \(chip + 1) · \(coordinator.modelForChip(chip))").font(.subheadline.weight(.semibold))
+                        Text(verbatim: "SID \(chip + 1) · \(coordinator.modelForChip(chip))").font(
+                            .subheadline.weight(.semibold))
                         Spacer()
-                        Toggle("Chip stumm", isOn: Binding(
-                            get: { coordinator.analysisMix.chipMuted[chip] },
-                            set: { if $0 != coordinator.analysisMix.chipMuted[chip] { coordinator.toggleChipMuted(chip) } }))
-                            .toggleStyle(.checkbox)
-                            .accessibilityLabel(Text("SID \(chip + 1) Chip stumm"))
+                        Toggle(
+                            "Chip stumm",
+                            isOn: Binding(
+                                get: { coordinator.analysisMix.chipMuted[chip] },
+                                set: {
+                                    if $0 != coordinator.analysisMix.chipMuted[chip] {
+                                        coordinator.toggleChipMuted(chip)
+                                    }
+                                })
+                        )
+                        .toggleStyle(.checkbox)
+                        .accessibilityLabel(Text("SID \(chip + 1) Chip stumm"))
                     }
                     HStack(spacing: 12) {
                         ForEach(0..<3, id: \.self) { voice in
@@ -120,23 +159,34 @@ public struct OscilloscopeView: View {
                             VStack(spacing: 5) {
                                 Text(verbatim: "V\(voice + 1)").font(.caption.monospaced())
                                 HStack(spacing: 4) {
-                                    Button { coordinator.toggleChannelMuted(channel) } label: {
-                                        Image(systemName: coordinator.analysisMix.channelMuted[channel] ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                                            .frame(width: 30, height: 24)
+                                    Button {
+                                        coordinator.toggleChannelMuted(channel)
+                                    } label: {
+                                        Image(
+                                            systemName: coordinator.analysisMix.channelMuted[channel]
+                                                ? "speaker.slash.fill" : "speaker.wave.2.fill"
+                                        )
+                                        .frame(width: 30, height: 24)
                                     }
                                     .tint(coordinator.analysisMix.channelMuted[channel] ? .red : traceColors[voice])
                                     .accessibilityLabel(Text("SID \(chip + 1), Stimme \(voice + 1) stummschalten"))
-                                    .accessibilityValue(coordinator.analysisMix.channelMuted[channel] ? Text("An") : Text("Aus"))
-                                    Button { coordinator.toggleChannelSolo(channel) } label: {
+                                    .accessibilityValue(
+                                        coordinator.analysisMix.channelMuted[channel] ? Text("An") : Text("Aus"))
+                                    Button {
+                                        coordinator.toggleChannelSolo(channel)
+                                    } label: {
                                         HStack(spacing: 2) {
                                             Text("Solo")
-                                            Image(systemName: "checkmark").font(.system(size: 10)).opacity(coordinator.analysisMix.soloChannels.contains(channel) ? 1 : 0)
+                                            Image(systemName: "checkmark").font(.system(size: 10)).opacity(
+                                                coordinator.analysisMix.soloChannels.contains(channel) ? 1 : 0)
                                         }.fixedSize(horizontal: true, vertical: false)
                                             .frame(minWidth: 46, minHeight: 24)
                                     }
-                                        .tint(coordinator.analysisMix.soloChannels.contains(channel) ? .orange : .secondary)
-                                        .accessibilityLabel(Text("SID \(chip + 1), Stimme \(voice + 1) Solo"))
-                                        .accessibilityValue(coordinator.analysisMix.soloChannels.contains(channel) ? Text("An") : Text("Aus"))
+                                    .tint(coordinator.analysisMix.soloChannels.contains(channel) ? .orange : .secondary)
+                                    .accessibilityLabel(Text("SID \(chip + 1), Stimme \(voice + 1) Solo"))
+                                    .accessibilityValue(
+                                        coordinator.analysisMix.soloChannels.contains(channel)
+                                            ? Text("An") : Text("Aus"))
                                 }
                             }
                             .frame(maxWidth: .infinity)
@@ -159,7 +209,8 @@ public struct OscilloscopeView: View {
         // paused: !isPlaying friert die Animation ein — bei Pause bleibt das zuletzt
         // gezeichnete Bild stehen (die Wellenform im Moment des Pausierens), statt
         // weiterzuscrollen. Die Werte selbst bleiben ueber isPaused erhalten (unten).
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isVisible || !coordinator.isPlaying)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isVisible || !coordinator.isPlaying)) {
+            timeline in
             Canvas { context, size in
                 let time = timeline.date.timeIntervalSinceReferenceDate
                 // Die Anzeigewerte werden hier beim Zeichnen geholt, nicht ueber
@@ -187,7 +238,7 @@ public struct OscilloscopeView: View {
                     path.addLine(to: CGPoint(x: x, y: H))
                     context.stroke(path, with: .color(gridColor), lineWidth: 1)
                 }
-                
+
                 let gridSpacingY = H / 8
                 for y in stride(from: 0, to: H, by: gridSpacingY) {
                     var path = Path()
@@ -220,7 +271,9 @@ public struct OscilloscopeView: View {
 
                     // Draw oscillating trace path
                     var wavePath = Path()
-                    let amplitude = !showWave ? 0.0 : (env > 0.01 ? Double(env) * Double(channelH * 0.38) : Double.random(in: -0.75...0.75))
+                    let amplitude =
+                        !showWave
+                        ? 0.0 : (env > 0.01 ? Double(env) * Double(channelH * 0.38) : Double.random(in: -0.75...0.75))
                     let wavelength = freqHz > 10.0 ? max(10.0, min(300.0, 3000.0 / freqHz)) : 150.0
 
                     // Tie the phase offset to current time to scroll smoothly
@@ -253,12 +306,14 @@ public struct OscilloscopeView: View {
                     let envStr = "\(Int(round(Double(env) * 100.0)))%"
                     let wfStr = wfName(wf)
                     let mutedStr = isMuted ? " | MUTED" : ""
-                    let textInfo = "SID \(displayedChip + 1) V\(c + 1) | \(wfStr) | [\(gateStr)] | Freq: \(freqStr) | Env: \(envStr)\(mutedStr)"
+                    let textInfo =
+                        "SID \(displayedChip + 1) V\(c + 1) | \(wfStr) | [\(gateStr)] | Freq: \(freqStr) | Env: \(envStr)\(mutedStr)"
 
-                    let resolvedText = context.resolve(Text(textInfo)
-                        .font(.system(size: 9, design: .monospaced))
-                        .foregroundColor(color))
-                    
+                    let resolvedText = context.resolve(
+                        Text(textInfo)
+                            .font(.system(size: 9, design: .monospaced))
+                            .foregroundColor(color))
+
                     context.draw(resolvedText, at: CGPoint(x: 10, y: channelH * CGFloat(c) + 12), anchor: .leading)
                 }
 
@@ -267,29 +322,31 @@ public struct OscilloscopeView: View {
                 let hudText = "SID \(displayedChip + 1) · \(model) // 3 TRACE"
                 // HUD-Farbe passend zum Theme: halbtransparentes Neon-Gruen ist auf
                 // Weiss unsichtbar -> im Hell-Modus dunkleres Gruen, etwas kraeftiger.
-                let hudColor = isDark
+                let hudColor =
+                    isDark
                     ? Color.green.opacity(0.4)
                     : Color(red: 0.13, green: 0.50, blue: 0.13)
-                let resolvedHud = context.resolve(Text(hudText)
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundColor(hudColor))
-                
+                let resolvedHud = context.resolve(
+                    Text(hudText)
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundColor(hudColor))
+
                 context.draw(resolvedHud, at: CGPoint(x: W - 10, y: H - 12), anchor: .trailing)
             }
         }
     }
 
     private func sidWaveSample(frac: Double, wf: Int, duty: Double) -> Double {
-        if (wf & 0x80) != 0 { // Noise
+        if (wf & 0x80) != 0 {  // Noise
             return Double.random(in: -1.0...1.0)
         }
-        if (wf & 0x40) != 0 { // Pulse
+        if (wf & 0x40) != 0 {  // Pulse
             return frac < duty ? 1.0 : -1.0
         }
-        if (wf & 0x20) != 0 { // Sawtooth
+        if (wf & 0x20) != 0 {  // Sawtooth
             return 2.0 * frac - 1.0
         }
-        if (wf & 0x10) != 0 { // Triangle
+        if (wf & 0x10) != 0 {  // Triangle
             return frac < 0.5 ? 4.0 * frac - 1.0 : 3.0 - 4.0 * frac
         }
         return 0.0

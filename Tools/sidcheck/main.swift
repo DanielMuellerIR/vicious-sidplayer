@@ -35,11 +35,11 @@ import ViciousSIDPlayerCore
 
 // Ein Eintrag pro SID-Stimme: die fuers Ohr relevanten Register-Werte.
 struct ChannelFrame: Codable {
-    let freq: Int    // Frequenzregister (16 Bit)
-    let gate: Int    // Gate-Bit (1 = Ton an)
-    let wave: Int    // Waveform-Bits (Dreieck/Saegezahn/Puls/Rauschen)
-    let pw: Float    // Pulsbreite (0..1)
-    let env: Float   // Huellkurven-Pegel (0..1)
+    let freq: Int  // Frequenzregister (16 Bit)
+    let gate: Int  // Gate-Bit (1 = Ton an)
+    let wave: Int  // Waveform-Bits (Dreieck/Saegezahn/Puls/Rauschen)
+    let pw: Float  // Pulsbreite (0..1)
+    let env: Float  // Huellkurven-Pegel (0..1)
 }
 
 // Ein Schnappschuss aller drei Stimmen zu einem Zeitpunkt.
@@ -50,9 +50,10 @@ struct SidFrame: Codable {
     let ch3: ChannelFrame
 }
 
-let usage = "usage: sidcheck <file.sid> [samples] [maxSubtunes]\n" +
-            "       sidcheck <file.sid> --dump <out.json> [dauerSekunden]\n" +
-            "       sidcheck <file.sid> --wav <out.wav> [dauerSekunden] [subtune]\n"
+let usage =
+    "usage: sidcheck <file.sid> [samples] [maxSubtunes]\n"
+    + "       sidcheck <file.sid> --dump <out.json> [dauerSekunden]\n"
+    + "       sidcheck <file.sid> --wav <out.wav> [dauerSekunden] [subtune]\n"
 
 let args = CommandLine.arguments
 guard args.count >= 2 else {
@@ -95,7 +96,7 @@ if wavMode {
 }
 
 // Argumente des Crash-Sweeps (werden im Dump-/WAV-Modus ignoriert).
-let samples = (!dumpMode && !wavMode && args.count >= 3) ? (Int(args[2]) ?? 22050) : 22050   // ~0.5 s @ 44100
+let samples = (!dumpMode && !wavMode && args.count >= 3) ? (Int(args[2]) ?? 22050) : 22050  // ~0.5 s @ 44100
 let maxSubtunes = (!dumpMode && !wavMode && args.count >= 4) ? (Int(args[3]) ?? 32) : 32
 
 guard samples >= 0, maxSubtunes >= 0 else {
@@ -108,9 +109,12 @@ do {
     let sid = try SidParser.parse(data: data)
     if wavMode {
         // WAV-Export: eigener Renderer (baut sich seinen Processor selbst).
-        try WavRenderer.render(sidFile: sid, subtune: wavSubtune, seconds: wavDuration,
-                               to: URL(fileURLWithPath: wavPath!))
-        print("WAV-Export von '\(sid.metadata.title)' (Subtune \(wavSubtune), \(Int(wavDuration)) s) nach '\(wavPath!)' geschrieben.")
+        try WavRenderer.render(
+            sidFile: sid, subtune: wavSubtune, seconds: wavDuration,
+            to: URL(fileURLWithPath: wavPath!))
+        print(
+            "WAV-Export von '\(sid.metadata.title)' (Subtune \(wavSubtune), \(Int(wavDuration)) s) nach '\(wavPath!)' geschrieben."
+        )
         exit(0)
     }
 
@@ -133,15 +137,18 @@ do {
             if i % frameInterval == 0 {
                 let vis = proc.getChannelsData()
                 let time = Double(i) / 44100.0
-                let ch1 = ChannelFrame(freq: vis.frequencies.0, gate: vis.gates.0,
-                                       wave: vis.waveforms.0, pw: vis.pulsewidths.0,
-                                       env: vis.envelopes.0)
-                let ch2 = ChannelFrame(freq: vis.frequencies.1, gate: vis.gates.1,
-                                       wave: vis.waveforms.1, pw: vis.pulsewidths.1,
-                                       env: vis.envelopes.1)
-                let ch3 = ChannelFrame(freq: vis.frequencies.2, gate: vis.gates.2,
-                                       wave: vis.waveforms.2, pw: vis.pulsewidths.2,
-                                       env: vis.envelopes.2)
+                let ch1 = ChannelFrame(
+                    freq: vis.frequencies.0, gate: vis.gates.0,
+                    wave: vis.waveforms.0, pw: vis.pulsewidths.0,
+                    env: vis.envelopes.0)
+                let ch2 = ChannelFrame(
+                    freq: vis.frequencies.1, gate: vis.gates.1,
+                    wave: vis.waveforms.1, pw: vis.pulsewidths.1,
+                    env: vis.envelopes.1)
+                let ch3 = ChannelFrame(
+                    freq: vis.frequencies.2, gate: vis.gates.2,
+                    wave: vis.waveforms.2, pw: vis.pulsewidths.2,
+                    env: vis.envelopes.2)
                 frames.append(SidFrame(time: time, ch1: ch1, ch2: ch2, ch3: ch3))
             }
         }

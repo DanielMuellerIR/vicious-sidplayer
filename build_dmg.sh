@@ -149,8 +149,8 @@ cp "${WORK_DIR}/DmgBackground.tiff" "$MOUNT_DIR/.background/DmgBackground.tiff"
 # Warten scheiterte der Layoutschritt direkt nach dem Kopieren mit Fehler -1728,
 # obwohl das Volume laengst gemountet war (belegt am 2026-08-23).
 wait_for_finder_volume() {
-    local name="$1" attempt
-    for attempt in $(seq 1 15); do
+    local name="$1"
+    for _ in $(seq 1 15); do
         if osascript -e "tell application \"Finder\" to exists disk \"${name}\"" 2>/dev/null | grep -q true; then
             return 0
         fi
@@ -224,8 +224,7 @@ if [[ "$NOTARIZE" == "1" ]]; then
     # ganzen Lauf grundlos abbrechen; ein wirklich fehlendes Profil scheitert
     # auch nach fünf Versuchen.
     notary_profile_works() {
-        local attempt
-        for attempt in 1 2 3 4 5; do
+        for _ in 1 2 3 4 5; do
             xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 && return 0
             sleep 3
         done

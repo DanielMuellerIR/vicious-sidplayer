@@ -10,11 +10,12 @@ import XCTest
 final class LibraryOutlineTests: XCTestCase {
 
     private func entry(_ relativePath: String) -> MusicLibraryEntry {
-        MusicLibraryEntry(relativePath: relativePath,
-                          displayName: ((relativePath as NSString).lastPathComponent as NSString)
-                              .deletingPathExtension,
-                          fileSize: 128,
-                          modificationDate: Date(timeIntervalSince1970: 0))
+        MusicLibraryEntry(
+            relativePath: relativePath,
+            displayName: ((relativePath as NSString).lastPathComponent as NSString)
+                .deletingPathExtension,
+            fileSize: 128,
+            modificationDate: Date(timeIntervalSince1970: 0))
     }
 
     private func tree(_ paths: [String]) -> MusicLibraryFolder {
@@ -24,17 +25,21 @@ final class LibraryOutlineTests: XCTestCase {
     // MARK: - Aufklappen
 
     func testCollapsedFoldersShowOnlyTheirOwnRow() {
-        let rows = LibraryOutline.rows(of: tree(["Hubbard/Commando.sid", "Hubbard/Warhawk.sid"]),
-                                       expanded: [])
-        XCTAssertEqual(rows.map(\.id), ["d:Hubbard"],
-                       "Ein zugeklappter Ordner zeigt seine Titel nicht")
+        let rows = LibraryOutline.rows(
+            of: tree(["Hubbard/Commando.sid", "Hubbard/Warhawk.sid"]),
+            expanded: [])
+        XCTAssertEqual(
+            rows.map(\.id), ["d:Hubbard"],
+            "Ein zugeklappter Ordner zeigt seine Titel nicht")
     }
 
     func testExpandedFolderShowsItsTracks() {
-        let rows = LibraryOutline.rows(of: tree(["Hubbard/Commando.sid", "Hubbard/Warhawk.sid"]),
-                                       expanded: ["Hubbard"])
-        XCTAssertEqual(rows.map(\.id),
-                       ["d:Hubbard", "f:Hubbard/Commando.sid", "f:Hubbard/Warhawk.sid"])
+        let rows = LibraryOutline.rows(
+            of: tree(["Hubbard/Commando.sid", "Hubbard/Warhawk.sid"]),
+            expanded: ["Hubbard"])
+        XCTAssertEqual(
+            rows.map(\.id),
+            ["d:Hubbard", "f:Hubbard/Commando.sid", "f:Hubbard/Warhawk.sid"])
         XCTAssertEqual(rows.map(\.depth), [0, 1, 1], "Titel stehen eine Stufe unter ihrem Ordner")
     }
 
@@ -42,14 +47,16 @@ final class LibraryOutlineTests: XCTestCase {
     // darf ein zugeklappter Ast keine Arbeit machen.
     func testDeeplyNestedCollapsedBranchesCostNothing() {
         let rows = LibraryOutline.rows(of: tree(["A/B/C/D/Tune.sid"]), expanded: ["A"])
-        XCTAssertEqual(rows.map(\.id), ["d:A", "d:A/B"],
-                       "Nur die naechste Ebene wird sichtbar, nicht der ganze Ast")
+        XCTAssertEqual(
+            rows.map(\.id), ["d:A", "d:A/B"],
+            "Nur die naechste Ebene wird sichtbar, nicht der ganze Ast")
     }
 
     func testFoldersComeBeforeTracksOfTheSameLevel() {
         let rows = LibraryOutline.rows(of: tree(["Zzz.sid", "Aaa/Tune.sid"]), expanded: [])
-        XCTAssertEqual(rows.map(\.id), ["d:Aaa", "f:Zzz.sid"],
-                       "Sonst verschwaenden die Unterordner zwischen den Dateien")
+        XCTAssertEqual(
+            rows.map(\.id), ["d:Aaa", "f:Zzz.sid"],
+            "Sonst verschwaenden die Unterordner zwischen den Dateien")
     }
 
     func testFolderCountsIncludeSubfolders() {
@@ -63,8 +70,9 @@ final class LibraryOutlineTests: XCTestCase {
 
     func testDisplayOrderIsNaturalNotByteOrder() {
         let rows = LibraryOutline.rows(of: tree(["Track10.sid", "Track2.sid"]), expanded: [])
-        XCTAssertEqual(rows.map(\.id), ["f:Track2.sid", "f:Track10.sid"],
-                       "Wie im Finder: Zahlen der Groesse nach, nicht nach Zeichen")
+        XCTAssertEqual(
+            rows.map(\.id), ["f:Track2.sid", "f:Track10.sid"],
+            "Wie im Finder: Zahlen der Groesse nach, nicht nach Zeichen")
     }
 
     func testFolderOrderIsNaturalToo() {
@@ -75,8 +83,9 @@ final class LibraryOutlineTests: XCTestCase {
     // MARK: - Alles aufklappen
 
     func testAllFolderPathsCoversEveryLevel() {
-        XCTAssertEqual(LibraryOutline.allFolderPaths(of: tree(["A/B/C/Tune.sid", "X/Tune.sid"])),
-                       ["A", "A/B", "A/B/C", "X"])
+        XCTAssertEqual(
+            LibraryOutline.allFolderPaths(of: tree(["A/B/C/Tune.sid", "X/Tune.sid"])),
+            ["A", "A/B", "A/B/C", "X"])
     }
 
     func testAllFolderPathsOfAFlatLibraryIsEmpty() {

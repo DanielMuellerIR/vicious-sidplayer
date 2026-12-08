@@ -34,10 +34,20 @@ def version(value):
 
 def require_https(url):
     parts = urllib.parse.urlsplit(url)
-    if (parts.scheme != "https" or parts.username or parts.password
-            or parts.port not in (None, 443) or parts.fragment
-            or parts.hostname not in {"github.com", "release-assets.githubusercontent.com",
-                                      "objects.githubusercontent.com", "danielmuellerir.github.io"}):
+    if (
+        parts.scheme != "https"
+        or parts.username
+        or parts.password
+        or parts.port not in (None, 443)
+        or parts.fragment
+        or parts.hostname
+        not in {
+            "github.com",
+            "release-assets.githubusercontent.com",
+            "objects.githubusercontent.com",
+            "danielmuellerir.github.io",
+        }
+    ):
         raise UpdateError("Unzulässige Updatequelle.")
 
 
@@ -63,22 +73,34 @@ class Updater:
         request = urllib.request.Request(url, headers={"User-Agent": "ViciousSIDPlayer-Updater/1"})
         size = 0
         deadline = time.monotonic() + 600
-        with self.opener.open(request, timeout=20) as response, Path(destination).open("xb") as output:
+        with self.opener.open(request, timeout=20) as response:
             length = response.headers.get("Content-Length")
-            if length and int(length) > limit:
-                raise UpdateError("Update-Download ist zu groß.")
-            while True:
-                self.check_cancelled()
-                if time.monotonic() > deadline:
-                    raise UpdateError("Zeitlimit beim Update-Download überschritten.")
-                block = response.read(65536)
-                if not block:
-                    break
-                size += len(block)
-                if size > limit:
+            total = limit
+            if length is not None:
+                try:
+                    length = length.strip(" \t")
+                    if not re.fullmatch(r"[0-9]+", length):
+                        raise ValueError(length)
+                    total = int(length)
+                except ValueError as error:
+                    raise UpdateError(
+                        "Der Update-Server hat eine ungültige Download-Größe angegeben."
+                    ) from error
+                if total > limit:
                     raise UpdateError("Update-Download ist zu groß.")
-                output.write(block)
-                self.progress(size, int(length) if length else limit)
+            with Path(destination).open("xb") as output:
+                while True:
+                    self.check_cancelled()
+                    if time.monotonic() > deadline:
+                        raise UpdateError("Zeitlimit beim Update-Download überschritten.")
+                    block = response.read(65536)
+                    if not block:
+                        break
+                    size += len(block)
+                    if size > limit:
+                        raise UpdateError("Update-Download ist zu groß.")
+                    output.write(block)
+                    self.progress(size, total)
         return size
 
     def verify_manifest(self, raw, signature):
@@ -88,28 +110,39 @@ class Updater:
         if len(raw) > 65536 or len(signature) > 256:
             raise UpdateError("Updatebeschreibung ist zu groß.")
         try:
-            key = base64.b64decode((self.bundle / "update-public-key.txt").read_text().strip(), validate=True)
+            key = base64.b64decode(
+                (self.bundle / "update-public-key.txt").read_text().strip(), validate=True
+            )
             Ed25519PublicKey.from_public_bytes(key).verify(
-                base64.b64decode(signature.strip(), validate=True), raw)
+                base64.b64decode(signature.strip(), validate=True), raw
+            )
         except (ValueError, InvalidSignature) as error:
             raise UpdateError("Die Update-Signatur ist ungültig.") from error
         try:
             data = json.loads(raw)
         except (ValueError, UnicodeError) as error:
             raise UpdateError("Updatebeschreibung ist unlesbar.") from error
-        if (not isinstance(data, dict) or data.get("product") != "vicious-sid-player"
-                or type(data.get("schema")) is not int or data.get("schema") != 1 or data.get("arch") != "x86_64"
-                or platform.machine() != "x86_64"):
+        if (
+            not isinstance(data, dict)
+            or data.get("product") != "vicious-sid-player"
+            or type(data.get("schema")) is not int
+            or data.get("schema") != 1
+            or data.get("arch") != "x86_64"
+            or platform.machine() != "x86_64"
+        ):
             raise UpdateError("Das Update gehört nicht zu dieser Anwendung oder Plattform.")
         candidate = data.get("version")
         version(candidate)
         expected = f"https://github.com/{REPOSITORY}/releases/download/v{candidate}/vicious-sid-player-{candidate}-linux-x86_64.tar.gz"
-        if (data.get("url") != expected or type(data.get("size")) is not int
-                or not 0 < data["size"] <= MAX_PACKAGE
-                or not isinstance(data.get("sha256"), str)
-                or not re.fullmatch(r"[0-9a-f]{64}", data["sha256"])
-                or not isinstance(data.get("notes", ""), str)
-                or len(data.get("notes", "")) > 12000):
+        if (
+            data.get("url") != expected
+            or type(data.get("size")) is not int
+            or not 0 < data["size"] <= MAX_PACKAGE
+            or not isinstance(data.get("sha256"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", data["sha256"])
+            or not isinstance(data.get("notes", ""), str)
+            or len(data.get("notes", "")) > 12000
+        ):
             raise UpdateError("Ungültige Paketangaben im Update.")
         return data
 
@@ -128,10 +161,17 @@ class Updater:
     def installation(self):
         root = self.bundle.parent.parent
         current = root / "current"
-        if (self.bundle.parent.name != "versions" or root.name != "vicious-sid-player"
-                or root.parent.name != "share" or not current.is_symlink()
-                or current.resolve() != self.bundle or root.stat().st_uid != os.getuid()):
-            raise UpdateError("Updates sind nur in der aktiven Benutzerinstallation möglich. Nach einem Update bitte neu starten.")
+        if (
+            self.bundle.parent.name != "versions"
+            or root.name != "vicious-sid-player"
+            or root.parent.name != "share"
+            or not current.is_symlink()
+            or current.resolve() != self.bundle
+            or root.stat().st_uid != os.getuid()
+        ):
+            raise UpdateError(
+                "Updates sind nur in der aktiven Benutzerinstallation möglich. Nach einem Update bitte neu starten."
+            )
         return root, root.parent.parent
 
     def install(self, expected):
@@ -156,34 +196,48 @@ class Updater:
                         self.check_cancelled()
                         digest.update(block)
                 if size != data["size"] or digest.hexdigest() != data["sha256"]:
-                    raise UpdateError("Das Paket stimmt nicht mit der signierten Prüfsumme überein.")
+                    raise UpdateError(
+                        "Das Paket stimmt nicht mit der signierten Prüfsumme überein."
+                    )
                 stage = work / "package"
                 stage.mkdir()
                 self.extract(archive, stage)
                 package = stage / "vicious-sid-player-linux"
-                if ((package / "VERSION").read_text().strip() != data["version"]
-                        or (package / "update-public-key.txt").read_bytes()
-                        != (self.bundle / "update-public-key.txt").read_bytes()):
+                if (package / "VERSION").read_text().strip() != data["version"] or (
+                    package / "update-public-key.txt"
+                ).read_bytes() != (self.bundle / "update-public-key.txt").read_bytes():
                     raise UpdateError("Paketversion oder Updateschlüssel stimmen nicht überein.")
                 self.check_cancelled()
                 empty = work / "empty-library"
                 empty.mkdir()
                 result = subprocess.run(
-                    [str(package / "bin/vicious-sid-desktop-engine"),
-                     "--support-dir", str(work / "smoke-support"), "--root", str(empty)],
-                    input='{"op":"quit"}\n', text=True, capture_output=True,
-                    timeout=20, check=True,
+                    [
+                        str(package / "bin/vicious-sid-desktop-engine"),
+                        "--support-dir",
+                        str(work / "smoke-support"),
+                        "--root",
+                        str(empty),
+                    ],
+                    input='{"op":"quit"}\n',
+                    text=True,
+                    capture_output=True,
+                    timeout=20,
+                    check=True,
                 )
-                if not any(json.loads(line).get("event") == "ready" for line in result.stdout.splitlines()):
+                if not any(
+                    json.loads(line).get("event") == "ready" for line in result.stdout.splitlines()
+                ):
                     raise UpdateError("Die neue Audio-Engine konnte nicht gestartet werden.")
                 self.check_cancelled()
                 self.installation()
                 # Ausschließlich den bereits installierten, vertrauten Installer
                 # aufrufen. Er prüft den Import und rollt Fehler atomar zurück.
-                spec = importlib.util.spec_from_file_location("vicious_update_installer", self.bundle / "install.py")
+                spec = importlib.util.spec_from_file_location(
+                    "vicious_update_installer", self.bundle / "install.py"
+                )
                 installer = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(installer)
-                installer.install(package, prefix)
+                installer.install_with_update_lock(package, prefix)
                 return data["version"]
         finally:
             os.close(descriptor)
@@ -194,13 +248,19 @@ class Updater:
             for count, member in enumerate(tar, 1):
                 self.check_cancelled()
                 path = PurePosixPath(member.name)
-                if (count > 20000 or path.is_absolute() or ".." in path.parts
-                        or not path.parts or path.parts[0] != "vicious-sid-player-linux"
-                        or not (member.isfile() or member.isdir()) or path in seen):
+                if (
+                    count > 20000
+                    or path.is_absolute()
+                    or ".." in path.parts
+                    or not path.parts
+                    or path.parts[0] != "vicious-sid-player-linux"
+                    or not (member.isfile() or member.isdir())
+                    or path in seen
+                ):
                     raise UpdateError("Unsicherer Archivpfad oder Dateityp im Update.")
                 seen.add(path)
                 size += member.size
-                if member.size < 0 or member.size > MAX_PACKAGE or size > 1024 ** 3:
+                if member.size < 0 or member.size > MAX_PACKAGE or size > 1024**3:
                     raise UpdateError("Entpacktes Update ist zu groß.")
                 target = destination.joinpath(*path.parts)
                 if member.isdir():

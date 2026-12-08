@@ -9,8 +9,10 @@
 set -euo pipefail
 
 IOS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REPO_ROOT="$(cd "$IOS_DIR/.." && pwd)"
+# Von den einbindenden Build- und Testskripten verwendet.
+# shellcheck disable=SC2034
 XCODEPROJ="$IOS_DIR/ViciousSIDPlayer.xcodeproj"
+# shellcheck disable=SC2034
 SCHEME="ViciousSIDPlayer"
 # Alle Buildartefakte landen ausserhalb des Repos bzw. in einem gitignorierten
 # Unterordner — nichts davon gehoert in die Versionskontrolle.

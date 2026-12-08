@@ -100,10 +100,11 @@ public struct SonglengthDB: Sendable {
         // unendlichen Wertebereich. Die Datei waehlt der Nutzer selbst aus, sie
         // ist also fremde Eingabe wie eine SID-Datei auch.
         guard parts.count == 2,
-              let minutes = Double(parts[0]),
-              let seconds = Double(parts[1]),
-              minutes.isFinite, seconds.isFinite,
-              minutes >= 0, seconds >= 0 else { return nil }
+            let minutes = Double(parts[0]),
+            let seconds = Double(parts[1]),
+            minutes.isFinite, seconds.isFinite,
+            minutes >= 0, seconds >= 0
+        else { return nil }
         let total = minutes * 60.0 + seconds
         return total.isFinite ? total : nil
     }

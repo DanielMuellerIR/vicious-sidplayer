@@ -3,6 +3,7 @@ set -euo pipefail
 
 echo "=== Building Vicious SID Player App in Release Mode ==="
 swift build -c release
+binary_directory="$(swift build -c release --show-bin-path)"
 APP_VERSION="$(cat VERSION)"
 SPARKLE_PUBLIC_KEY="$(cat config/sparkle-public-key.txt)"
 
@@ -21,7 +22,9 @@ mkdir -p "$MACOS_DIR"
 mkdir -p "$RESOURCES_DIR"
 
 # Copy release binary
-cp ".build/release/ViciousSIDPlayerApp" "$MACOS_DIR/"
+cp "$binary_directory/ViciousSIDPlayerApp" "$MACOS_DIR/"
+CORE_RESOURCES="$binary_directory/ViciousSIDPlayer_ViciousSIDPlayerCore.bundle"
+ditto "$CORE_RESOURCES" "$RESOURCES_DIR/${CORE_RESOURCES##*/}"
 
 echo "=== Embedding Sparkle ==="
 SPARKLE_SOURCE="$(find .build/artifacts/sparkle -type d -name Sparkle.framework -print -quit)"
@@ -44,7 +47,9 @@ echo "=== Assembling Quick Look extension (.appex) ==="
 APPEX_DIR="$CONTENTS_DIR/PlugIns/ViciousSIDQuickLook.appex"
 APPEX_CONTENTS="$APPEX_DIR/Contents"
 mkdir -p "$APPEX_CONTENTS/MacOS"
-cp ".build/release/ViciousSIDQuickLook" "$APPEX_CONTENTS/MacOS/"
+cp "$binary_directory/ViciousSIDQuickLook" "$APPEX_CONTENTS/MacOS/"
+mkdir -p "$APPEX_CONTENTS/Resources"
+ditto "$CORE_RESOURCES" "$APPEX_CONTENTS/Resources/${CORE_RESOURCES##*/}"
 
 cat <<EOF > "$APPEX_CONTENTS/Info.plist"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -274,22 +279,23 @@ sign_sparkle() {
     done
 }
 
-# Debug-Symbole entfernen, BEVOR signiert wird (strip veraendert das Binary und
-# damit jede vorhandene Signatur). `swift build -c release` legt eine Debug-Map
-# in jede Binaerdatei: fuer jede uebersetzte Quelldatei einen Eintrag mit dem vollen
-# Pfad ihrer .o-Datei auf DIESEM Mac. Die App braucht das nicht, es verraet nur
-# Benutzernamen und Projektaufbau (gefunden am 2026-08-04). `strip -S` nimmt
-# genau diese Debug-Symbole und laesst die normale Symboltabelle stehen, damit
-# Absturzberichte lesbar bleiben. Xcode tut das bei Release-Builds von sich aus
-# (STRIP_STYLE=debugging), SwiftPM nicht.
-#
-# Die Schleife erfasst auch die Quick-Look-Extension unter Contents/PlugIns.
-echo "=== Debug-Symbole entfernen ==="
-while IFS= read -r macho; do
-    case "$(file -b "$macho")" in
-        Mach-O*) strip -S "$macho" ;;
-    esac
-done < <(find "$APP_DIR" -type f \( -name '*.dylib' -o -name '*.so' -o -perm +111 \))
+# Strip verändert nur die App-Kopie, nachdem das dSYM gesichert wurde.
+prepare_release_binary() {
+    local binary="$1" source="$2" before after
+    "$PWD/Tools/archive-dsym.sh" "$source" "$symbols_root"
+    before="$(xcrun dwarfdump --uuid "$source" | awk '/^UUID: / { print $2, $3 }' | LC_ALL=C sort)"
+    strip -S -x "$binary"
+    after="$(xcrun dwarfdump --uuid "$binary" | awk '/^UUID: / { print $2, $3 }' | LC_ALL=C sort)"
+    if [ "$before" != "$after" ]; then
+        echo "Mach-O-UUID stimmt nicht mit dem Swift-Build überein: $binary" >&2
+        exit 70
+    fi
+}
+
+# Nur eigene Executables ändern; Sparkle wird unverändert übernommen.
+symbols_root="$PWD/release-symbols/$APP_VERSION"
+prepare_release_binary "$MACOS_DIR/ViciousSIDPlayerApp" "$binary_directory/ViciousSIDPlayerApp"
+prepare_release_binary "$APPEX_DIR/Contents/MacOS/ViciousSIDQuickLook" "$binary_directory/ViciousSIDQuickLook"
 
 echo "=== Checking code signing identity ==="
 if [[ "$SIGN_APP" == "0" ]]; then
@@ -299,9 +305,7 @@ if [[ "$SIGN_APP" == "0" ]]; then
     # (CodeResources) — ohne die meldet `codesign --verify` "code has no
     # resources but signature indicates they must be present". Und die sandboxed
     # Quick-Look-Extension bekommt ihre Entitlements ueberhaupt erst hier; ohne
-    # sie laedt das System sie nicht. Beides nachgemessen am 2026-08-07
-    # (Review-Fund): ohne diesen Zweig war die Bundle-Pruefung rot und die
-    # appex hatte keinerlei Entitlements.
+    # sie lädt das System die Extension nicht.
     echo "SIGN_APP=0: Ad-hoc-Signatur (nur lokal lauffaehig, keine Notarisierung)."
     sign_adhoc
 elif security find-identity -v -p codesigning | grep -Fq "$CODESIGN_IDENTITY"; then

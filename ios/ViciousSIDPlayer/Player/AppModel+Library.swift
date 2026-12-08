@@ -55,8 +55,9 @@ extension AppModel {
     ///
     /// - Parameter restoreSession: nur beim allerersten Laden `true`. Danach
     ///   waere ein Wiederherstellen falsch — der Nutzer hoert ja gerade etwas.
-    func reloadLibrary(restoreSession: Bool) {
+    func reloadLibrary(restoreSession: Bool, afterImport: Bool = false, reuseFreshIndex: Bool = false) {
         guard !collectionTransfer.isApplying else { return }
+        let services = self.services
         guard let library = services.library else {
             errorMessage = "Der Musikordner der App ist nicht erreichbar."
             return
@@ -66,36 +67,57 @@ extension AppModel {
         // aus halb geloeschten Dateien zurueck. Der Reset ruft nach seinem
         // Abschluss selbst `reloadLibrary` — dann ist `resetTask` schon `nil`.
         guard services.resetTask == nil else { return }
-        // Laeuft schon ein Abgleich, nicht noch einen danebenstellen. Das kommt
-        // in der Praxis vor: App startet und wechselt sofort in den Vordergrund.
-        guard services.libraryReloadTask == nil else { return }
+        // Ein weiterer Vordergrund-Aufruf benötigt keinen zweiten laufenden Scan.
+        // Er darf aber während der reinen Aufbereitung eines Importindexes nicht verloren gehen.
+        if services.libraryReloadTask != nil {
+            if afterImport || services.libraryReloadReusingIndex {
+                services.libraryReloadPendingScan = true
+            }
+            return
+        }
 
+        services.libraryReloadReusingIndex = reuseFreshIndex
         services.libraryReloadTask = Task { [self] in
+            defer {
+                services.libraryReloadPendingScan = false
+                services.libraryReloadReusingIndex = false
+                services.libraryReloadTask = nil
+            }
             if restoreSession, tracks.isEmpty {
-                let stored = await Task.detached(priority: .userInitiated) { LibrarySnapshot(entries: library.entries) }.value
+                async let loading = LibrarySnapshot(entries: library.entries)
+                let stored = await loading
                 guard !Task.isCancelled else { return }
-                if !stored.tracks.isEmpty {
+                if !services.libraryReloadPendingScan, !stored.tracks.isEmpty {
                     applyLibrary(tracks: stored.tracks, folderTree: stored.folderTree)
                     restoreSessionIfPossible()
                 }
             }
-            // `Task.detached` haelt die Dateiarbeit sicher vom Hauptthread fern;
-            // `MusicLibrary` ist dafuer ausgelegt (interne Sperre um den Index).
-            let snapshot = await Task.detached(priority: .utility) { () -> LibrarySnapshot in
-                // Ein Fehler beim Abgleich ist kein Grund aufzugeben: dann bleibt
-                // eben der zuletzt bekannte Index stehen.
-                _ = try? library.refresh()
-                return LibrarySnapshot(entries: library.entries)
-            }.value
+            let refreshIndex = services.refreshLibraryIndex
+            while !Task.isCancelled {
+                let needsScan = !services.libraryReloadReusingIndex || services.libraryReloadPendingScan
+                services.libraryReloadPendingScan = false
+                services.libraryReloadReusingIndex = !needsScan
+                // Der Kindtask gibt den Abbruch beim Zurücksetzen an den Scan weiter.
+                async let loading: (snapshot: LibrarySnapshot, error: String?)? = { @Sendable in
+                    guard !Task.isCancelled else { return nil }
+                    let refreshError: String?
+                    do {
+                        if needsScan { try await refreshIndex(library) }
+                        refreshError = nil
+                    } catch {
+                        refreshError = error.localizedDescription
+                    }
+                    guard !Task.isCancelled else { return nil }
+                    return (LibrarySnapshot(entries: library.entries), refreshError)
+                }()
 
-            services.libraryReloadTask = nil
-            // Hat ein zwischenzeitlich gestarteter Reset diesen Abgleich
-            // abgebrochen, ist das Ergebnis veraltet: die Ansicht ist bereits
-            // geleert und darf nicht mit dem alten Stand wiederbefuellt werden.
-            guard !Task.isCancelled else { return }
-            applyLibrary(tracks: snapshot.tracks, folderTree: snapshot.folderTree)
-
-            if restoreSession, currentTrackID == nil { restoreSessionIfPossible() }
+                guard let (snapshot, error) = await loading, !Task.isCancelled else { return }
+                if services.libraryReloadPendingScan { continue }
+                libraryRefreshError = error
+                applyLibrary(tracks: snapshot.tracks, folderTree: snapshot.folderTree)
+                if restoreSession, currentTrackID == nil { restoreSessionIfPossible() }
+                return
+            }
         }
     }
 
@@ -174,7 +196,7 @@ extension AppModel {
     }
 
     /// Bricht einen laufenden Import ab. Was bis dahin kopiert wurde, bleibt
-    /// vollstaendig und ist danach im Index — dafuer sorgt der Core.
+    /// erhalten. Der Core meldet den Indexabgleich getrennt.
     func cancelImport() {
         // Auch die noch nicht begonnenen Auftraege wegwerfen — „Abbrechen"
         // heisst fuer den Nutzer die ganze Aktion, nicht nur den gerade
@@ -228,9 +250,10 @@ extension AppModel {
                 guard progress.completed.isMultiple(of: 8) || progress.completed == progress.total else {
                     return
                 }
-                let snapshot = ImportProgress(current: progress.completed,
-                                              total: progress.total,
-                                              currentFile: progress.currentFileName)
+                let snapshot = ImportProgress(
+                    current: progress.completed,
+                    total: progress.total,
+                    currentFile: progress.currentFileName)
                 Task { @MainActor in self.setImportProgress(snapshot) }
             }
 
@@ -279,11 +302,18 @@ extension AppModel {
         if services.importTally.hasResult {
             lastImportReport = services.importTally.report
         }
+        let indexRefresh = services.importTally.indexRefresh
+        let canReuseIndex = indexRefresh == .succeeded && !services.importTally.hadFailure
+        switch indexRefresh {
+        case .notAttempted: break
+        case .succeeded: libraryRefreshError = nil
+        case .failed(let reason): libraryRefreshError = reason
+        }
         services.importTally = ImportTally()
 
-        // Der Importer hat den Index bereits abgeglichen; hier wird nur noch die
-        // Ansicht daraus neu aufgebaut.
-        reloadLibrary(restoreSession: false)
+        // Der Import hat den Index bereits aktualisiert. Die bereinigte Inbox
+        // gehört nicht zum Index. Ein überlappender Scan braucht weiter seinen Folgelauf.
+        reloadLibrary(restoreSession: false, afterImport: true, reuseFreshIndex: canReuseIndex)
     }
 
     /// Raeumt System-Inbox-Kopien auf, deren Import durch ist (siehe
@@ -301,7 +331,7 @@ extension AppModel {
         // Fehlerliste auf — und die Warteschlange der noch gar nicht
         // ausgefuehrten Auftraege wurde eben verworfen. Ohne diese Bremse
         // loeschte der Aufraeumer deren Inbox-Originale, obwohl sie nie
-        // importiert wurden (Review-Fund 2026-08-07).
+        // importiert wurden.
         guard !tally.hadFailure else { return }
 
         let inbox = library.root
@@ -344,25 +374,16 @@ extension AppModel {
         // ueberschreiben: der zuerst gestartete Task setzt den Griff am Ende auf
         // `nil` und startet einen Abgleich, waehrend der zweite noch loescht —
         // die Sperren in `startImport` und `reloadLibrary` saehen dann keinen
-        // laufenden Reset mehr (Review-Fund 2026-08-07).
+        // laufenden Reset mehr.
         guard services.resetTask == nil else {
             errorMessage = "Die Bibliothek wird bereits zurückgesetzt."
             return
         }
 
-        // Erst alles anhalten, was noch auf die alten Dateien zugreift.
-        // `cancel()` ist dabei nur das Signal — WARTEN muss der Hintergrund-
-        // Task unten, sonst schreibt ein noch laufender Kopierauftrag nach dem
-        // Loeschen eine Datei zurueck oder ein laufender Scan speichert den
-        // alten Index wieder ab. Deshalb werden die Tasks hier eingesammelt.
-        //
-        // Die Griffe werden VOR dem Abbrechen gesichert: `cancelLengthEstimate()`
-        // setzt `lengthEstimateTask` selbst auf `nil`, danach gaebe es nichts
-        // mehr abzuwarten — und der Schaetzer koennte sein Ergebnis noch nach
-        // dem `cache.clear()` weiter unten in den Cache schreiben.
+        // Vor dem Löschen auf alle Aufträge warten, die noch Dateien schreiben können.
         let runningImport = importTask
         let runningReload = services.libraryReloadTask
-        let runningEstimate = lengthEstimateTask
+        let runningEstimate = lengthEstimation.runningTask
         cancelImport()
         cancelLengthEstimate()
         services.libraryReloadTask?.cancel()
@@ -425,7 +446,8 @@ extension AppModel {
                     self.applyLibrary(tracks: [], folderTree: AppModel.emptyFolderTree)
                     if !keepFavorites { self.setFavorites([]) }
                     if !report.retainedCleanupDirectories.isEmpty {
-                        self.errorMessage = "Bibliothek zurückgesetzt. Speicher konnte nicht vollständig freigegeben werden."
+                        self.errorMessage =
+                            "Bibliothek zurückgesetzt. Speicher konnte nicht vollständig freigegeben werden."
                     }
                     self.reloadLibrary(restoreSession: false)
                 }
@@ -466,6 +488,7 @@ struct ImportTally {
     private(set) var skipped = 0
     private(set) var failed: [String] = []
     private(set) var wasCancelled = false
+    private(set) var indexRefresh: LibraryImportReport.IndexRefresh = .notAttempted
     /// Ein Auftrag ist gar nicht erst gelaufen (Quelle unlesbar o.ae.).
     var hadFailure = false
 
@@ -481,6 +504,7 @@ struct ImportTally {
         // Klartext des Fehlers.
         failed.append(contentsOf: report.failed.map { "\($0.sourceRelativePath): \($0.message)" })
         if report.wasCancelled { wasCancelled = true }
+        if report.indexRefresh != .notAttempted { indexRefresh = report.indexRefresh }
     }
 
     var report: ImportReport {

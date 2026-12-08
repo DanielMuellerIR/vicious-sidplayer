@@ -25,20 +25,27 @@ struct AnalysisControlsView: View {
     }
 
     @ViewBuilder private var controls: some View {
-        Button { coordinator.toggleFilterEnabled() } label: {
-            Label(coordinator.filterEnabled ? String(localized: "Filter an") : String(localized: "Filter aus"),
-                  systemImage: coordinator.filterEnabled ? "waveform.path.ecg" : "waveform.path")
-                .frame(minHeight: 44)
+        Button {
+            coordinator.toggleFilterEnabled()
+        } label: {
+            Label(
+                coordinator.filterEnabled ? String(localized: "Filter an") : String(localized: "Filter aus"),
+                systemImage: coordinator.filterEnabled ? "waveform.path.ecg" : "waveform.path"
+            )
+            .frame(minHeight: 44)
         }
         .buttonStyle(.bordered)
         .tint(coordinator.filterEnabled ? .accentColor : .orange)
         .accessibilityLabel("SID-Filter")
         .accessibilityValue(coordinator.filterEnabled ? Text("An") : Text("Aus"))
 
-        Picker("SID-Chipmodell", selection: Binding(
-            get: { coordinator.modelOverride ?? 0 },
-            set: { onModelChange($0 == 0 ? nil : $0) }
-        )) {
+        Picker(
+            "SID-Chipmodell",
+            selection: Binding(
+                get: { coordinator.modelOverride ?? 0 },
+                set: { onModelChange($0 == 0 ? nil : $0) }
+            )
+        ) {
             Text("SID: Auto").tag(0)
             Text(verbatim: "6581").tag(6581)
             Text(verbatim: "8580").tag(8580)

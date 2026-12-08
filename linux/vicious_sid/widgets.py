@@ -30,9 +30,7 @@ from PySide6.QtWidgets import (
 def label(text="", size=13, bold=False, secondary=False):
     result = QLabel(text)
     result.setFont(
-        QFont(
-            "Liberation Sans", size, QFont.Weight.Bold if bold else QFont.Weight.Normal
-        )
+        QFont("Liberation Sans", size, QFont.Weight.Bold if bold else QFont.Weight.Normal)
     )
     result.setStyleSheet(f"font-size: {size}px; font-weight: {600 if bold else 400};")
     if secondary:
@@ -300,9 +298,7 @@ class FlowLayout(QLayout):
 
     def arrange(self, rect, dry):
         margins = self.contentsMargins()
-        area = rect.adjusted(
-            margins.left(), margins.top(), -margins.right(), -margins.bottom()
-        )
+        area = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom())
         x, y, height = area.x(), area.y(), 0
         sizes = [item.sizeHint() for item in self.items]
         if sizes:
@@ -359,9 +355,7 @@ class TrackDelegate(QStyledItemDelegate):
         self.window = window
 
     def sizeHint(self, option, index):
-        return QSize(
-            180, 28 if index.data(Qt.ItemDataRole.UserRole).get("folderRow") else 44
-        )
+        return QSize(180, 28 if index.data(Qt.ItemDataRole.UserRole).get("folderRow") else 44)
 
     def paint(self, painter, option, index):
         row = index.data(Qt.ItemDataRole.UserRole)
@@ -369,9 +363,7 @@ class TrackDelegate(QStyledItemDelegate):
         rect = option.rect
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        current = row["id"] == self.window.state.get("trackID") and not row.get(
-            "folderRow"
-        )
+        current = row["id"] == self.window.state.get("trackID") and not row.get("folderRow")
         if current:
             painter.setBrush(QColor(c["accent"]))
             painter.setPen(Qt.PenStyle.NoPen)
@@ -392,9 +384,7 @@ class TrackDelegate(QStyledItemDelegate):
                 Qt.AlignmentFlag.AlignVCenter,
                 "⌄" if row.get("expanded") else "›",
             )
-            icon("folder", c["secondary"], 15).paint(
-                painter, QRect(x + 13, rect.y() + 6, 15, 15)
-            )
+            icon("folder", c["secondary"], 15).paint(painter, QRect(x + 13, rect.y() + 6, 15, 15))
             painter.drawText(
                 QRect(x + 33, rect.y(), rect.width() - x - 60, rect.height()),
                 Qt.AlignmentFlag.AlignVCenter,
@@ -430,11 +420,7 @@ class TrackDelegate(QStyledItemDelegate):
             )
             icon(
                 "star",
-                "#ffcc00"
-                if row.get("favorite")
-                else "#ffffff"
-                if current
-                else c["border"],
+                "#ffcc00" if row.get("favorite") else "#ffffff" if current else c["border"],
                 11,
             ).paint(painter, QRect(rect.right() - 24, rect.y() + 14, 11, 11))
         painter.restore()
@@ -449,10 +435,7 @@ class TrackView(QListView):
         index = self.indexAt(event.position().toPoint())
         if event.button() == Qt.MouseButton.LeftButton and index.isValid():
             row = index.data(Qt.ItemDataRole.UserRole)
-            if (
-                not row.get("folderRow")
-                and event.position().x() > self.viewport().width() - 30
-            ):
+            if not row.get("folderRow") and event.position().x() > self.viewport().width() - 30:
                 self.window.send("favorite", id=row["id"])
                 return
         super().mouseReleaseEvent(event)
@@ -472,9 +455,7 @@ class ElidingLabel(QLabel):
 
     def update_text(self):
         super().setText(
-            self.fontMetrics().elidedText(
-                self.full_text, Qt.TextElideMode.ElideRight, self.width()
-            )
+            self.fontMetrics().elidedText(self.full_text, Qt.TextElideMode.ElideRight, self.width())
         )
 
     def resizeEvent(self, event):
@@ -591,11 +572,9 @@ class ListeningView(QListWidget):
             self.shortcuts.append(shortcut)
         self.itemActivated.connect(
             lambda item: (
-                self.window.send(
-                    "queuePlay", id=item.data(Qt.ItemDataRole.UserRole)["id"]
-                )
+                self.window.send("queuePlay", id=item.data(Qt.ItemDataRole.UserRole)["id"])
                 if self.queue
-                else self.window.play_list_entry(item)
+                else self.window.sidebar.play_list_entry(item)
             )
         )
 
@@ -616,7 +595,7 @@ class ListeningView(QListWidget):
                 offset=-1 if section == 0 else 1,
             )
         else:
-            current = self.window.lists_view.currentData()
+            current = self.window.sidebar.lists_view.currentData()
             if current:
                 self.window.send(
                     "listRemove" if section >= 2 else "listMove",

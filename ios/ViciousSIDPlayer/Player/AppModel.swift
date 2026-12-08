@@ -2,27 +2,8 @@ import SwiftUI
 import Combine
 import ViciousSIDPlayerCore
 
-// Das Gehirn der iPhone-App.
-//
-// Auf dem Mac steckt diese Logik in `MainView.swift` — dort ist sie mit rund 30
-// `@State`-Feldern in die View hineingewachsen. Auf iOS liegt sie bewusst in
-// einem eigenen `ObservableObject`, weil hier drei getrennte Tabs (Bibliothek,
-// Now Playing, Einstellungen) und eine Mini-Player-Leiste auf DENSELBEN Zustand
-// schauen muessen. Mit `@State` in einer View ginge das nicht.
-//
-// Zustaendigkeiten:
-//   - Bibliothek: Titel-Liste, Ordnerbaum, Suche, Favoriten
-//   - Transport: Play/Pause/Weiter/Zurueck, Subtunes, Position, Shuffle
-//   - Songlaengen: HVSC-Datenbank -> berechneter Cache -> Fallback
-//   - Import und Zuruecksetzen
-//   - Sitzungswiederherstellung
-//   - Szenenphase (aktiv / Hintergrund)
-//
-// Was hier NICHT liegt und bewusst woanders steht:
-//   - `AudioSessionController` — Kategorie, Unterbrechungen, Routenwechsel
-//   - `NowPlayingController`   — Sperrbildschirm und Fernbedienungsbefehle
-//   Beide haengen an Systembenachrichtigungen und werden von hier nur
-//   angestossen.
+// Gemeinsamer Zustand aller iPhone-Tabs und des Mini-Players. Systemereignisse
+// für Audio-Sitzung und Sperrbildschirm bleiben in den zuständigen Controllern.
 @MainActor
 final class AppModel: ObservableObject {
 
@@ -30,7 +11,7 @@ final class AppModel: ObservableObject {
 
     /// Der plattformneutrale Koordinator aus dem Core (AVAudioEngine + Emulator).
     /// Views beobachten ihn direkt fuer Titel, Laufzeit und Oszilloskopdaten.
-    let coordinator = ViciousCoordinator()
+    let coordinator: ViciousCoordinator
     let history: ListeningHistoryController
     let historyBackgroundSaver = ListeningHistoryBackgroundSaver()
     let listening: ListeningLibraryController
@@ -38,7 +19,6 @@ final class AppModel: ObservableObject {
     var listeningSubscriptions = Set<AnyCancellable>()
     var pendingListeningRestore = false
     static let listeningCollectionID = "ios-documents"
-
 
     // MARK: - Bibliothek
 
@@ -62,14 +42,19 @@ final class AppModel: ObservableObject {
     let playbackOptions: PlaybackOptionsController
     let collectionFavorites: PersonalCollectionFavoritesStore
     var collectionImportMayResume = false
-    var pendingCollectionAudioReset = false
+    var pendingCollectionAudioReset: Result<Void, Error>?
     lazy var collectionTransfer: PersonalCollectionController = {
-        let controller = PersonalCollectionController(listening: listening, history: history, playback: playbackOptions,
-            favorites: collectionFavorites, supportURL: listeningFileURL?.deletingLastPathComponent(), context: { [weak self] in
+        let controller = PersonalCollectionController(
+            listening: listening, history: history, playback: playbackOptions,
+            favorites: collectionFavorites, supportURL: listeningFileURL?.deletingLastPathComponent(),
+            context: { [weak self] in
                 guard let self, let library = self.services.library, self.importTask == nil,
-                      self.services.resetTask == nil else { throw PersonalCollectionImportError.unavailable }
-                return .init(libraryID: Self.listeningCollectionID, name: String(localized: "iPhone-Sammlung"), library: library)
-            }, pause: { [weak self] in
+                    self.services.resetTask == nil
+                else { throw PersonalCollectionImportError.unavailable }
+                return .init(
+                    libraryID: Self.listeningCollectionID, name: String(localized: "iPhone-Sammlung"), library: library)
+            },
+            pause: { [weak self] in
                 guard let self else { return false }
                 let playing = self.coordinator.isPlaying
                 self.collectionImportMayResume = playing
@@ -77,24 +62,33 @@ final class AppModel: ObservableObject {
                 if playing { self.coordinator.pause() }
                 self.updateNowPlaying(force: true)
                 return playing
-            }, resume: { [weak self] in
-                guard let self, self.collectionImportMayResume, !self.pendingCollectionAudioReset,
-                      self.coordinator.isPaused else { return }
+            },
+            resume: { [weak self] in
+                guard let self, self.collectionImportMayResume, self.pendingCollectionAudioReset == nil,
+                    self.coordinator.isPaused
+                else { return }
                 self.collectionImportMayResume = false
-                self.applyPlaybackOptions(); self.coordinator.play(); self.observeHistory(force: true)
-                self.syncPlaybackLoop(); self.updateNowPlaying(force: true)
-            }, didApply: { [weak self] in self?.didImportCollection() }, auditMetadata: { [weak self] in
+                self.applyPlaybackOptions()
+                self.coordinator.play()
+                self.observeHistory(force: true)
+                self.syncPlaybackLoop()
+                self.updateNowPlaying(force: true)
+            }, didApply: { [weak self] in self?.didImportCollection() },
+            auditMetadata: { [weak self] in
                 guard let self else { return .init() }
-                return .init(stil: self.stilDB, lengths: self.songlengthDB, cache: self.lengthCache,
-                    clockMode: self.coordinator.clockMode, knownContents: self.metadataIndex.records.compactMapValues { $0.metadata?.md5 })
+                return .init(
+                    stil: self.stilDB, lengths: self.songlengthDB, cache: self.lengthCache,
+                    clockMode: self.coordinator.clockMode,
+                    knownContents: self.metadataIndex.records.compactMapValues { $0.metadata?.md5 })
             })
-        controller.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &listeningSubscriptions)
+        controller.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(
+            in: &listeningSubscriptions)
         controller.$isApplying.sink { [weak self] applying in
             guard !applying else { return }
             Task { @MainActor [weak self] in
-                guard let self, self.pendingCollectionAudioReset else { return }
-                self.pendingCollectionAudioReset = false
-                self.rebuildAfterMediaServicesReset()
+                guard let self, let configuration = self.pendingCollectionAudioReset else { return }
+                self.pendingCollectionAudioReset = nil
+                self.restoreAfterMediaServicesReset(configuration: configuration)
             }
         }.store(in: &listeningSubscriptions)
         return controller
@@ -112,12 +106,16 @@ final class AppModel: ObservableObject {
     /// Die Suchregel selbst steht im Core (`PlaylistSearch`), weil die Mac-App
     /// dieselbe braucht — vorher stand sie hier und dort in je eigener Fassung.
     var visibleTracks: [LibraryTrack] {
-        LibrarySearchSelection.indices(in: listeningPlaylist, query: LibrarySearchQuery(searchText), records: metadataIndex.records,
-            favoritesOnly: favoritesOnly, favorites: PlaylistFavorites(ids: favorites), duration: knownLibraryDuration, heard: { history.hasHeard(md5: $0.md5) }).map { tracks[$0] }
+        LibrarySearchSelection.indices(
+            in: listeningPlaylist, query: LibrarySearchQuery(searchText), records: metadataIndex.records,
+            favoritesOnly: favoritesOnly, favorites: PlaylistFavorites(ids: favorites), duration: knownLibraryDuration,
+            heard: { history.hasHeard(md5: $0.md5) }
+        ).map { tracks[$0] }
     }
 
     func knownLibraryDuration(_ metadata: LibraryMetadata) -> Double? {
-        metadata.firstSubtuneDuration(database: songlengthDB, cache: lengthCache, clockMode: coordinator.clockMode,
+        metadata.firstSubtuneDuration(
+            database: songlengthDB, cache: lengthCache, clockMode: coordinator.clockMode,
             personalDuration: playbackOptions.document.endTime(md5: metadata.md5, subtune: 0))
     }
 
@@ -130,10 +128,20 @@ final class AppModel: ObservableObject {
     // MARK: - Transport
 
     /// Zufallswiedergabe. Ueberlebt den App-Neustart.
-    @Published var shuffle: Bool = false { didSet { defaults.set(shuffle, forKey: Keys.shuffle); listening.setShuffle(shuffle) } }
+    @Published var shuffle: Bool = false {
+        didSet {
+            defaults.set(shuffle, forKey: Keys.shuffle)
+            listening.setShuffle(shuffle)
+        }
+    }
 
     /// Am Songende automatisch zum naechsten Titel.
-    @Published var autoNext: Bool = true { didSet { defaults.set(autoNext, forKey: Keys.autoNext); applyPlaybackOptions() } }
+    @Published var autoNext: Bool = true {
+        didSet {
+            defaults.set(autoNext, forKey: Keys.autoNext)
+            applyPlaybackOptions()
+        }
+    }
 
     /// Master-Lautstaerke 0…1.
     @Published var volume: Float = 1.0 {
@@ -152,9 +160,10 @@ final class AppModel: ObservableObject {
     var currentDuration: Double { currentDurationResolution.seconds }
 
     var currentDurationResolution: SongLengthSelection.Resolution {
-        SongLengthSelection.resolve(databaseLengths: currentTrackLengths,
-                                    subtune: coordinator.currentSubtune, computed: computedLength,
-                                    personalDuration: personalDuration, embeddedLengths: currentEmbeddedLengths)
+        SongLengthSelection.resolve(
+            databaseLengths: currentTrackLengths,
+            subtune: coordinator.currentSubtune, computed: computedLength,
+            personalDuration: personalDuration, embeddedLengths: currentEmbeddedLengths)
     }
 
     /// Fallback, wenn weder HVSC-Eintrag noch berechnete Laenge vorliegen —
@@ -168,6 +177,8 @@ final class AppModel: ObservableObject {
 
     /// Abschlussbericht des letzten Imports (fuer den Ergebnis-Hinweis).
     @Published var lastImportReport: ImportReport?
+    /// Grund für einen fehlgeschlagenen Bibliotheksabgleich. Bleibt bis zum nächsten Erfolg sichtbar.
+    @Published var libraryRefreshError: String?
 
     // MARK: - Einstellungen
 
@@ -206,8 +217,7 @@ final class AppModel: ObservableObject {
     /// Injizierbar, damit Tests eine EIGENE Suite bekommen. Vorher schrieben sie
     /// in `UserDefaults.standard` der Test-App und liessen ihre Werte dort
     /// liegen: Die Tests hingen damit voneinander und von ihrer Reihenfolge ab
-    /// und veraenderten den Zustand im Simulator ueber den einzelnen Test hinaus
-    /// (Review-Fund 2026-08-17).
+    /// und veränderten den Zustand im Simulator über den einzelnen Test hinaus.
     let defaults: UserDefaults
     let fileManager = FileManager.default
 
@@ -244,13 +254,10 @@ final class AppModel: ObservableObject {
     /// Der laufende Hintergrund-Task der Laengenberechnung. Nur der Task liegt
     /// noch hier; ob sein Ergebnis noch zum aktuellen Titel passt, entscheidet
     /// der Resolver.
-    var lengthEstimateTask: Task<Void, Never>?
-    /// Wem gehoert `lengthEstimateTask` gerade? Ohne diese Angabe leerte der
-    /// spaete Abschluss von Schaetzung A den Griff bedingungslos — und traf
-    /// damit die inzwischen eingetragene Schaetzung B, die danach nicht mehr
-    /// abbrechbar war und nach `lengthCache.clear()` alte Werte
-    /// zurueckschreiben konnte (Review-Fund 2026-08-17).
-    var lengthEstimateOwner: SongLengthEstimateTicket?
+    lazy var lengthEstimation = SongLengthEstimateController(resolver: lengthResolver)
+    lazy var sessionStore = PlaybackSessionStore(
+        defaults: defaults, trackKey: Keys.lastTrackID,
+        subtuneKey: Keys.lastSubtune, positionKey: Keys.lastPosition)
     var importTask: Task<Void, Never>?
 
     /// UserDefaults-Schluessel an einer Stelle, damit Schreiber und Leser sich
@@ -271,22 +278,42 @@ final class AppModel: ObservableObject {
         static let lastListeningEntryID = "lastListeningEntryID"
     }
 
-    init(defaults: UserDefaults = .standard, listeningFileURL: URL? = ListeningLibraryStore.defaultURL()) {
+    init(
+        defaults: UserDefaults = .standard, listeningFileURL: URL? = ListeningLibraryStore.defaultURL(),
+        coordinator: ViciousCoordinator = ViciousCoordinator()
+    ) {
+        self.coordinator = coordinator
         self.defaults = defaults
         self.listeningFileURL = listeningFileURL
         let favorites = PersonalCollectionFavoritesStore(defaults: defaults, key: Keys.favorites)
         self.collectionFavorites = favorites
-        let startup = PersonalCollectionStartup(supportURL: listeningFileURL?.deletingLastPathComponent(), favorites: favorites)
+        let startup = PersonalCollectionStartup(
+            supportURL: listeningFileURL?.deletingLastPathComponent(), favorites: favorites)
         self.listening = ListeningLibraryController(fileURL: listeningFileURL, startup: startup)
-        self.history = ListeningHistoryController(fileURL: listeningFileURL?.deletingLastPathComponent().appendingPathComponent(ListeningHistoryStore.fileName), startup: startup)
-        self.savedSearches = SavedLibrarySearchController(fileURL: listeningFileURL?.deletingLastPathComponent().appendingPathComponent("saved-searches.json"))
-        self.playbackOptions = PlaybackOptionsController(fileURL: listeningFileURL?.deletingLastPathComponent().appendingPathComponent(PlaybackSettingsStore.fileName), startup: startup)
+        self.history = ListeningHistoryController(
+            fileURL: listeningFileURL?.deletingLastPathComponent().appendingPathComponent(
+                ListeningHistoryStore.fileName), startup: startup)
+        self.savedSearches = SavedLibrarySearchController(
+            fileURL: listeningFileURL?.deletingLastPathComponent().appendingPathComponent("saved-searches.json"))
+        self.playbackOptions = PlaybackOptionsController(
+            fileURL: listeningFileURL?.deletingLastPathComponent().appendingPathComponent(
+                PlaybackSettingsStore.fileName), startup: startup)
         loadSettings()
         playbackOptions.onStopRequested = { [weak self] in self?.stopPlayback() }
-        playbackOptions.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &listeningSubscriptions)
+        coordinator.$playbackError.sink { [weak self] failure in
+            guard let self, let failure else { return }
+            self.errorMessage = failure.localizedDescription
+            self.observeHistory(force: true, playing: false)
+            self.syncPlaybackLoop()
+            self.updateNowPlaying(force: true)
+        }.store(in: &listeningSubscriptions)
+        playbackOptions.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(
+            in: &listeningSubscriptions)
         playbackOptions.$document.dropFirst().sink { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.resolveComputedLengthIfNeeded(); self?.applyPlaybackOptions(); self?.updateNowPlaying(force: true)
+                self?.resolveComputedLengthIfNeeded()
+                self?.applyPlaybackOptions()
+                self?.updateNowPlaying(force: true)
             }
         }.store(in: &listeningSubscriptions)
         playbackOptions.$remainingSleepSeconds.dropFirst().sink { [weak self] _ in
@@ -306,7 +333,8 @@ final class AppModel: ObservableObject {
         playbackOptions.$isLoaded.filter { $0 }.sink { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, self.pendingListeningRestore else { return }
-                self.pendingListeningRestore = false; self.restoreSessionIfPossible()
+                self.pendingListeningRestore = false
+                self.restoreSessionIfPossible()
             }
         }.store(in: &listeningSubscriptions)
         listening.$isLoaded.filter { $0 }.sink { [weak self] _ in
@@ -347,9 +375,10 @@ final class AppModel: ObservableObject {
         self.tracks = tracks
         self.folderTree = folderTree
         let root = services.library?.root ?? URL(fileURLWithPath: "/")
-        listeningPlaylist = Playlist(tracks: tracks.map {
-            PlaylistTrack(id: $0.id, name: $0.name, folderPath: $0.folderPath, url: $0.url(in: root))
-        })
+        listeningPlaylist = Playlist(
+            tracks: tracks.map {
+                PlaylistTrack(id: $0.id, name: $0.name, folderPath: $0.folderPath, url: $0.url(in: root))
+            })
         if !preservingListeningQueue { activateListeningLibrary(removeMissing: true) }
         if let library = services.library { metadataIndex.refresh(library: library) }
         // Ist der laufende Titel verschwunden (z.B. per Finder geloescht),
@@ -384,7 +413,9 @@ final class AppModel: ObservableObject {
 
     private func didImportCollection() {
         favorites = collectionFavorites.read()
-        resolveComputedLengthIfNeeded(); applyPlaybackOptions(); updateNowPlaying(force: true)
+        resolveComputedLengthIfNeeded()
+        applyPlaybackOptions()
+        updateNowPlaying(force: true)
         // Persönlicher Sammlungsaustausch ändert keine Musikdateien. Der
         // vorhandene Bibliotheksstand bleibt gültig; ein freier Snapshot-Task
         // könnte nach einem anschließenden Reset alte Titel zurückbringen.
@@ -432,7 +463,9 @@ final class AppModel: ObservableObject {
         isSceneActive = active
         if !active {
             observeHistory(force: true)
-            listening.flush(); savedSearches.flush(); playbackOptions.flush()
+            listening.flush()
+            savedSearches.flush()
+            playbackOptions.flush()
             historyBackgroundSaver.flush(history)
         }
         playbackOptions.refreshSleepTimer()

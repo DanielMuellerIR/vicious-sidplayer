@@ -20,7 +20,7 @@
 # einem Release nicht. Dafuer gibt es REQUIRE_BUNDLE=1: dann ist ein fehlendes
 # Bundle ein Fehlschlag statt einer stillen Luecke (Review-Fund 2026-08-07).
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 fail=0
 ok()  { echo "  OK   $1"; }
@@ -52,12 +52,12 @@ grep -qF 'require_notary_profile' install.sh \
 grep -qF 'REQUIRE_CODESIGN=1 bash build.sh' install.sh \
     && ok "install.sh erzwingt die Developer-ID-Signatur beim Bauen" \
     || bad "install.sh baut ohne erzwungene Developer-ID-Signatur"
-grep -qF 'Signature=adhoc' notarize-lib.sh \
-    && ok "notarize-lib.sh lehnt ad-hoc signierte Bundles ab" \
-    || bad "notarize-lib.sh prueft nicht mehr auf ad-hoc-Signatur"
-grep -qF 'stapler validate "$app"' notarize-lib.sh \
-    && ok "notarize-lib.sh belegt das angeheftete Ticket" \
-    || bad "notarize-lib.sh prueft das angeheftete Ticket nicht mehr"
+grep -qF 'Signature=adhoc' scripts/notarize-lib.sh \
+    && ok "scripts/notarize-lib.sh lehnt ad-hoc signierte Bundles ab" \
+    || bad "scripts/notarize-lib.sh prueft nicht mehr auf ad-hoc-Signatur"
+grep -qF 'stapler validate "$app"' scripts/notarize-lib.sh \
+    && ok "scripts/notarize-lib.sh belegt das angeheftete Ticket" \
+    || bad "scripts/notarize-lib.sh prueft das angeheftete Ticket nicht mehr"
 
 # Das Bauziel darf nicht aus der Umgebung kommen: build_app.sh loescht es per
 # `rm -rf`. Ein umbiegbarer Wert koennte damit die installierte App treffen und
@@ -99,28 +99,34 @@ else
     ok "kein Bundle.module in Sources"
 fi
 
-# Der Strip-Schritt entfernt die Debug-Map, in der `swift build -c release` fuer
-# jede Quelldatei den vollen .o-Pfad DIESES Macs ablegt. Er muss vorhanden sein
-# UND vor dem Signaturblock stehen — `strip` macht eine vorhandene Signatur
-# ungueltig. Statisch geprueft, weil die Binaerprobe weiter unten ohne gebautes
-# Bundle uebersprungen wird: ein geloeschter oder verschobener Strip-Schritt
-# bliebe sonst im normalen Quelltest gruen.
-strip_line="$(first_line build_app.sh 'strip -S "$macho"')"
-signblock_line="$(first_line build_app.sh '=== Checking code signing identity ===')"
-if [ -z "$strip_line" ] || [ -z "$signblock_line" ]; then
-    bad "build_app.sh hat sich strukturell geaendert — Strip-Pruefung veraltet, bitte anpassen"
+if awk '
+    /^prepare_release_binary\(\) \{/ { in_function = 1 }
+    in_function && /^}/ { in_function = 0 }
+    in_function && /^[[:space:]]*strip -S -x "\$binary"[[:space:]]*$/ { found = 1 }
+    END { exit !found }
+' build_app.sh; then
+    ok "Release-Vorbereitung entfernt Debug- und lokale Symbole"
 else
-    [ "$strip_line" -lt "$signblock_line" ] \
-        && ok "build_app.sh entfernt die Debug-Symbole vor dem Signieren" \
-        || bad "build_app.sh signiert, bevor die Debug-Symbole entfernt sind"
+    bad 'In prepare_release_binary fehlt strip -S -x "$binary"'
 fi
+
+# Die produktiven Aufrufe müssen dem Signaturblock vorausgehen.
+signblock_line="$(first_line build_app.sh '=== Checking code signing identity ===')"
+for executable in ViciousSIDPlayerApp ViciousSIDQuickLook; do
+    strip_line="$(grep -nE "^prepare_release_binary .*$executable" build_app.sh | cut -d: -f1)"
+    if [ -n "$strip_line" ] && [ -n "$signblock_line" ] && [ "$strip_line" -lt "$signblock_line" ]; then
+        ok "$executable wird vor der Signatur für das Release vorbereitet"
+    else
+        bad "Die Release-Vorbereitung von $executable fehlt oder folgt der Signatur"
+    fi
+done
 
 # Direkte Probe an den gebauten Programmen im Bundle, falls schon gebaut.
 APP="Vicious SID Player.app"
 if [ -d "$APP" ]; then
     leaks=""
     while IFS= read -r binary; do
-        found="$(strings -a "$binary" | grep -F "$HOME/")"
+        found="$(strings -a "$binary" | grep -F -e "$HOME/" -e "$PWD/" -e "$(pwd -P)/")"
         [ -n "$found" ] && leaks="$leaks
 $binary:
 $found"

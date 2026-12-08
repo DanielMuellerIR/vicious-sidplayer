@@ -18,26 +18,30 @@ final class ViciousTests: XCTestCase {
         // 2. Parse the SID file
         let data = try Data(contentsOf: sidURL)
         let sidFile = try SidParser.parse(data: data)
-        
+
         XCTAssertEqual(sidFile.metadata.title, "Cybernoid")
         XCTAssertEqual(sidFile.metadata.author, "Jeroen Tel")
-        
+
         // 3. Initialize processor
-        print("DEBUG parser: loadAddr = \(String(format: "0x%04X", sidFile.loadAddr)), initAddr = \(String(format: "0x%04X", sidFile.initAddr)), playAddr = \(String(format: "0x%04X", sidFile.playAddr))")
-        print("DEBUG parser: binaryData count = \(sidFile.binaryData.count), first 16 bytes: \(sidFile.binaryData.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " "))")
+        print(
+            "DEBUG parser: loadAddr = \(String(format: "0x%04X", sidFile.loadAddr)), initAddr = \(String(format: "0x%04X", sidFile.initAddr)), playAddr = \(String(format: "0x%04X", sidFile.playAddr))"
+        )
+        print(
+            "DEBUG parser: binaryData count = \(sidFile.binaryData.count), first 16 bytes: \(sidFile.binaryData.prefix(16).map { String(format: "%02X", $0) }.joined(separator: " "))"
+        )
         let processor = ViciousProcessor(sampleRate: 44100.0)
         _ = processor.loadSID(sidFile: sidFile)
-        
+
         // 4. Initialize subtune
         processor.initSubtune(sub: 0)
         processor.setVolume(vol: 1.0)
-        
+
         // 5. Synthesize 5 seconds of audio to verify oscillation and timing
         var nonZeroCount = 0
         let totalSamples = 44100 * 5
         var maxSample: Double = 0.0
         var minSample: Double = 0.0
-        
+
         for _ in 0..<totalSamples {
             let sample = processor.play()
             if abs(sample) > 0.000001 {
@@ -46,19 +50,23 @@ final class ViciousTests: XCTestCase {
             maxSample = max(maxSample, sample)
             minSample = min(minSample, sample)
         }
-        
+
         let liveData = processor.getChannelsData()
-        print("DEBUG final live channels data: envelopes=\(liveData.envelopes), frequencies=\(liveData.frequencies), gates=\(liveData.gates), waveforms=\(liveData.waveforms), pulsewidths=\(liveData.pulsewidths)")
-        print("Test Synthesis Results: non-zero samples = \(nonZeroCount) / \(totalSamples), min = \(minSample), max = \(maxSample)")
-        
+        print(
+            "DEBUG final live channels data: envelopes=\(liveData.envelopes), frequencies=\(liveData.frequencies), gates=\(liveData.gates), waveforms=\(liveData.waveforms), pulsewidths=\(liveData.pulsewidths)"
+        )
+        print(
+            "Test Synthesis Results: non-zero samples = \(nonZeroCount) / \(totalSamples), min = \(minSample), max = \(maxSample)"
+        )
+
         // Cybernoid should not be completely silent!
         XCTAssertGreaterThan(nonZeroCount, 1000, "Audio should oscillate and not be silent")
-        
+
         // 6. Test Seek logic
         processor.seek(seconds: 10.0)
         let sampleAfterSeek = processor.play()
         print("Sample after seek: \(sampleAfterSeek)")
-        
+
         // 7. Test Subtune changing
         processor.initSubtune(sub: 1)
         let sampleSubtune1 = processor.play()
@@ -129,7 +137,7 @@ final class ViciousTests: XCTestCase {
         XCTAssertEqual(String(data: wav[8..<12], encoding: .ascii), "WAVE")
         XCTAssertEqual(String(data: wav[36..<40], encoding: .ascii), "data")
         // Mono, 16 Bit, 44100 Hz (little-endian Felder im fmt-Chunk)
-        XCTAssertEqual(wav[22], 1)   // channels
+        XCTAssertEqual(wav[22], 1)  // channels
         XCTAssertEqual(UInt32(wav[24]) | UInt32(wav[25]) << 8 | UInt32(wav[26]) << 16 | UInt32(wav[27]) << 24, 44100)
         XCTAssertEqual(UInt16(wav[34]) | UInt16(wav[35]) << 8, 16)
         // Inhalt darf nicht still sein.
@@ -181,14 +189,17 @@ final class ViciousTests: XCTestCase {
     // die fragliche timermode-Indizierung.
     func testHighSubtuneCountDoesNotCrash() throws {
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
-        bytes[5] = 0x02                 // Version 2
-        bytes[7] = 0x7C                 // dataOffset = 0x7C
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
+        bytes[5] = 0x02  // Version 2
+        bytes[7] = 0x7C  // dataOffset = 0x7C
         // loadAddr 0x0000 (aus den Datenbytes) -> bytes 8/9 bleiben 0
-        bytes[10] = 0x10                // initAddr = 0x1000
-        bytes[12] = 0x10                // playAddr = 0x1000
-        bytes[15] = 40                  // songs = 40 (> 32)
-        bytes[17] = 0x01                // startSong = 1
+        bytes[10] = 0x10  // initAddr = 0x1000
+        bytes[12] = 0x10  // playAddr = 0x1000
+        bytes[15] = 40  // songs = 40 (> 32)
+        bytes[17] = 0x01  // startSong = 1
         // Datenblock: Ladeadresse 0x1000 little-endian + RTS-Opcode
         bytes += [0x00, 0x10, 0x60]
         let data = Data(bytes)
@@ -217,15 +228,20 @@ final class ViciousTests: XCTestCase {
     // Mac- und iPhone-App, Quick Look, WAV-Export).
     func testAbsurdSubtuneCountIsClampedToFormatMaximum() throws {
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
-        bytes[5] = 0x02                 // Version 2
-        bytes[7] = 0x7C                 // dataOffset = 0x7C
-        bytes[8] = 0x10; bytes[9] = 0x00 // loadAddr = 0x1000 (explizit)
-        bytes[10] = 0x10                // initAddr = 0x1000
-        bytes[12] = 0x10                // playAddr = 0x1000
-        bytes[14] = 0xFF; bytes[15] = 0xFF // songs = 65535 — weit jenseits des Formats
-        bytes[17] = 0x01                // startSong = 1
-        bytes += [0x60]                 // RTS
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
+        bytes[5] = 0x02  // Version 2
+        bytes[7] = 0x7C  // dataOffset = 0x7C
+        bytes[8] = 0x10
+        bytes[9] = 0x00  // loadAddr = 0x1000 (explizit)
+        bytes[10] = 0x10  // initAddr = 0x1000
+        bytes[12] = 0x10  // playAddr = 0x1000
+        bytes[14] = 0xFF
+        bytes[15] = 0xFF  // songs = 65535 — weit jenseits des Formats
+        bytes[17] = 0x01  // startSong = 1
+        bytes += [0x60]  // RTS
 
         let sid = try SidParser.parse(data: Data(bytes))
         XCTAssertEqual(sid.subtuneAmount, 256, "Subtune-Zahl muss auf das Formatmaximum geklemmt werden")
@@ -247,10 +263,14 @@ final class ViciousTests: XCTestCase {
     // keinen einzigen abspielbaren Subtune und die Auswahl liefe ins Leere.
     func testZeroSubtuneCountBecomesOne() throws {
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
         bytes[5] = 0x02
         bytes[7] = 0x7C
-        bytes[8] = 0x10; bytes[9] = 0x00
+        bytes[8] = 0x10
+        bytes[9] = 0x00
         bytes[10] = 0x10
         bytes[12] = 0x10
         // songs bleibt 0
@@ -265,18 +285,23 @@ final class ViciousTests: XCTestCase {
     // Ohne Normalisierung laese der Parser an falscher Stelle oder stuerzte ab.
     func testParsesDataSliceWithNonZeroStartIndex() throws {
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
         bytes[5] = 0x02
         bytes[7] = 0x7C
-        bytes[8] = 0x10; bytes[9] = 0x00 // loadAddr = 0x1000
-        bytes[10] = 0x10                 // initAddr = 0x1000
-        bytes[12] = 0x10                 // playAddr = 0x1000
-        bytes[15] = 3                    // songs = 3
-        bytes[0x16] = 0x41; bytes[0x17] = 0x42 // Titel "AB"
+        bytes[8] = 0x10
+        bytes[9] = 0x00  // loadAddr = 0x1000
+        bytes[10] = 0x10  // initAddr = 0x1000
+        bytes[12] = 0x10  // playAddr = 0x1000
+        bytes[15] = 3  // songs = 3
+        bytes[0x16] = 0x41
+        bytes[0x17] = 0x42  // Titel "AB"
         bytes += [0x60]
 
         let padded = Data([0xAA, 0xBB, 0xCC]) + Data(bytes)
-        let slice = padded[3...]                       // startIndex == 3
+        let slice = padded[3...]  // startIndex == 3
         XCTAssertEqual(slice.startIndex, 3, "Testaufbau: der Ausschnitt muss versetzt beginnen")
 
         let fromSlice = try SidParser.parse(data: slice)
@@ -294,13 +319,16 @@ final class ViciousTests: XCTestCase {
     // sie ISO 8859-1 (Latin-1): das Byte 0xFC muss als "ü" ankommen.
     func testHeaderStringsDecodeAsLatin1() throws {
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
-        bytes[5] = 0x02                 // Version 2
-        bytes[7] = 0x7C                 // dataOffset = 0x7C
-        bytes[10] = 0x10                // initAddr = 0x1000
-        bytes[12] = 0x10                // playAddr = 0x1000
-        bytes[15] = 1                   // songs = 1
-        bytes[17] = 0x01                // startSong = 1
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
+        bytes[5] = 0x02  // Version 2
+        bytes[7] = 0x7C  // dataOffset = 0x7C
+        bytes[10] = 0x10  // initAddr = 0x1000
+        bytes[12] = 0x10  // playAddr = 0x1000
+        bytes[15] = 1  // songs = 1
+        bytes[17] = 0x01  // startSong = 1
         // Author-Feld (0x36, 32 Bytes, null-terminiert): "C.Hülsbeck",
         // wobei "ü" das Latin-1-Byte 0xFC ist (in UTF-8 waere das ungueltig).
         let author: [UInt8] = [0x43, 0x2E, 0x48, 0xFC, 0x6C, 0x73, 0x62, 0x65, 0x63, 0x6B]
@@ -319,16 +347,19 @@ final class ViciousTests: XCTestCase {
     // um 2 verschoben geladen wurden und stumm blieben.
     func testExplicitLoadAddressKeepsFirstTwoBinaryBytes() throws {
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
-        bytes[5] = 0x02                 // Version 2
-        bytes[7] = 0x7C                 // dataOffset = 0x7C
-        bytes[8] = 0x10                 // loadAddr = 0x1000 (explizit im Header!)
-        bytes[10] = 0x10                // initAddr = 0x1000
-        bytes[12] = 0x10                // playAddr = 0x1000
-        bytes[15] = 1                   // songs = 1
-        bytes[17] = 0x01                // startSong = 1
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
+        bytes[5] = 0x02  // Version 2
+        bytes[7] = 0x7C  // dataOffset = 0x7C
+        bytes[8] = 0x10  // loadAddr = 0x1000 (explizit im Header!)
+        bytes[10] = 0x10  // initAddr = 0x1000
+        bytes[12] = 0x10  // playAddr = 0x1000
+        bytes[15] = 1  // songs = 1
+        bytes[17] = 0x01  // startSong = 1
         // Datenblock: Binary beginnt SOFORT (keine Ladeadresse davor).
-        bytes += [0xA9, 0x0F, 0x60]     // LDA #$0F / RTS
+        bytes += [0xA9, 0x0F, 0x60]  // LDA #$0F / RTS
         let sid = try SidParser.parse(data: Data(bytes))
 
         XCTAssertEqual(sid.loadAddr, 0x1000)
@@ -340,14 +371,17 @@ final class ViciousTests: XCTestCase {
     // zwei Datenbytes (little-endian) und wird NICHT Teil des Binaries.
     func testEmbeddedLoadAddressIsStripped() throws {
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
-        bytes[5] = 0x02                 // Version 2
-        bytes[7] = 0x7C                 // dataOffset = 0x7C
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
+        bytes[5] = 0x02  // Version 2
+        bytes[7] = 0x7C  // dataOffset = 0x7C
         // loadAddr-Feld bleibt 0 -> eingebettete Ladeadresse
-        bytes[10] = 0x10                // initAddr = 0x1000
-        bytes[12] = 0x10                // playAddr = 0x1000
-        bytes[15] = 1                   // songs = 1
-        bytes[17] = 0x01                // startSong = 1
+        bytes[10] = 0x10  // initAddr = 0x1000
+        bytes[12] = 0x10  // playAddr = 0x1000
+        bytes[15] = 1  // songs = 1
+        bytes[17] = 0x01  // startSong = 1
         // Datenblock: Ladeadresse 0x1000 little-endian, dann Binary.
         bytes += [0x00, 0x10, 0xA9, 0x0F, 0x60]
         let sid = try SidParser.parse(data: Data(bytes))
@@ -363,23 +397,29 @@ final class ViciousTests: XCTestCase {
     // 2 Bytes liegen jenseits von 0xFFFF und werden verworfen.
     func testOverflowingLoadAddressDoesNotCrash() throws {
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
-        bytes[5] = 0x02                 // Version 2
-        bytes[7] = 0x7C                 // dataOffset = 0x7C
-        bytes[8] = 0xFF; bytes[9] = 0xFE // loadAddr = 0xFFFE (explizit, Binary folgt sofort)
-        bytes[10] = 0xFF; bytes[11] = 0xFE // initAddr = 0xFFFE (dort steht ein RTS)
-        bytes[12] = 0xFF; bytes[13] = 0xFE // playAddr = 0xFFFE
-        bytes[15] = 1                   // songs = 1
-        bytes[17] = 0x01                // startSong = 1
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
+        bytes[5] = 0x02  // Version 2
+        bytes[7] = 0x7C  // dataOffset = 0x7C
+        bytes[8] = 0xFF
+        bytes[9] = 0xFE  // loadAddr = 0xFFFE (explizit, Binary folgt sofort)
+        bytes[10] = 0xFF
+        bytes[11] = 0xFE  // initAddr = 0xFFFE (dort steht ein RTS)
+        bytes[12] = 0xFF
+        bytes[13] = 0xFE  // playAddr = 0xFFFE
+        bytes[15] = 1  // songs = 1
+        bytes[17] = 0x01  // startSong = 1
         // 4 Payload-Bytes: 0xFFFE/0xFFFF passen, die letzten zwei laufen ueber 0x10000.
-        bytes += [0x60, 0x60, 0x60, 0x60] // RTS, ...
+        bytes += [0x60, 0x60, 0x60, 0x60]  // RTS, ...
         let sid = try SidParser.parse(data: Data(bytes))
 
         XCTAssertEqual(sid.loadAddr, 0xFFFE)
         XCTAssertEqual(sid.binaryData.count, 4)
 
         let processor = ViciousProcessor(sampleRate: 44100.0)
-        let loadResult = processor.loadSID(sidFile: sid) // klemmt die 2 ueberstehenden Bytes ab
+        let loadResult = processor.loadSID(sidFile: sid)  // klemmt die 2 ueberstehenden Bytes ab
         XCTAssertEqual(loadResult.diagnostics.count, 1)
         XCTAssertTrue(loadResult.diagnostics[0].contains("2 Byte(s)"))
         processor.initSubtune(sub: 0)
@@ -411,21 +451,26 @@ final class ViciousTests: XCTestCase {
         code += [0xA9, 0x00, 0x8D, 0x00, 0xD4]  // LDA #$00 / STA $D400  Frequenz = 0
         code += [0xA9, 0x00, 0x8D, 0x01, 0xD4]  // LDA #$00 / STA $D401
         code += [0xA9, 0x41, 0x8D, 0x04, 0xD4]  // LDA #$41 / STA $D404  Puls + Gate
-        code += [0x60]                          // RTS
+        code += [0x60]  // RTS
         let playOffset = UInt16(code.count)
-        code += [0x60]                          // play: RTS (Register bleiben stehen)
+        code += [0x60]  // play: RTS (Register bleiben stehen)
 
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
-        bytes[5] = 0x02                                     // Version 2
-        bytes[7] = 0x7C                                     // dataOffset
-        bytes[8] = 0x10; bytes[9] = 0x00                    // loadAddr = 0x1000
-        bytes[10] = 0x10; bytes[11] = 0x00                  // initAddr = 0x1000
-        bytes[12] = UInt8((0x1000 + playOffset) >> 8)       // playAddr
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
+        bytes[5] = 0x02  // Version 2
+        bytes[7] = 0x7C  // dataOffset
+        bytes[8] = 0x10
+        bytes[9] = 0x00  // loadAddr = 0x1000
+        bytes[10] = 0x10
+        bytes[11] = 0x00  // initAddr = 0x1000
+        bytes[12] = UInt8((0x1000 + playOffset) >> 8)  // playAddr
         bytes[13] = UInt8((0x1000 + playOffset) & 0xFF)
-        bytes[15] = 1                                       // songs = 1
-        bytes[17] = 0x01                                    // startSong = 1
-        bytes[0x77] = 0x20                                  // Modell 8580
+        bytes[15] = 1  // songs = 1
+        bytes[17] = 0x01  // startSong = 1
+        bytes[0x77] = 0x20  // Modell 8580
 
         let sid = try SidParser.parse(data: Data(bytes) + Data(code))
         let processor = ViciousProcessor(sampleRate: 44100.0)
@@ -514,16 +559,18 @@ final class ViciousTests: XCTestCase {
     // Wagenruecklaufzeichen. Selbst bei richtig getrennten Zeilen blieb es am
     // Ende stehen und machte den letzten Laengenwert jeder Zeile unlesbar.
     func testSonglengthDBParsesWindowsLineEndings() {
-        let crlf = "[Database]\r\n"
+        let crlf =
+            "[Database]\r\n"
             + "; /MUSICIANS/T/Tel_Jeroen/Cybernoid.sid\r\n"
             + "c2a01b2e5a55278e6b37b1d63a11e19c=2:51 1:07 0:45\r\n"
             + "d3b07384d113edec49eaa6238ad5ff00=1:30\r\n"
 
         let db = SonglengthDB.parse(text: crlf)
         XCTAssertEqual(db.count, 2, "Beide Eintraege muessen erkannt werden")
-        XCTAssertEqual(db.lengths(forMD5: "c2a01b2e5a55278e6b37b1d63a11e19c"),
-                       [171, 67, 45],
-                       "Auch der LETZTE Wert der Zeile muss ankommen")
+        XCTAssertEqual(
+            db.lengths(forMD5: "c2a01b2e5a55278e6b37b1d63a11e19c"),
+            [171, 67, 45],
+            "Auch der LETZTE Wert der Zeile muss ankommen")
         // Ein Tune mit nur einem Subtune war der schlimmste Fall: sein einziger
         // Wert war zugleich der letzte, der Eintrag verschwand also ganz.
         XCTAssertEqual(db.lengths(forMD5: "d3b07384d113edec49eaa6238ad5ff00"), [90])
@@ -532,8 +579,9 @@ final class ViciousTests: XCTestCase {
         let lf = crlf.replacingOccurrences(of: "\r\n", with: "\n")
         let unixDB = SonglengthDB.parse(text: lf)
         XCTAssertEqual(unixDB.count, db.count)
-        XCTAssertEqual(unixDB.lengths(forMD5: "c2a01b2e5a55278e6b37b1d63a11e19c"),
-                       db.lengths(forMD5: "c2a01b2e5a55278e6b37b1d63a11e19c"))
+        XCTAssertEqual(
+            unixDB.lengths(forMD5: "c2a01b2e5a55278e6b37b1d63a11e19c"),
+            db.lengths(forMD5: "c2a01b2e5a55278e6b37b1d63a11e19c"))
 
         // Klassische Mac-Zeilenenden (nur Wagenruecklauf) ebenfalls.
         let cr = crlf.replacingOccurrences(of: "\r\n", with: "\r")
@@ -569,16 +617,16 @@ final class ViciousTests: XCTestCase {
 
     func testSonglengthDBParse() {
         let text = """
-        [Database]
-        ; /MUSICIANS/T/Tel_Jeroen/Cybernoid.sid
-        c2a01b2e5a55278e6b37b1d63a11e19c=2:51 1:07.500 0:45(G)
-        ; kaputte Zeilen:
-        zukurz=1:00
-        aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=kaputt
-        """
+            [Database]
+            ; /MUSICIANS/T/Tel_Jeroen/Cybernoid.sid
+            c2a01b2e5a55278e6b37b1d63a11e19c=2:51 1:07.500 0:45(G)
+            ; kaputte Zeilen:
+            zukurz=1:00
+            aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa=kaputt
+            """
         let db = SonglengthDB.parse(text: text)
         XCTAssertEqual(db.count, 1)
-        let lengths = db.lengths(forMD5: "C2A01B2E5A55278E6B37B1D63A11E19C") // case-insensitiv
+        let lengths = db.lengths(forMD5: "C2A01B2E5A55278E6B37B1D63A11E19C")  // case-insensitiv
         XCTAssertEqual(lengths?.count, 3)
         XCTAssertEqual(lengths?[0] ?? 0, 171.0, accuracy: 0.001)
         XCTAssertEqual(lengths?[1] ?? 0, 67.5, accuracy: 0.001)
@@ -602,7 +650,8 @@ final class ViciousTests: XCTestCase {
         try Data("[Database]\n".utf8).write(to: dbFile)
 
         // Vom HVSC-Root und aus einem Unterordner gefunden; woanders nicht.
-        XCTAssertEqual(SonglengthDB.autodetect(nearFolder: root.appendingPathComponent("C64Music"), fm: fm)?.path, dbFile.path)
+        XCTAssertEqual(
+            SonglengthDB.autodetect(nearFolder: root.appendingPathComponent("C64Music"), fm: fm)?.path, dbFile.path)
         XCTAssertEqual(SonglengthDB.autodetect(nearFolder: musicians, fm: fm)?.path, dbFile.path)
         XCTAssertNil(SonglengthDB.autodetect(nearFolder: fm.temporaryDirectory, fm: fm))
     }
@@ -616,7 +665,7 @@ final class ViciousTests: XCTestCase {
         let cache = SongLengthCache(fileURL: file)
         XCTAssertNil(cache.length(md5: "abc", subtune: 0))
         cache.store(md5: "abc", subtune: 0, seconds: 123.5)
-        cache.store(md5: "abc", subtune: 1, seconds: -1)   // "kein Ende gefunden"
+        cache.store(md5: "abc", subtune: 1, seconds: -1)  // "kein Ende gefunden"
         XCTAssertEqual(cache.length(md5: "ABC", subtune: 0), 123.5)
         XCTAssertEqual(cache.length(md5: "abc", subtune: 1), -1)
 
@@ -644,8 +693,9 @@ final class ViciousTests: XCTestCase {
         // Der naechste store() darf NUR den neuen Eintrag hinschreiben.
         cache.store(md5: "new", subtune: 0, seconds: 222)
         let reloaded = SongLengthCache(fileURL: file)
-        XCTAssertNil(reloaded.length(md5: "old", subtune: 0),
-                     "Alte Eintraege duerfen nach clear() nicht wieder auftauchen.")
+        XCTAssertNil(
+            reloaded.length(md5: "old", subtune: 0),
+            "Alte Eintraege duerfen nach clear() nicht wieder auftauchen.")
         XCTAssertEqual(reloaded.length(md5: "new", subtune: 0), 222)
     }
 
@@ -655,39 +705,43 @@ final class ViciousTests: XCTestCase {
     func testSongLengthEstimator() throws {
         // PSID-Header: init $1000, play $1040, 1 Song.
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
-        bytes[5] = 0x02                 // Version 2
-        bytes[7] = 0x7C                 // dataOffset
-        bytes[10] = 0x10                // initAddr = 0x1000
-        bytes[12] = 0x10; bytes[13] = 0x40 // playAddr = 0x1040
-        bytes[15] = 1                   // songs
-        bytes[17] = 0x01                // startSong
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
+        bytes[5] = 0x02  // Version 2
+        bytes[7] = 0x7C  // dataOffset
+        bytes[10] = 0x10  // initAddr = 0x1000
+        bytes[12] = 0x10
+        bytes[13] = 0x40  // playAddr = 0x1040
+        bytes[15] = 1  // songs
+        bytes[17] = 0x01  // startSong
 
         // C64-Binary ab $1000 (eingebettete Ladeadresse unten im Datenblock):
         var binary = [UInt8](repeating: 0x60 /* RTS als Fuellung */, count: 0x60)
         // init ($1000): Volume auf, Zaehler $02 = 0, Stimme 1 Dreieck + Gate an.
         let initCode: [UInt8] = [
-            0xA9, 0x0F, 0x8D, 0x18, 0xD4,   // LDA #$0F / STA $D418 (Volume max)
-            0xA9, 0x00, 0x85, 0x02,          // LDA #$00 / STA $02   (Frame-Zaehler)
-            0xA9, 0x25, 0x8D, 0x01, 0xD4,   // LDA #$25 / STA $D401 (Frequenz hi)
-            0xA9, 0xF0, 0x8D, 0x06, 0xD4,   // LDA #$F0 / STA $D406 (Sustain max)
-            0xA9, 0x11, 0x8D, 0x04, 0xD4,   // LDA #$11 / STA $D404 (Dreieck+Gate)
-            0x60                             // RTS
+            0xA9, 0x0F, 0x8D, 0x18, 0xD4,  // LDA #$0F / STA $D418 (Volume max)
+            0xA9, 0x00, 0x85, 0x02,  // LDA #$00 / STA $02   (Frame-Zaehler)
+            0xA9, 0x25, 0x8D, 0x01, 0xD4,  // LDA #$25 / STA $D401 (Frequenz hi)
+            0xA9, 0xF0, 0x8D, 0x06, 0xD4,  // LDA #$F0 / STA $D406 (Sustain max)
+            0xA9, 0x11, 0x8D, 0x04, 0xD4,  // LDA #$11 / STA $D404 (Dreieck+Gate)
+            0x60,  // RTS
         ]
         // play ($1040): nach 25 Frames (~0,5 s bei 50 Hz) Volume 0 + Gate aus.
         let playCode: [UInt8] = [
-            0xE6, 0x02,                      // INC $02
-            0xA5, 0x02,                      // LDA $02
-            0xC9, 0x19,                      // CMP #25
-            0x90, 0x08,                      // BCC -> RTS (8 Bytes ueberspringen)
-            0xA9, 0x00,                      // LDA #$00
-            0x8D, 0x18, 0xD4,                // STA $D418 (Volume 0 -> Stille)
-            0x8D, 0x04, 0xD4,                // STA $D404 (Gate aus)
-            0x60                             // RTS
+            0xE6, 0x02,  // INC $02
+            0xA5, 0x02,  // LDA $02
+            0xC9, 0x19,  // CMP #25
+            0x90, 0x08,  // BCC -> RTS (8 Bytes ueberspringen)
+            0xA9, 0x00,  // LDA #$00
+            0x8D, 0x18, 0xD4,  // STA $D418 (Volume 0 -> Stille)
+            0x8D, 0x04, 0xD4,  // STA $D404 (Gate aus)
+            0x60,  // RTS
         ]
         for (i, b) in initCode.enumerated() { binary[i] = b }
         for (i, b) in playCode.enumerated() { binary[0x40 + i] = b }
-        bytes += [0x00, 0x10] + binary       // eingebettete Ladeadresse $1000
+        bytes += [0x00, 0x10] + binary  // eingebettete Ladeadresse $1000
 
         let sid = try SidParser.parse(data: Data(bytes))
         let length = try SongLengthEstimator.estimate(sidFile: sid, subtune: 0, maxSeconds: 10.0)
@@ -698,14 +752,17 @@ final class ViciousTests: XCTestCase {
 
         // Komplett stiller Tune (nur RTS): kein Ende erkennbar -> nil.
         var silentBytes = [UInt8](repeating: 0, count: 0x7C)
-        silentBytes[0] = 0x50; silentBytes[1] = 0x53; silentBytes[2] = 0x49; silentBytes[3] = 0x44
+        silentBytes[0] = 0x50
+        silentBytes[1] = 0x53
+        silentBytes[2] = 0x49
+        silentBytes[3] = 0x44
         silentBytes[5] = 0x02
         silentBytes[7] = 0x7C
         silentBytes[10] = 0x10
         silentBytes[12] = 0x10
         silentBytes[15] = 1
         silentBytes[17] = 0x01
-        silentBytes += [0x00, 0x10, 0x60]    // Ladeadresse + RTS
+        silentBytes += [0x00, 0x10, 0x60]  // Ladeadresse + RTS
         let silent = try SidParser.parse(data: Data(silentBytes))
         XCTAssertNil(try SongLengthEstimator.estimate(sidFile: silent, subtune: 0, maxSeconds: 5.0))
 
@@ -715,12 +772,12 @@ final class ViciousTests: XCTestCase {
         var pauseBinary = [UInt8](repeating: 0x60, count: 0x60)
         for (i, b) in initCode.enumerated() { pauseBinary[i] = b }
         let pauseThenResume: [UInt8] = [
-            0xE6, 0x02,                         // INC $02
-            0xA5, 0x02, 0xC9, 0x19, 0xD0, 0x05, // bei Frame 25 ...
-            0xA9, 0x00, 0x8D, 0x18, 0xD4,       // ... Volume aus
-            0xA5, 0x02, 0xC9, 0xE1, 0xD0, 0x05, // bei Frame 225 (~4,5 s) ...
-            0xA9, 0x0F, 0x8D, 0x18, 0xD4,       // ... Volume wieder an
-            0x60
+            0xE6, 0x02,  // INC $02
+            0xA5, 0x02, 0xC9, 0x19, 0xD0, 0x05,  // bei Frame 25 ...
+            0xA9, 0x00, 0x8D, 0x18, 0xD4,  // ... Volume aus
+            0xA5, 0x02, 0xC9, 0xE1, 0xD0, 0x05,  // bei Frame 225 (~4,5 s) ...
+            0xA9, 0x0F, 0x8D, 0x18, 0xD4,  // ... Volume wieder an
+            0x60,
         ]
         for (i, b) in pauseThenResume.enumerated() { pauseBinary[0x40 + i] = b }
         var pauseBytes = Array(bytes.prefix(0x7C))
@@ -820,28 +877,31 @@ final class ViciousTests: XCTestCase {
         // PSID-v3-Header: init $1000, play = RTS, 2. SID bei $D420 (0x7A = 0x42),
         // Modell-Flags: Chip 1 = 8580 (Bits 4-5 = 10), Chip 2 = 6581 (Bits 6-7 = 01).
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44 // "PSID"
-        bytes[5] = 0x03                 // Version 3 (2SID faehig)
-        bytes[7] = 0x7C                 // dataOffset
-        bytes[10] = 0x10                // initAddr = 0x1000
-        bytes[12] = 0x10                // playAddr = 0x1000 + 0x2F (RTS am Ende des Init)
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44  // "PSID"
+        bytes[5] = 0x03  // Version 3 (2SID faehig)
+        bytes[7] = 0x7C  // dataOffset
+        bytes[10] = 0x10  // initAddr = 0x1000
+        bytes[12] = 0x10  // playAddr = 0x1000 + 0x2F (RTS am Ende des Init)
         bytes[13] = 0x2F
-        bytes[15] = 1                   // songs
-        bytes[17] = 0x01                // startSong
-        bytes[0x77] = 0x60              // Chip 1: 8580, Chip 2: 6581
-        bytes[0x7A] = 0x42              // 2. SID bei $D000 + $42*16 = $D420
+        bytes[15] = 1  // songs
+        bytes[17] = 0x01  // startSong
+        bytes[0x77] = 0x60  // Chip 1: 8580, Chip 2: 6581
+        bytes[0x7A] = 0x42  // 2. SID bei $D000 + $42*16 = $D420
 
         // init ($1000): beide Master-Volumes auf, je Chip Stimme 1 mit
         // unterschiedlicher Tonhoehe (Dreieck + Gate + Sustain).
         var binary: [UInt8] = [
-            0xA9, 0x0F, 0x8D, 0x18, 0xD4, 0x8D, 0x38, 0xD4, // Volumes $D418/$D438
-            0xA9, 0x25, 0x8D, 0x01, 0xD4,                   // SID1 Freq hi
-            0xA9, 0xF0, 0x8D, 0x06, 0xD4,                   // SID1 Sustain
-            0xA9, 0x11, 0x8D, 0x04, 0xD4,                   // SID1 Dreieck+Gate
-            0xA9, 0x50, 0x8D, 0x21, 0xD4,                   // SID2 Freq hi (hoeher)
-            0xA9, 0xF0, 0x8D, 0x26, 0xD4,                   // SID2 Sustain
-            0xA9, 0x11, 0x8D, 0x24, 0xD4,                   // SID2 Dreieck+Gate
-            0x60                                            // RTS (Offset 0x2F)
+            0xA9, 0x0F, 0x8D, 0x18, 0xD4, 0x8D, 0x38, 0xD4,  // Volumes $D418/$D438
+            0xA9, 0x25, 0x8D, 0x01, 0xD4,  // SID1 Freq hi
+            0xA9, 0xF0, 0x8D, 0x06, 0xD4,  // SID1 Sustain
+            0xA9, 0x11, 0x8D, 0x04, 0xD4,  // SID1 Dreieck+Gate
+            0xA9, 0x50, 0x8D, 0x21, 0xD4,  // SID2 Freq hi (hoeher)
+            0xA9, 0xF0, 0x8D, 0x26, 0xD4,  // SID2 Sustain
+            0xA9, 0x11, 0x8D, 0x24, 0xD4,  // SID2 Dreieck+Gate
+            0x60,  // RTS (Offset 0x2F)
         ]
         while binary.count < 0x30 { binary.append(0x60) }
         bytes += [0x00, 0x10] + binary
@@ -850,7 +910,7 @@ final class ViciousTests: XCTestCase {
         XCTAssertEqual(sid.secondSidAddress, 0xD420)
         XCTAssertEqual(sid.prefModel, 8580)
         XCTAssertEqual(sid.prefModel2, 6581)
-        XCTAssertEqual(sid.thirdSidAddress, 0)   // v3 hat kein drittes SID-Feld
+        XCTAssertEqual(sid.thirdSidAddress, 0)  // v3 hat kein drittes SID-Feld
 
         let processor = ViciousProcessor(sampleRate: 44100.0)
         _ = processor.loadSID(sidFile: sid)
@@ -895,7 +955,10 @@ final class ViciousTests: XCTestCase {
 
     private func makeSilentSID() throws -> SidFileData {
         var bytes = [UInt8](repeating: 0, count: 0x7C)
-        bytes[0] = 0x50; bytes[1] = 0x53; bytes[2] = 0x49; bytes[3] = 0x44
+        bytes[0] = 0x50
+        bytes[1] = 0x53
+        bytes[2] = 0x49
+        bytes[3] = 0x44
         bytes[5] = 0x02
         bytes[7] = 0x7C
         bytes[10] = 0x10

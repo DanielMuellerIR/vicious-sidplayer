@@ -1,5 +1,6 @@
 import SwiftUI
 import ViciousSIDPlayerCore
+import ViciousSIDPlayerUI
 
 // Oszilloskop: drei Kurven, eine je SID-Stimme.
 //
@@ -34,7 +35,9 @@ struct OscilloscopeView: View {
     let isSceneActive: Bool
     @State private var selectedChip = 0
     @State private var analysisMode = 0
-    private var displayedChip: Int { coordinator.activeSIDChips.contains(selectedChip) ? selectedChip : coordinator.activeSIDChips[0] }
+    private var displayedChip: Int {
+        coordinator.activeSIDChips.contains(selectedChip) ? selectedChip : coordinator.activeSIDChips[0]
+    }
 
     /// Zielbild: 30 Bilder pro Sekunde.
     private static let minimumFrameInterval = 1.0 / 30.0
@@ -59,9 +62,11 @@ struct OscilloscopeView: View {
             if analysisMode == 0 {
                 scope
             } else {
-                SIDAnalysisPanel(coordinator: coordinator, chip: displayedChip, mode: analysisMode, isSceneActive: isSceneActive)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(palette.scopeBackground, in: RoundedRectangle(cornerRadius: 12))
+                SIDAnalysisPanel(
+                    coordinator: coordinator, chip: displayedChip, mode: analysisMode, isSceneActive: isSceneActive
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(palette.scopeBackground, in: RoundedRectangle(cornerRadius: 12))
             }
         }
         .onChange(of: coordinator.activeSIDChips) { _, chips in
@@ -72,7 +77,9 @@ struct OscilloscopeView: View {
     private var analysisPicker: some View {
         HStack(spacing: 4) {
             Picker("Analyseansicht", selection: $analysisMode) {
-                Text("Scope").tag(0); Text("Piano / Hz").tag(1); Text("Register").tag(2)
+                Text("Scope").tag(0)
+                Text("Piano / Hz").tag(1)
+                Text("Register").tag(2)
             }
             .pickerStyle(.segmented).accessibilityIdentifier("analysis-view")
             mixMenu
@@ -83,15 +90,24 @@ struct OscilloscopeView: View {
         Menu {
             ForEach(coordinator.activeSIDChips, id: \.self) { chip in
                 Section("SID \(chip + 1)") {
-                    Toggle("Chip stumm", isOn: Binding(get: { coordinator.analysisMix.chipMuted[chip] },
-                        set: { _ in coordinator.toggleChipMuted(chip) }))
+                    Toggle(
+                        "Chip stumm",
+                        isOn: Binding(
+                            get: { coordinator.analysisMix.chipMuted[chip] },
+                            set: { _ in coordinator.toggleChipMuted(chip) }))
                     ForEach(0..<3, id: \.self) { voice in
                         let channel = chip * 3 + voice
                         Menu("Stimme \(voice + 1)") {
-                            Toggle("Stumm", isOn: Binding(get: { coordinator.analysisMix.channelMuted[channel] },
-                                set: { _ in coordinator.toggleChannelMuted(channel) }))
-                            Toggle("Solo", isOn: Binding(get: { coordinator.analysisMix.soloChannels.contains(channel) },
-                                set: { _ in coordinator.toggleChannelSolo(channel) }))
+                            Toggle(
+                                "Stumm",
+                                isOn: Binding(
+                                    get: { coordinator.analysisMix.channelMuted[channel] },
+                                    set: { _ in coordinator.toggleChannelMuted(channel) }))
+                            Toggle(
+                                "Solo",
+                                isOn: Binding(
+                                    get: { coordinator.analysisMix.soloChannels.contains(channel) },
+                                    set: { _ in coordinator.toggleChannelSolo(channel) }))
                         }
                     }
                 }
@@ -108,9 +124,10 @@ struct OscilloscopeView: View {
     private var scope: some View {
         TimelineView(.animation(minimumInterval: Self.minimumFrameInterval, paused: isPaused)) { timeline in
             Canvas { context, size in
-                draw(context: &context,
-                     size: size,
-                     time: timeline.date.timeIntervalSinceReferenceDate)
+                draw(
+                    context: &context,
+                    size: size,
+                    time: timeline.date.timeIntervalSinceReferenceDate)
             }
         }
         .background(palette.scopeBackground)
@@ -133,7 +150,9 @@ struct OscilloscopeView: View {
         let muted = coordinator.analysisMix.channelMuted[channel]
         let solo = coordinator.analysisMix.soloChannels.contains(channel)
         return HStack(spacing: 0) {
-            Button { coordinator.toggleChannelMuted(channel) } label: {
+            Button {
+                coordinator.toggleChannelMuted(channel)
+            } label: {
                 Color.clear
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
@@ -141,7 +160,9 @@ struct OscilloscopeView: View {
             .accessibilityLabel(Text("SID \(displayedChip + 1), Stimme \(voice + 1) stummschalten"))
             .accessibilityValue(muted ? Text("An") : Text("Aus"))
             .accessibilityIdentifier("channel-\(channel)-mute")
-            Button { coordinator.toggleChannelSolo(channel) } label: {
+            Button {
+                coordinator.toggleChannelSolo(channel)
+            } label: {
                 Text(verbatim: "S").font(.system(size: 12, weight: .semibold))
                     .frame(width: 28, height: 28)
                     .background(palette.scopeBackground.opacity(0.85), in: Circle())
@@ -179,13 +200,14 @@ struct OscilloscopeView: View {
         let visuals = showWave ? coordinator.currentVisuals(chip: displayedChip) : .silent
 
         for voice in 0..<3 {
-            drawVoice(voice,
-                      context: &context,
-                      width: width,
-                      channelHeight: channelHeight,
-                      showWave: showWave,
-                      visuals: visuals,
-                      time: time)
+            drawVoice(
+                voice,
+                context: &context,
+                width: width,
+                channelHeight: channelHeight,
+                showWave: showWave,
+                visuals: visuals,
+                time: time)
         }
 
         drawHUD(context: &context, width: width, height: height)
@@ -215,13 +237,15 @@ struct OscilloscopeView: View {
         }
     }
 
-    private func drawVoice(_ voice: Int,
-                           context: inout GraphicsContext,
-                           width: CGFloat,
-                           channelHeight: CGFloat,
-                           showWave: Bool,
-                           visuals: VoiceVisuals,
-                           time: TimeInterval) {
+    private func drawVoice(
+        _ voice: Int,
+        context: inout GraphicsContext,
+        width: CGFloat,
+        channelHeight: CGFloat,
+        showWave: Bool,
+        visuals: VoiceVisuals,
+        time: TimeInterval
+    ) {
         let baselineY = channelHeight * CGFloat(voice) + channelHeight / 2
 
         let rawFrequency = showWave ? visuals.frequencies[voice] : 0
@@ -277,25 +301,28 @@ struct OscilloscopeView: View {
         // nur ihr Beitrag zum Mix fehlt.
         let isMuted = coordinator.effectiveChannelMuted[displayedChip * 3 + voice]
         let color = isMuted ? palette.traceColors[voice].opacity(0.25) : palette.traceColors[voice]
-        context.stroke(wavePath,
-                       with: .color(color),
-                       style: StrokeStyle(lineWidth: gate != 0 ? 2.0 : 1.0))
+        context.stroke(
+            wavePath,
+            with: .color(color),
+            style: StrokeStyle(lineWidth: gate != 0 ? 2.0 : 1.0))
 
         // Technische Statuszeile je Stimme. Bewusst nicht uebersetzt: das sind
         // Registernamen aus dem SID-Datenblatt, keine Bedienoberflaeche.
         let frequencyText = frequencyHz > 20.0 ? "\(Int(frequencyHz.rounded())) Hz" : "0 Hz"
         let envelopeText = "\(Int((envelope * 100.0).rounded()))%"
         let mutedText = isMuted ? " · M" : ""
-        let line = "V\(voice + 1) \(Self.waveformName(waveform)) · \(frequencyText) · \(envelopeText) · G\(gate)\(mutedText)"
+        let line =
+            "V\(voice + 1) \(Self.waveformName(waveform)) · \(frequencyText) · \(envelopeText) · G\(gate)\(mutedText)"
 
         let resolved = context.resolve(
             Text(line)
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundColor(color)
         )
-        context.draw(resolved,
-                     at: CGPoint(x: 8, y: channelHeight * CGFloat(voice) + 11),
-                     anchor: .leading)
+        context.draw(
+            resolved,
+            at: CGPoint(x: 8, y: channelHeight * CGFloat(voice) + 11),
+            anchor: .leading)
     }
 
     private func drawHUD(context: inout GraphicsContext, width: CGFloat, height: CGFloat) {

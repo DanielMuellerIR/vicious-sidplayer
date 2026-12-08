@@ -1,30 +1,5 @@
 import Foundation
 
-// ============================================================================
-// PCMSink — die plattformneutrale Audio-Ausgabe-Abstraktion.
-//
-// WARUM es das gibt
-// -----------------
-// Die Emulation (ViciousProcessor) erzeugt reine Zahlen und weiss nichts von
-// Audio-Hardware. Wer diese Zahlen hoerbar macht, ist plattformabhaengig:
-// macOS nutzt AVAudioEngine, Linux ALSA (oder ein Rohr nach `aplay`). Damit der
-// Player-Code nicht an jeder Stelle `#if os(Linux)` streuen muss, gibt es hier
-// EINE kleine Schnittstelle, hinter der die Plattform verschwindet.
-//
-// Diese Datei ist bewusst frei von SID-Wissen: sie kennt nur Samples, Kanaele
-// und Samplerate. Genau deshalb kann savage_modplayer sie unveraendert
-// uebernehmen (MOD-Replayer statt SID-Emulation davorhaengen). Erst wenn sie
-// sich in BEIDEN Repos bewaehrt hat, lohnt ein gemeinsames Paket — vorher nicht.
-//
-// Das Pull-Modell (und warum)
-// ---------------------------
-// Audio-Ausgabe funktioniert ueberall nach dem gleichen Prinzip: die Soundkarte
-// meldet sich, wenn sie wieder Nachschub braucht, und holt ihn sich per
-// Callback ab. Man schiebt Samples also nicht hin, sondern wird gefragt
-// („Pull"). Dieses Muster bilden AVAudioSourceNode und ALSA gleichermassen ab —
-// deshalb ist es hier der gemeinsame Nenner.
-// ============================================================================
-
 /// Beschreibt das Audio-Format, in dem ein Sink Samples entgegennimmt.
 public struct PCMFormat: Sendable, Equatable {
     /// Abtastrate in Hz (z. B. 44100).
@@ -66,11 +41,7 @@ public enum PCMSinkError: Error, LocalizedError {
     }
 }
 
-/// Warum die Wiedergabe geendet hat.
-///
-/// Ohne diese Unterscheidung sehen „Song zu Ende", „Nutzer hat gestoppt" und
-/// „Soundkarte hat sich verabschiedet" von aussen gleich aus — ein CLI koennte
-/// dann keinen sinnvollen Exit-Code setzen. Genau dafuer gibt es den Typ.
+/// Ende, manueller Stopp und Ausgabefehler führen zu verschiedenen CLI-Exitcodes.
 public enum PCMSinkFinishReason: Sendable, Equatable {
     /// Der Renderblock lieferte weniger Frames als angefordert: regulaeres Ende.
     case sourceFinished
@@ -86,45 +57,14 @@ public enum PCMSinkFinishReason: Sendable, Equatable {
     case notStarted
 }
 
-/// Der Callback, mit dem ein Sink sich Nachschub holt.
-///
-/// - Parameter buffer: Zielpuffer, **interleaved** Float-Samples im Bereich -1…1.
-///   Interleaved heisst: bei Stereo liegen die Kanaele abwechselnd hintereinander
-///   (L, R, L, R, …) statt in zwei getrennten Bloecken. Das ist das Format, das
-///   ALSA und eine PCM-Pipe direkt wollen; nur AVAudioEngine will es getrennt und
-///   sortiert es deshalb in seinem Sink selbst um.
-/// - Parameter frames: Anzahl angeforderter Frames. Ein Frame umfasst ALLE Kanaele,
-///   d. h. bei Stereo sind `frames * 2` Float-Werte zu schreiben.
-/// - Returns: Anzahl tatsaechlich gefuellter Frames. Ein Wert kleiner als `frames`
-///   bedeutet „Quelle erschoepft" — der Sink spielt den Rest aus und beendet sich.
-///   0 heisst: sofort fertig.
-///
-/// **Achtung, Echtzeit-Thread:** Dieser Block laeuft bei echten Audio-Backends auf
-/// einem Realtime-Thread. Dort darf nichts passieren, was unvorhersehbar lange
-/// dauert: kein Speicher allozieren, keine Locks mit Wartezeit, keine Datei-I/O,
-/// kein print(). Sonst gibt es hoerbare Aussetzer (Knackser/Dropouts).
+/// Füllt interleaved Float-Samples im Bereich −1…1. Ein Stereoframe belegt
+/// zwei Werte, links und rechts. Weniger gefüllte Frames signalisieren Ende.
+/// Der Callback läuft auf dem Audiothread. Speicherallokation, blockierende
+/// Sperren, Datei-I/O und Logging können dort die Audiofrist überschreiten.
 public typealias PCMRenderBlock = @Sendable (UnsafeMutableBufferPointer<Float>, Int) -> Int
 
-/// Eine Audio-Ausgabe, die sich Samples per Callback abholt.
-///
-/// Lebenszyklus: `start(render:)` → optional `pause()`/`resume()` → `stop()`.
-/// Der Zustandsautomat entspricht bewusst dem der bestehenden macOS-Wiedergabe:
-/// `pause()` haelt nur an und erhaelt den Stand, `stop()` baut ab. Das Zuruecksetzen
-/// der Emulation ist NICHT Sache des Sinks — er kennt sie nicht.
-///
-/// **`Sendable` ist Teil des Vertrags**, nicht bloss Beiwerk: Ein Sink wird von Natur
-/// aus ueber Thread-Grenzen hinweg benutzt. `start()` kommt vom Haupt-Thread, der
-/// Renderblock laeuft auf dem Audio-Thread, und `stop()` kommt womoeglich aus einer
-/// Tastaturschleife oder einem Signal-Handler. Jede Implementierung muss ihren
-/// Zustand also selbst absichern (alle drei hier tun das mit einem Lock und
-/// dokumentieren, warum ihr `@unchecked Sendable` gedeckt ist).
-///
-/// **Lautstaerke ist bewusst nicht Teil dieses Vertrags.** Sie gehoert der Quelle:
-/// wer die Samples erzeugt, skaliert sie auch (beim SID-Player macht das
-/// `ViciousProcessor.setVolume`, in der macOS-App zusaetzlich der Mixer mit seiner
-/// psychoakustischen Kurve). Ein Sink, der zusaetzlich am Pegel dreht, wuerde die
-/// Lautstaerke doppelt anwenden — genau der Fehler, vor dem der Kommentar in
-/// ViciousCoordinator.play() warnt.
+/// Backend für bereits gemischte PCM-Samples. Pause hält die Ausgabe offen,
+/// Stopp beendet sie. Die Quelle besitzt Lautstärke und Emulationszustand.
 public protocol PCMSink: AnyObject, Sendable {
     /// Das Format, in dem dieser Sink Samples erwartet.
     var format: PCMFormat { get }

@@ -1,133 +1,372 @@
+const accessibility = require('./accessibility.js');
+const application = require('./app.js');
+const audioAssets = require('./audio-assets');
+const collectionView = require('./collection-ui.js');
+const historyData = require('./history.js');
+const libraryView = require('./listening-ui.js');
+const listeningData = require('./listening.js');
+const personalStorage = require('./personal-storage.js');
+
 let webHistoryStore = null;
-const webHistoryRecorder = new WebHistoryRecorder();
-let lastHistoryObservation = -1, lastHistorySave = -1, historyEditor = null;
+const webHistoryRecorder = new historyData.WebHistoryRecorder();
+let lastHistoryObservation = -1,
+  lastHistorySave = -1,
+  historyEditor = null;
 function currentWebHistoryReference() {
-  const track = trackList[currentIdx], metadata = track && webCatalogEntry(track.id);
-  return metadata ? { trackID: track.id, fingerprint: metadata.fingerprint, ...(metadata.md5 ? { md5: metadata.md5, path: metadata.path } : {}), subtune: currentSubtune } : null;
+  const track = application.trackList[application.currentIdx],
+    metadata = track && libraryView.webCatalogEntry(track.id);
+  return metadata
+    ? {
+        trackID: track.id,
+        fingerprint: metadata.fingerprint,
+        ...(metadata.md5 ? { md5: metadata.md5, path: metadata.path } : {}),
+        subtune: application.currentSubtune,
+      }
+    : null;
 }
 function initializeWebHistory(storage, store = null) {
-  webHistoryStore = store || new WebHistoryStore(storage);
-  if (!webHistoryStore.readOnly) pruneHistory(webHistoryStore.document);
-  $('never-heard').addEventListener('input', () => { listeningUI.offset = 0; renderListeningUI(); });
-  $('history-section').addEventListener('change', () => { listeningUI.offset = 0; renderListeningUI(); });
-  $('add-bookmark').addEventListener('click', () => openWebHistoryEditor('bookmark'));
-  $('add-note').addEventListener('click', () => openWebHistoryEditor('note'));
-  $('clear-history').addEventListener('click', () => {
-    if (webHistoryStore.readOnly || !window.confirm('Clear all listening history and heard status? Bookmarks, notes and music files are kept.')) return;
-    webHistoryStore.document.events = []; webHistoryStore.document.heard = [];
+  webHistoryStore = store || new historyData.WebHistoryStore(storage);
+  if (!webHistoryStore.readOnly) historyData.pruneHistory(webHistoryStore.document);
+  application.$('never-heard').addEventListener('input', () => {
+    libraryView.listeningUI.offset = 0;
+    libraryView.renderListeningUI();
+  });
+  application.$('history-section').addEventListener('change', () => {
+    libraryView.listeningUI.offset = 0;
+    libraryView.renderListeningUI();
+  });
+  application.$('add-bookmark').addEventListener('click', () => openWebHistoryEditor('bookmark'));
+  application.$('add-note').addEventListener('click', () => openWebHistoryEditor('note'));
+  application.$('clear-history').addEventListener('click', () => {
+    if (
+      webHistoryStore.readOnly ||
+      !window.confirm(
+        'Clear all listening history and heard status? Bookmarks, notes and music files are kept.'
+      )
+    )
+      return;
+    webHistoryStore.document.events = [];
+    webHistoryStore.document.heard = [];
     if (webHistoryStore.document.heardMD5s) webHistoryStore.document.heardMD5s = [];
     webHistoryRecorder.reset();
-    lastHistoryObservation = -1; saveWebHistory(); renderListeningUI();
+    lastHistoryObservation = -1;
+    saveWebHistory();
+    libraryView.renderListeningUI();
   });
-  $('history-editor-cancel').addEventListener('click', () => $('history-editor').close());
-  $('history-note-scope').addEventListener('change', () => {
+  application
+    .$('history-editor-cancel')
+    .addEventListener('click', () => application.$('history-editor').close());
+  application.$('history-note-scope').addEventListener('change', () => {
     if (historyEditor?.kind !== 'note') return;
-    historyEditor.reference.subtune = $('history-note-scope').value === 'file' ? null : historyEditor.subtune;
-    $('history-editor-text').value = webHistoryStore.document.notes.find(n => historyContentKey(n.reference) === historyContentKey(historyEditor.reference))?.text || '';
+    historyEditor.reference.subtune =
+      application.$('history-note-scope').value === 'file' ? null : historyEditor.subtune;
+    application.$('history-editor-text').value =
+      webHistoryStore.document.notes.find(
+        (n) =>
+          historyData.historyContentKey(n.reference) ===
+          historyData.historyContentKey(historyEditor.reference)
+      )?.text || '';
   });
-  $('history-editor-form').addEventListener('submit', event => {
+  application.$('history-editor-form').addEventListener('submit', (event) => {
     event.preventDefault();
     if (!historyEditor || webHistoryStore.readOnly) return;
-    const text = $('history-editor-text').value, doc = JSON.parse(JSON.stringify(webHistoryStore.document));
-    const reference = { ...historyEditor.reference }, now = Date.now();
+    const text = application.$('history-editor-text').value,
+      doc = JSON.parse(JSON.stringify(webHistoryStore.document));
+    const reference = { ...historyEditor.reference },
+      now = Date.now();
     if (historyEditor.kind === 'bookmark') {
       if (!text.trim()) return;
-      doc.bookmarks.unshift({ id: listeningID(), reference, name: text, position: historyEditor.position, updatedAt: now });
+      doc.bookmarks.unshift({
+        id: listeningData.listeningID(),
+        reference,
+        name: text,
+        position: historyEditor.position,
+        updatedAt: now,
+      });
     } else {
-      const previous = doc.notes.find(n => historyContentKey(n.reference) === historyContentKey(reference));
-      doc.notes = doc.notes.filter(n => historyContentKey(n.reference) !== historyContentKey(reference));
-      if (text.trim()) doc.notes.push({ id: previous?.id || listeningID(), reference, text, updatedAt: now });
+      const previous = doc.notes.find(
+        (n) =>
+          historyData.historyContentKey(n.reference) === historyData.historyContentKey(reference)
+      );
+      doc.notes = doc.notes.filter(
+        (n) =>
+          historyData.historyContentKey(n.reference) !== historyData.historyContentKey(reference)
+      );
+      if (text.trim())
+        doc.notes.push({
+          id: previous?.id || listeningData.listeningID(),
+          reference,
+          text,
+          updatedAt: now,
+        });
     }
-    try { (doc.version === 2 ? validateHistoryV2 : validateHistoryDocument)(doc); } catch (_) { showError('Personal data is too large or invalid. Existing data is kept.'); return; }
-    webHistoryStore.document = doc; saveWebHistory(); $('history-editor').close(); renderListeningUI();
+    try {
+      (doc.version === 2 ? personalStorage.validateHistoryV2 : historyData.validateHistoryDocument)(
+        doc
+      );
+    } catch (_) {
+      application.showError('Personal data is too large or invalid. Existing data is kept.');
+      return;
+    }
+    webHistoryStore.document = doc;
+    saveWebHistory();
+    application.$('history-editor').close();
+    libraryView.renderListeningUI();
   });
-  window.addEventListener('pagehide', () => { observeWebHistory(false, true); saveWebHistory(); });
+  window.addEventListener('pagehide', () => {
+    observeWebHistory(false, true);
+    saveWebHistory();
+  });
 }
 function saveWebHistory() {
-  if (!webHistoryStore || webCollectionBusy) return Promise.resolve(false);
+  if (!webHistoryStore || collectionView.webCollectionBusy) return Promise.resolve(false);
   const saved = webHistoryStore.save();
-  $('history-status').textContent = webHistoryStore.error || '';
-  return Promise.resolve(saved).then(result => { $('history-status').textContent = webHistoryStore.error || ''; return result; });
+  application.$('history-status').textContent = webHistoryStore.error || '';
+  return Promise.resolve(saved).then((result) => {
+    application.$('history-status').textContent = webHistoryStore.error || '';
+    return result;
+  });
 }
-function observeWebHistory(playing = playingState && player.playing && !player.seeking, force = false) {
-  if (!webHistoryStore || webHistoryStore.readOnly || webCollectionBusy) return;
+function observeWebHistory(
+  playing = application.playingState && application.player.playing && !application.player.seeking,
+  force = false
+) {
+  if (!webHistoryStore || webHistoryStore.readOnly || collectionView.webCollectionBusy) return;
   const uptime = performance.now() / 1000;
   if (!force && lastHistoryObservation >= 0 && uptime - lastHistoryObservation < 1) return;
   lastHistoryObservation = uptime;
   const reference = currentWebHistoryReference();
-  const event = webHistoryRecorder.observe({ reference, title: metaTitle.textContent || trackList[currentIdx]?.name || 'Untitled',
-    position: Math.max(0, lastVisuals.playtime || 0), playing, uptime });
+  const event = webHistoryRecorder.observe({
+    reference,
+    title:
+      application.metaTitle.textContent ||
+      application.trackList[application.currentIdx]?.name ||
+      'Untitled',
+    position: Math.max(0, application.lastVisuals.playtime || 0),
+    playing,
+    uptime,
+  });
   if (event) {
-    const doc = webHistoryStore.document, index = doc.events.findIndex(e => e.id === event.id);
-    if (index >= 0) doc.events[index] = event; else doc.events.push(event);
+    const doc = webHistoryStore.document,
+      index = doc.events.findIndex((e) => e.id === event.id);
+    if (index >= 0) doc.events[index] = event;
+    else doc.events.push(event);
     if (event.reference.md5 && doc.heardMD5s) {
       if (!doc.heardMD5s.includes(event.reference.md5)) doc.heardMD5s.push(event.reference.md5);
-    } else if (!doc.heard.includes(event.reference.fingerprint)) doc.heard.push(event.reference.fingerprint);
-    pruneHistory(doc);
-    if (force || uptime - lastHistorySave >= 5) { saveWebHistory(); lastHistorySave = uptime; }
-    if (listeningUI.page === 'history' || $('never-heard').checked) renderListeningUI();
+    } else if (!doc.heard.includes(event.reference.fingerprint))
+      doc.heard.push(event.reference.fingerprint);
+    historyData.pruneHistory(doc);
+    if (force || uptime - lastHistorySave >= 5) {
+      saveWebHistory();
+      lastHistorySave = uptime;
+    }
+    if (libraryView.listeningUI.page === 'history' || application.$('never-heard').checked)
+      libraryView.renderListeningUI();
   }
 }
-function seekWebPlayback(seconds) { if (webCollectionBusy) return; observeWebHistory(false, true); player.seek(seconds); }
+function seekWebPlayback(seconds) {
+  if (collectionView.webCollectionBusy) return;
+  observeWebHistory(false, true);
+  application.player.seek(seconds);
+}
 function openWebHistoryEditor(kind, note = null) {
   const reference = note?.reference || currentWebHistoryReference();
   if (!reference || webHistoryStore.readOnly) return;
-  historyEditor = { kind, reference: { ...reference }, subtune: reference.subtune ?? currentSubtune, position: lastVisuals.playtime || 0 };
-  $('history-editor-title').textContent = kind === 'bookmark' ? 'Bookmark' : 'Personal note';
-  $('history-editor-reference').textContent = webCatalogEntry(reference.trackID)?.path || reference.path || reference.trackID;
-  $('history-note-scope-label').hidden = kind !== 'note' || !!note;
-  $('history-note-scope').value = reference.subtune == null ? 'file' : 'subtune';
-  $('history-editor-text').removeAttribute('maxlength');
-  $('history-editor-text').value = kind === 'bookmark' ? `${metaTitle.textContent} · ${fmtTime(historyEditor.position)}`.slice(0, 200)
-    : webHistoryStore.document.notes.find(n => historyContentKey(n.reference) === historyContentKey(reference))?.text || '';
-  showWebDialog($('history-editor'), { initialFocus: $('history-editor-text'), fallbackID: 'history-section' });
+  historyEditor = {
+    kind,
+    reference: { ...reference },
+    subtune: reference.subtune ?? application.currentSubtune,
+    position: application.lastVisuals.playtime || 0,
+  };
+  application.$('history-editor-title').textContent =
+    kind === 'bookmark' ? 'Bookmark' : 'Personal note';
+  application.$('history-editor-reference').textContent =
+    libraryView.webCatalogEntry(reference.trackID)?.path || reference.path || reference.trackID;
+  application.$('history-note-scope-label').hidden = kind !== 'note' || !!note;
+  application.$('history-note-scope').value = reference.subtune == null ? 'file' : 'subtune';
+  application.$('history-editor-text').removeAttribute('maxlength');
+  application.$('history-editor-text').value =
+    kind === 'bookmark'
+      ? `${application.metaTitle.textContent} · ${application.fmtTime(historyEditor.position)}`.slice(
+          0,
+          200
+        )
+      : webHistoryStore.document.notes.find(
+          (n) =>
+            historyData.historyContentKey(n.reference) === historyData.historyContentKey(reference)
+        )?.text || '';
+  accessibility.showWebDialog(application.$('history-editor'), {
+    initialFocus: application.$('history-editor-text'),
+    fallbackID: 'history-section',
+  });
 }
 async function playWebHistoryReference(reference, position) {
-  if (!Number.isFinite(position) || position < 0 || position > 1200) { showError('Position jumps are supported up to 20:00 min. Your saved position is kept.'); return; }
-  if (webCollectionBusy) return;
-  let matches = trackList.filter(t => reference.md5 ? webCatalogEntry(t.id)?.md5 === reference.md5 : webCatalogEntry(t.id)?.fingerprint === reference.fingerprint);
-  const exact = matches.find(t => t.id === reference.trackID);
+  if (!Number.isFinite(position) || position < 0 || position > 1200) {
+    application.showError(
+      'Position jumps are supported up to 20:00 min. Your saved position is kept.'
+    );
+    return;
+  }
+  if (collectionView.webCollectionBusy) return;
+  let matches = application.trackList.filter((t) =>
+    reference.md5
+      ? libraryView.webCatalogEntry(t.id)?.md5 === reference.md5
+      : libraryView.webCatalogEntry(t.id)?.fingerprint === reference.fingerprint
+  );
+  const exact = matches.find((t) => t.id === reference.trackID);
   if (exact) matches = [exact];
-  if (matches.length !== 1) { showError(matches.length ? 'Several files have this content. Select the intended file in Music.' : 'This file is unavailable. Select its file or folder again.'); return; }
-  const generation = trackLoadGeneration + 1;
-  if (!await loadTrack(trackList.indexOf(matches[0]), false, reference.subtune ?? 0)) return;
-  seekWebPlayback(position); lastVisuals.playtime = position;
-  const playGeneration = ++playbackGeneration;
+  if (matches.length !== 1) {
+    application.showError(
+      matches.length
+        ? 'Several files have this content. Select the intended file in Music.'
+        : 'This file is unavailable. Select its file or folder again.'
+    );
+    return;
+  }
+  const generation = application.trackLoadGeneration + 1;
+  if (
+    !(await application.loadTrack(
+      application.trackList.indexOf(matches[0]),
+      false,
+      reference.subtune ?? 0
+    ))
+  )
+    return;
+  seekWebPlayback(position);
+  application.lastVisuals.playtime = position;
+  const playGeneration = ++application.playbackGeneration;
   try {
-    player.resumeContext(); await player.play(WORKLET_URL);
-    if (generation === trackLoadGeneration && playGeneration === playbackGeneration) setPlayingUI(player.playing);
-  } catch (error) { if (generation === trackLoadGeneration) showError(error.message || String(error)); }
-  persistWebListening(); renderListeningUI();
+    application.player.resumeContext();
+    await application.player.play(audioAssets.workletURL);
+    if (
+      generation === application.trackLoadGeneration &&
+      playGeneration === application.playbackGeneration
+    )
+      application.setPlayingUI(application.player.playing);
+  } catch (error) {
+    if (generation === application.trackLoadGeneration)
+      application.showError(error.message || String(error));
+  }
+  libraryView.persistWebListening();
+  libraryView.renderListeningUI();
 }
 function renderWebHistory() {
-  const doc = webHistoryStore.document, readonly = webHistoryStore.readOnly, section = $('history-section').value || 'events';
+  const doc = webHistoryStore.document,
+    readonly = webHistoryStore.readOnly,
+    section = application.$('history-section').value || 'events';
   const items = doc[section];
-  for (const id of ['add-bookmark', 'add-note']) $(id).disabled = readonly || currentIdx < 0;
-  $('clear-history').disabled = readonly || !(doc.heard.length || doc.heardMD5s?.length);
-  $('history-status').textContent = webHistoryStore.error || '';
-  listeningUI.offset = Math.min(listeningUI.offset, Math.max(0, Math.floor((items.length - 1) / listeningUI.pageSize) * listeningUI.pageSize));
-  trackListContainer.innerHTML = '';
-  for (const item of items.slice(listeningUI.offset, listeningUI.offset + listeningUI.pageSize)) {
-    const row = document.createElement('div'); row.className = 'history-entry';
-    const title = document.createElement('strong'); title.textContent = item.title || item.name || 'Personal note'; row.appendChild(title);
-    const detail = document.createElement('small'); detail.textContent = (webCatalogEntry(item.reference.trackID)?.path || item.reference.path || item.reference.trackID) + (item.reference.subtune == null ? ' · whole file' : ` · subtune ${item.reference.subtune + 1}`); row.appendChild(detail);
+  for (const id of ['add-bookmark', 'add-note'])
+    application.$(id).disabled = readonly || application.currentIdx < 0;
+  application.$('clear-history').disabled =
+    readonly || !(doc.heard.length || doc.heardMD5s?.length);
+  application.$('history-status').textContent = webHistoryStore.error || '';
+  libraryView.listeningUI.offset = Math.min(
+    libraryView.listeningUI.offset,
+    Math.max(
+      0,
+      Math.floor((items.length - 1) / libraryView.listeningUI.pageSize) *
+        libraryView.listeningUI.pageSize
+    )
+  );
+  application.trackListContainer.innerHTML = '';
+  for (const item of items.slice(
+    libraryView.listeningUI.offset,
+    libraryView.listeningUI.offset + libraryView.listeningUI.pageSize
+  )) {
+    const row = document.createElement('div');
+    row.className = 'history-entry';
+    const title = document.createElement('strong');
+    title.textContent = item.title || item.name || 'Personal note';
+    row.appendChild(title);
+    const detail = document.createElement('small');
+    detail.textContent =
+      (libraryView.webCatalogEntry(item.reference.trackID)?.path ||
+        item.reference.path ||
+        item.reference.trackID) +
+      (item.reference.subtune == null
+        ? ' · whole file'
+        : ` · subtune ${item.reference.subtune + 1}`);
+    row.appendChild(detail);
     if (section === 'events') {
-      const time = document.createElement('small'); time.textContent = `${new Date(item.lastHeardAt).toLocaleString()} · ${fmtTime(item.heardSeconds)} heard`; row.appendChild(time);
+      const time = document.createElement('small');
+      time.textContent = `${new Date(item.lastHeardAt).toLocaleString()} · ${application.fmtTime(item.heardSeconds)} heard`;
+      row.appendChild(time);
     }
     if (section === 'notes') {
-      const note = document.createElement('p'); note.textContent = item.text; row.appendChild(note);
-      row.appendChild(webButton('Edit note', () => openWebHistoryEditor('note', item), readonly));
+      const note = document.createElement('p');
+      note.textContent = item.text;
+      row.appendChild(note);
+      row.appendChild(
+        libraryView.webButton('Edit note', () => openWebHistoryEditor('note', item), readonly)
+      );
     }
-    const actions = document.createElement('div'); actions.className = 'tool-row';
-    actions.appendChild(webButton('From start', () => playWebHistoryReference(item.reference, 0)));
+    const actions = document.createElement('div');
+    actions.className = 'tool-row';
+    actions.appendChild(
+      libraryView.webButton('From start', () => playWebHistoryReference(item.reference, 0))
+    );
     const position = item.lastPosition ?? item.position;
-    if (position != null) actions.appendChild(webButton(`At ${fmtTime(position)}`, () => playWebHistoryReference(item.reference, position), position > 1200));
+    if (position != null)
+      actions.appendChild(
+        libraryView.webButton(
+          `At ${application.fmtTime(position)}`,
+          () => playWebHistoryReference(item.reference, position),
+          position > 1200
+        )
+      );
     row.appendChild(actions);
-    if (position > 1200) { const limit = document.createElement('small'); limit.textContent = 'Position jumps are supported up to 20:00 min.'; row.appendChild(limit); }
-    if (section === 'bookmarks') row.appendChild(webButton('Delete bookmark', () => { doc.bookmarks = doc.bookmarks.filter(b => b.id !== item.id); saveWebHistory(); renderListeningUI(); }, readonly));
-    trackListContainer.appendChild(row);
+    if (position > 1200) {
+      const limit = document.createElement('small');
+      limit.textContent = 'Position jumps are supported up to 20:00 min.';
+      row.appendChild(limit);
+    }
+    if (section === 'bookmarks')
+      row.appendChild(
+        libraryView.webButton(
+          'Delete bookmark',
+          () => {
+            doc.bookmarks = doc.bookmarks.filter((b) => b.id !== item.id);
+            saveWebHistory();
+            libraryView.renderListeningUI();
+          },
+          readonly
+        )
+      );
+    application.trackListContainer.appendChild(row);
   }
-  if (!items.length) { const empty = document.createElement('p'); empty.className = 'history-entry'; empty.textContent = section === 'events' ? 'Nothing heard yet. Playback is recorded after ten seconds.' : 'No saved entries yet. Add one from the current track.'; trackListContainer.appendChild(empty); }
-  $('entries-page').textContent = items.length ? `${listeningUI.offset + 1}–${Math.min(items.length, listeningUI.offset + listeningUI.pageSize)} / ${items.length}` : '0 entries';
-  $('entries-previous').disabled = listeningUI.offset === 0; $('entries-next').disabled = listeningUI.offset + listeningUI.pageSize >= items.length;
+  if (!items.length) {
+    const empty = document.createElement('p');
+    empty.className = 'history-entry';
+    empty.textContent =
+      section === 'events'
+        ? 'Nothing heard yet. Playback is recorded after ten seconds.'
+        : 'No saved entries yet. Add one from the current track.';
+    application.trackListContainer.appendChild(empty);
+  }
+  application.$('entries-page').textContent = items.length
+    ? `${libraryView.listeningUI.offset + 1}–${Math.min(items.length, libraryView.listeningUI.offset + libraryView.listeningUI.pageSize)} / ${items.length}`
+    : '0 entries';
+  application.$('entries-previous').disabled = libraryView.listeningUI.offset === 0;
+  application.$('entries-next').disabled =
+    libraryView.listeningUI.offset + libraryView.listeningUI.pageSize >= items.length;
 }
+
+Object.assign(exports, {
+  initializeWebHistory,
+  observeWebHistory,
+  renderWebHistory,
+  saveWebHistory,
+  seekWebPlayback,
+  webHistoryRecorder,
+});
+
+Object.defineProperties(exports, {
+  lastHistoryObservation: {
+    enumerable: true,
+    get: () => lastHistoryObservation,
+    set: (value) => {
+      lastHistoryObservation = value;
+    },
+  },
+  webHistoryStore: { enumerable: true, get: () => webHistoryStore },
+});

@@ -38,7 +38,8 @@ public enum LibraryReset {
             case .outsideRoot(let name): return "Eintrag liegt außerhalb der Bibliothek: \(name)"
             case .overlappingRoots: return "Musik- und Support-Ordner dürfen sich nicht überschneiden."
             case .rollbackFailed(let paths):
-                return "Dateien konnten nicht an ihren ursprünglichen Ort zurückgelegt werden. Erhalten unter: " + paths.joined(separator: ", ")
+                return "Dateien konnten nicht an ihren ursprünglichen Ort zurückgelegt werden. Erhalten unter: "
+                    + paths.joined(separator: ", ")
             }
         }
     }
@@ -60,11 +61,13 @@ public enum LibraryReset {
             removedFiles == 0 && removedTopLevelItems == 0 && removedSupportFiles.isEmpty
         }
 
-        public init(removedFiles: Int,
-                    removedTopLevelItems: Int,
-                    removedSupportFiles: [String],
-                    favoritesCleared: Bool,
-                    retainedCleanupDirectories: [URL] = []) {
+        public init(
+            removedFiles: Int,
+            removedTopLevelItems: Int,
+            removedSupportFiles: [String],
+            favoritesCleared: Bool,
+            retainedCleanupDirectories: [URL] = []
+        ) {
             self.removedFiles = removedFiles
             self.removedTopLevelItems = removedTopLevelItems
             self.removedSupportFiles = removedSupportFiles
@@ -93,28 +96,35 @@ public enum LibraryReset {
     ///   Freigeben des Speichers stehen in `retainedCleanupDirectories`; sie
     ///   duerfen dem Nutzer nicht als fehlgeschlagener Reset gemeldet werden.
     @discardableResult
-    public static func run(library: MusicLibrary,
-                           clearFavorites: (() -> Void)? = nil) throws -> Report {
+    public static func run(
+        library: MusicLibrary,
+        clearFavorites: (() -> Void)? = nil
+    ) throws -> Report {
         let fm = library.fileManager
         let root = library.root
 
         let support = library.supportDirectory
         guard LibraryPath.normalizedComponents(root) != LibraryPath.normalizedComponents(support),
-              !isContained(support, in: root), !isContained(root, in: support) else {
+            !isContained(support, in: root), !isContained(root, in: support)
+        else {
             throw ResetError.overlappingRoots
         }
         let contents: [URL]
         do {
-            contents = try fm.contentsOfDirectory(at: root,
-                                                  includingPropertiesForKeys: [.isRegularFileKey],
-                                                  options: [])
+            contents = try fm.contentsOfDirectory(
+                at: root,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: [])
         } catch let error as NSError
-            where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
+            where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError
+        {
             contents = []
         }
-        let supportFiles = ([library.indexFileName, "metadata-" + library.indexFileName, "audit-" + library.indexFileName] + cacheFileNames).map {
-            support.appendingPathComponent($0)
-        }.filter { fm.fileExists(atPath: $0.path) }
+        let supportFiles =
+            ([library.indexFileName, "metadata-" + library.indexFileName, "audit-" + library.indexFileName]
+            + cacheFileNames).map {
+                support.appendingPathComponent($0)
+            }.filter { fm.fileExists(atPath: $0.path) }
 
         // Erst den GESAMTEN Auftrag pruefen. Insbesondere darf ein spaeterer
         // Symlinkfehler nicht bereits geloeschte, fruehere Eintraege hinterlassen.
@@ -147,8 +157,7 @@ public enum LibraryReset {
             let originalError = error
             var unrestored: [String] = []
             for item in moved.reversed() {
-                do { try fm.moveItem(at: item.staged, to: item.original) }
-                catch { unrestored.append(item.staged.path) }
+                do { try fm.moveItem(at: item.staged, to: item.original) } catch { unrestored.append(item.staged.path) }
             }
             // Fehlgeschlagene Ruecknahmen niemals wegraeumen: Dort liegt die
             // erhaltene Datei; der Fehler nennt ihren Wiederherstellungsort.
@@ -167,14 +176,14 @@ public enum LibraryReset {
         // das ausdruecklich; sie wird niemals als Musik neu indiziert.
         var retained: [URL] = []
         for stage in stages {
-            do { try fm.removeItem(at: stage) }
-            catch { retained.append(stage) }
+            do { try fm.removeItem(at: stage) } catch { retained.append(stage) }
         }
-        return Report(removedFiles: removedFiles,
-                      removedTopLevelItems: contents.count,
-                      removedSupportFiles: supportFiles.map(\.lastPathComponent),
-                      favoritesCleared: clearFavorites != nil,
-                      retainedCleanupDirectories: retained)
+        return Report(
+            removedFiles: removedFiles,
+            removedTopLevelItems: contents.count,
+            removedSupportFiles: supportFiles.map(\.lastPathComponent),
+            favoritesCleared: clearFavorites != nil,
+            retainedCleanupDirectories: retained)
     }
 
     // MARK: - Sicherheitsnetz
@@ -213,9 +222,12 @@ public enum LibraryReset {
         guard fm.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return 0 }
         guard isDirectory.boolValue else { return 1 }
 
-        guard let enumerator = fm.enumerator(at: url,
-                                             includingPropertiesForKeys: [.isRegularFileKey],
-                                             options: []) else {
+        guard
+            let enumerator = fm.enumerator(
+                at: url,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: [])
+        else {
             return 0
         }
         var count = 0

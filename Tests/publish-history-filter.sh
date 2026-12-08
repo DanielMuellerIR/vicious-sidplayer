@@ -2,7 +2,7 @@
 # Tests/publish-history-filter.sh — die Veroeffentlichungssperre muss auch die
 # unbequemen Pfade erkennen.
 #
-# Geprueft wird der ECHTE Code: Der Test sourct `publish-lib.sh`, also genau die
+# Geprueft wird der ECHTE Code: Der Test sourct `scripts/publish-lib.sh`, also genau die
 # Datei, die auch `publish_github.sh` benutzt. Vorher stand die Pipeline hier ein
 # zweites Mal woertlich drin und nur das Suchmuster kam aus dem Produktionsskript
 # — ein Rueckschritt dort waere hier gruen geblieben (Review-Fund 2026-08-20).
@@ -20,8 +20,8 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 
-# shellcheck source=../publish-lib.sh
-source "$here/publish-lib.sh"
+# shellcheck source=../scripts/publish-lib.sh
+source "$here/scripts/publish-lib.sh"
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/vsp-publish-filter.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -99,6 +99,37 @@ case $alt_now in
     *'Späth'*) bad "Gegenprobe: ls-files ohne -z fand den Umlaut-Pfad doch — Fehlerbild veraltet" ;;
     *) ok "Gegenprobe: ohne -z waere der Umlaut-Pfad durchgerutscht" ;;
 esac
+
+# Der private Symbolspeicher ist ignoriert, kann aber erzwungen gestagt werden.
+symbols=(
+    'release-symbols/1.2.3/fixture/manifest.txt'
+    'fixtures/Preview Debug.dSYM/Contents/Info.plist'
+    'fixtures/Player.dSYM.tar.xz'
+)
+ordinary_archive='fixtures/source-example.tar.xz'
+printf '/release-symbols/\n' >> .git/info/exclude
+for fixture in "${symbols[@]}" "$ordinary_archive"; do
+    mkdir -p "${fixture%/*}"
+    printf 'synthetic fixture\n' > "$fixture"
+done
+git add -f -- "${symbols[@]}" "$ordinary_archive"
+indexed="$(forbidden_paths_now)"
+git commit -q -m 'synthetic symbol paths'
+git rm -q -- "${symbols[@]}"
+git commit -q -m 'remove synthetic symbols'
+historical="$(forbidden_paths_ever)"
+for fixture in "${symbols[@]}"; do
+    if grep -Fqx -- "$fixture" <<< "$indexed" && grep -Fqx -- "$fixture" <<< "$historical"; then
+        ok "Symbolpfad in Index und Historie erkannt: $fixture"
+    else
+        bad "Symbolpfad in Index oder Historie übersehen: $fixture"
+    fi
+done
+if grep -Fqx -- "$ordinary_archive" <<< "$indexed" || grep -Fqx -- "$ordinary_archive" <<< "$historical"; then
+    bad 'Gewöhnliches .tar.xz-Archiv wurde fälschlich gesperrt'
+else
+    ok 'Gewöhnliches .tar.xz-Archiv bleibt erlaubt'
+fi
 
 echo
 if [ "$fail" = "0" ]; then

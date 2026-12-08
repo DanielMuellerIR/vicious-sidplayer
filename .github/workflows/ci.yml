@@ -1,24 +1,70 @@
-# Linux-CI fuer den portablen Kern und das CLI.
-#
-# Warum nur Linux: Die macOS-Seite entsteht ohnehin auf einem Mac und faellt dort
-# sofort auf. Der Linux-Pfad dagegen wuerde still verrotten — genau dagegen laeuft
-# dieser Job. Er baut im selben Container, in dem der Port entwickelt und geprueft
-# wurde (swift:6.0), damit CI und Handarbeit dasselbe sehen.
-#
-# `swift test` enthaelt den Determinismus-Test: Er rendert eine synthetisch
-# erzeugte SID und vergleicht den Hash gegen den auf macOS ermittelten Wert. Faellt
-# er hier um, hat entweder jemand die Emulation geaendert oder die
-# Plattform-Unabhaengigkeit ist kaputt.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-  # Erlaubt einen Lauf von Hand ueber die Actions-Oberflaeche.
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  apple:
+    name: macOS bundle and iOS Simulator
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Swift format and lint
+        run: git ls-files -z '*.swift' | xargs -0 xcrun swift-format lint --strict --parallel
+      - name: macOS SwiftPM tests
+        run: swift test
+      - name: Build macOS app and Quick Look bundle
+        env:
+          SIGN_APP: '0'
+        run: bash build.sh
+      - name: Check bundle contents and signing
+        env:
+          REQUIRE_BUNDLE: '1'
+        run: |
+          bash Tests/fleet-rules.sh
+          app="Vicious SID Player.app"
+          extension="$app/Contents/PlugIns/ViciousSIDQuickLook.appex"
+          resources="ViciousSIDPlayer_ViciousSIDPlayerCore.bundle/Contents/Resources"
+          test -x "$extension/Contents/MacOS/ViciousSIDQuickLook"
+          for bundle in "$app" "$extension"; do
+            for language in de en; do
+              plutil -lint "$bundle/Contents/Resources/$resources/$language.lproj/Localizable.strings"
+            done
+          done
+          codesign --verify --strict "$extension"
+          codesign --verify --strict "$app"
+      - name: Build for generic iOS Simulator
+        run: bash ios/scripts/build-simulator.sh
+      - name: Run iOS simulator tests
+        run: bash ios/scripts/run-tests.sh
+
+  web-and-lint:
+    name: Web tests and script lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: JavaScript suites and single-file build
+        run: |
+          node --test Tests/Web*Tests.mjs
+          python3 Tests/build_tests.py
+      - name: JavaScript format
+        run: npx --yes prettier@3.6.2 --check '*.js' 'src/*.js' 'Tests/*.mjs'
+      - name: Python format and lint
+        run: |
+          python3 -m venv "$RUNNER_TEMP/vicious-lint"
+          "$RUNNER_TEMP/vicious-lint/bin/pip" install ruff==0.15.4 shellcheck-py==0.11.0.1
+          "$RUNNER_TEMP/vicious-lint/bin/ruff" format --check .
+          "$RUNNER_TEMP/vicious-lint/bin/ruff" check .
+      - name: ShellCheck
+        run: git ls-files -z '*.sh' linux/vicious-sid-player | xargs -0 "$RUNNER_TEMP/vicious-lint/bin/shellcheck" --severity=warning
+
   sparkle:
     name: macOS update signatures
     runs-on: macos-15
@@ -35,7 +81,7 @@ jobs:
     container: swift:6.0
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # ALSA fuer die Audioausgabe, D-Bus fuer MPRIS2. Beides sind Header-Pakete;
       # ohne sie scheitern die systemLibrary-Targets CALSA und CDBus.
@@ -63,11 +109,6 @@ jobs:
       - name: Binary laeuft an
         run: ./.build/release/vicious-sid --help
 
-      # Die beiden Skript-Testsuiten liefen bisher NIRGENDS in CI: Eine erneute
-      # Abweichung zwischen Swift- und HTML5-DSP oder ein Bruch der CLI-Zusagen
-      # (Exit-Codes, Kanaltrennung, PCM-Datenmenge) waere trotz gruener CI
-      # unbemerkt geblieben (Review-Fund 2026-08-17). Beide brauchen python3,
-      # der Paritaetstest zusaetzlich node.
       - name: Werkzeuge fuer die Skript-Tests
         run: apt-get install -y -qq python3 python3-venv nodejs
 
@@ -77,9 +118,6 @@ jobs:
           /tmp/vicious-update-tests/bin/pip install --only-binary=:all: cryptography==50.0.2 cffi==2.1.1 pycparser==3.12
           /tmp/vicious-update-tests/bin/python linux/tests/update_tests.py
           python3 linux/tests/install_tests.py
-
-      - name: JavaScript-Zustand und Emulationsregressionen
-        run: node --test Tests/WebPlayerTests.mjs Tests/WebListeningTests.mjs
 
       - name: CLI-Abbruch und ungueltige Dump-Dauer
         run: python3 Tests/cli-regressions.py .build/debug/vicious-sid .build/debug/sidcheck
@@ -96,13 +134,57 @@ jobs:
       - name: Historienfilter der Veroeffentlichung
         run: bash Tests/publish-history-filter.sh
 
-      # Die beiden Fleet-Regeln vom 2026-08-03 stehen als Quelltest da, liefen
-      # aber in keiner CI: Nach /Applications gelangt nur ein Bundle mit
-      # angeheftetem Notary-Ticket, und kein absoluter Pfad des Build-Rechners
-      # darf im ausgelieferten Bundle landen. Eine Regression in den Release-
-      # oder Installationsskripten waere bisher gruen durchgelaufen
-      # (Review-Fund 2026-08-20). Der Test liest nur Quellen; die Probe am
-      # gebauten Bundle ueberspringt er hier von selbst, weil im Linux-Container
-      # keines existiert.
-      - name: Fleet-Regeln (Notary-Ticket, keine Build-Pfade)
+      - name: Verify macOS installation boundaries
         run: bash Tests/fleet-rules.sh
+
+  linux-gui-package:
+    name: Linux GUI release package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install Linux GUI build and test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev libasound2-plugins libdbus-1-dev \
+            libegl1 libgl1 libxcb-cursor0 libxkbcommon-x11-0 dbus-x11 \
+            pulseaudio pulseaudio-utils xauth xvfb
+      - name: Build and verify Linux GUI archive
+        id: package
+        run: |
+          test "$(uname -m)" = x86_64
+          bash linux/release.sh
+          archive="vicious-sid-player-$(cat VERSION)-linux-x86_64.tar.gz"
+          (cd build && sha256sum "$archive" > "$archive.sha256" && sha256sum --check "$archive.sha256")
+          python3 scripts/linux-update-manifest.py "build/$archive" "$RUNNER_TEMP/vicious-linux-manifest.json"
+          printf 'archive=build/%s\n' "$archive" >> "$GITHUB_OUTPUT"
+      - name: Smoke-test the extracted GUI package
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: |
+          smoke="$(mktemp -d "$RUNNER_TEMP/vicious-gui.XXXXXX")"
+          tar -xzf "$ARCHIVE" -C "$smoke"
+          app="$smoke/vicious-sid-player-linux"
+          export XDG_RUNTIME_DIR="$smoke/runtime"
+          mkdir -m 700 "$XDG_RUNTIME_DIR"
+          export ALSA_CONFIG_PATH="$smoke/alsa.conf" PULSE_SINK=vicious_ci
+          printf 'pcm.!default { type pulse }\n' > "$ALSA_CONFIG_PATH"
+          # A clocked null sink keeps the playback smoke independent of audio hardware.
+          pulseaudio --start -n --exit-idle-time=-1 \
+            --load=module-native-protocol-unix --load='module-null-sink sink_name=vicious_ci'
+          trap 'pulseaudio --kill' EXIT
+          export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native"
+          pactl get-default-sink | grep -qx vicious_ci
+          export PYTHONPATH="$app/python:$app/ui" PYTHONDONTWRITEBYTECODE=1
+          dbus-run-session -- xvfb-run -a python3 linux/tests/gui_smoke.py "$app" "$smoke/evidence"
+      - name: Upload Linux GUI archive and checksum
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: vicious-linux-x86_64
+          path: |
+            ${{ steps.package.outputs.archive }}
+            ${{ steps.package.outputs.archive }}.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

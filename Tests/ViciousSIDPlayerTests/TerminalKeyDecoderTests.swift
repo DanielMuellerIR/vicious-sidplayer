@@ -11,14 +11,18 @@ final class TerminalKeyDecoderTests: XCTestCase {
     }
 
     func testPlainBytesComeThroughUnchanged() {
-        XCTAssertEqual(decode(Array("np q".utf8)),
-                       [.byte(UInt8(ascii: "n")), .byte(UInt8(ascii: "p")),
-                        .byte(UInt8(ascii: " ")), .byte(UInt8(ascii: "q"))])
+        XCTAssertEqual(
+            decode(Array("np q".utf8)),
+            [
+                .byte(UInt8(ascii: "n")), .byte(UInt8(ascii: "p")),
+                .byte(UInt8(ascii: " ")), .byte(UInt8(ascii: "q")),
+            ])
     }
 
     func testControlCStaysAPlainByte() {
-        XCTAssertEqual(decode([0x03]), [.byte(0x03)],
-                       "Im Rohmodus kommt Strg-C als Byte herein, nicht als Signal")
+        XCTAssertEqual(
+            decode([0x03]), [.byte(0x03)],
+            "Im Rohmodus kommt Strg-C als Byte herein, nicht als Signal")
     }
 
     // Der eigentliche Anlass: Ohne Zusammensetzen landete bei „links" ein „D"
@@ -41,8 +45,9 @@ final class TerminalKeyDecoderTests: XCTestCase {
     }
 
     func testKeyRightAfterAnArrowIsNotSwallowed() {
-        XCTAssertEqual(decode([0x1B, 0x5B, 0x43, UInt8(ascii: "q")]),
-                       [.right, .byte(UInt8(ascii: "q"))])
+        XCTAssertEqual(
+            decode([0x1B, 0x5B, 0x43, UInt8(ascii: "q")]),
+            [.right, .byte(UInt8(ascii: "q"))])
     }
 
     func testUnknownSequenceIsSwallowedInsteadOfBecomingALetter() {
@@ -64,8 +69,9 @@ final class TerminalKeyDecoderTests: XCTestCase {
         XCTAssertNil(decoder.feed(0x1B))
         XCTAssertNil(decoder.feed(0x5B))
         XCTAssertNil(decoder.idleTimeout(), "Eine offene Klammer allein ist keine Taste")
-        XCTAssertEqual(decoder.feed(UInt8(ascii: "n")), .byte(UInt8(ascii: "n")),
-                       "Danach geht es normal weiter")
+        XCTAssertEqual(
+            decoder.feed(UInt8(ascii: "n")), .byte(UInt8(ascii: "n")),
+            "Danach geht es normal weiter")
     }
 
     // Alt+Taste schickt Escape und dann das Zeichen. Das Zeichen soll gelten.

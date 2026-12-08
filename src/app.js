@@ -1,20 +1,16 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// Standalone C64 SID Player UI Controller
-//
-// Wirbt die Web-Audio-Schnittstelle, Drag-and-Drop, Playlist-Verwaltung,
-// Hüllkurven-Visualisierung und den Oszilloskop-Renderer.
-// ─────────────────────────────────────────────────────────────────────────────
+const accessibility = require('./accessibility.js');
+const analysisUI = require('./analysis-ui.js');
+const audioAssets = require('./audio-assets');
+const auditView = require('./collection-audit-ui.js');
+const audit = require('./collection-audit.js');
+const collectionView = require('./collection-ui.js');
+const collectionData = require('./collection.js');
+const historyView = require('./history-ui.js');
+const libraryView = require('./listening-ui.js');
+const listeningData = require('./listening.js');
+const sid = require('./sid');
 
-// Base64-decoding helper for inlined default tracks
-function base64ToUint8(base64) {
-  const binary = atob(base64);
-  const len = binary.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
+// Verbindet Web Audio, Dateiauswahl, Playlist und Visualisierung.
 
 // Format seconds as M:SS
 function fmtTime(sec) {
@@ -46,12 +42,17 @@ function wfName(wf) {
 }
 
 const SCRUB_MAX = 360; // Fallback ohne bekannte Dateilänge.
-function currentWebDuration() { return listeningSIDDuration(currentMetadata, currentSubtune) ?? SCRUB_MAX; }
+function currentWebDuration() {
+  return listeningData.listeningSIDDuration(currentMetadata, currentSubtune) ?? SCRUB_MAX;
+}
 function refreshWebDuration() {
   positionScrubber.max = String(currentWebDuration());
   timeTotal.textContent = fmtTime(currentWebDuration());
-  refreshWebMediaAccessibility();
-  timeTotal.title = listeningSIDDuration(currentMetadata, currentSubtune) === null ? 'Fallback duration' : 'Duration embedded in the SID file';
+  accessibility.refreshWebMediaAccessibility();
+  timeTotal.title =
+    listeningData.listeningSIDDuration(currentMetadata, currentSubtune) === null
+      ? 'Fallback duration'
+      : 'Duration embedded in the SID file';
 }
 
 // ─── DOM References ─────────────────────────────────────────────────────────
@@ -77,6 +78,7 @@ const metaInfo = $('meta-info');
 const clockSelect = $('clock-mode');
 const metaClock = $('meta-clock');
 const errorDisplay = $('error-display');
+const dropWarning = $('drop-warning');
 const themeBtn = $('theme-btn');
 const footerState = $('footer-state');
 const canvas = $('oscilloscope');
@@ -89,7 +91,7 @@ if (folderInput) {
 }
 
 // ─── Player State ───────────────────────────────────────────────────────────
-const player = new SidPlayer();
+const player = new sid.SidPlayer();
 let trackList = []; // Array of { id, name, composer, year, isUser, buffer, base64Key }
 let currentIdx = -1;
 let currentSubtune = 0;
@@ -118,34 +120,44 @@ const lastVisuals = {
   gates: [0, 0, 0],
   waveforms: [0, 0, 0],
   pulsewidths: [0.5, 0.5, 0.5],
-  playtime: 0
+  playtime: 0,
 };
 
 // No built-in tracks — all SIDs come from user via drag & drop or file picker
 trackList = [];
 $('player').inert = true;
-const webListeningReady = initializeListeningUI().then(() => { $('player').inert = false; refreshPlaylistUI(); });
+const webListeningReady = libraryView.initializeListeningUI().then(() => {
+  $('player').inert = false;
+  refreshPlaylistUI();
+});
 
 // ─── Event Listeners ────────────────────────────────────────────────────────
 $('load-sid').addEventListener('click', () => fileInput.click());
 folderLabel.addEventListener('click', () => folderInput.click());
-fileInput.addEventListener('change', (e) => {
-  player.resumeContext();
-  const files = Array.from(e.target.files || []);
-  if (files.length) {
-    addUserFiles(files, true);
-  }
-  e.target.value = '';
-});
+fileInput.addEventListener('change', importPickedFiles);
+folderInput.addEventListener('change', importPickedFiles);
 
-folderInput.addEventListener('change', (e) => {
+let fileSelectionRevision = 0;
+let pendingFileAutoplay = null;
+function beginFileSelection() {
+  dropWarning.hidden = true;
+  // Eine Bibliotheksprüfung kann die UI-Generation erhöhen, bevor sie Audio anhält.
+  if (pendingFileAutoplay === player.playGen && !player.playing) {
+    ++playbackGeneration;
+    player.stop();
+    setPlayingUI(false);
+  }
+  return ++fileSelectionRevision;
+}
+
+function importPickedFiles(e) {
   player.resumeContext();
   const files = Array.from(e.target.files || []);
   if (files.length) {
-    addUserFiles(files, true);
+    addUserFiles(files, true, beginFileSelection());
   }
   e.target.value = '';
-});
+}
 
 trackSelect.addEventListener('change', (e) => {
   const val = e.target.value;
@@ -157,7 +169,7 @@ trackSelect.addEventListener('change', (e) => {
 volumeSlider.addEventListener('input', (e) => {
   userVolume = Number(e.target.value);
   player.setVolume(userVolume);
-  refreshWebMediaAccessibility();
+  accessibility.refreshWebMediaAccessibility();
 });
 
 playBtn.addEventListener('click', async () => {
@@ -170,7 +182,7 @@ playBtn.addEventListener('click', async () => {
     try {
       player.resumeContext();
       setPlayingUI(true);
-      await player.play(WORKLET_URL);
+      await player.play(audioAssets.workletURL);
       if (generation === playbackGeneration) setPlayingUI(player.playing);
     } catch (err) {
       if (generation !== playbackGeneration) return;
@@ -184,10 +196,10 @@ positionScrubber.addEventListener('input', (e) => {
   isSeeking = true;
   const target = Number(e.target.value);
   timeCurrent.textContent = fmtTime(target);
-  
+
   if (seekTimer) clearTimeout(seekTimer);
   seekTimer = setTimeout(() => {
-    seekWebPlayback(target);
+    historyView.seekWebPlayback(target);
     lastVisuals.playtime = target;
     isSeeking = false;
     seekTimer = null;
@@ -208,8 +220,21 @@ nextSubtuneBtn.addEventListener('click', () => {
 
 // Keyboard Shortcuts
 window.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]') || document.activeElement?.isContentEditable) return;
-  if (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)) return;
+  if (
+    e.defaultPrevented ||
+    e.isComposing ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    document.querySelector('dialog[open]') ||
+    document.activeElement?.isContentEditable
+  )
+    return;
+  if (
+    document.activeElement &&
+    ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)
+  )
+    return;
 
   const key = e.key.toLowerCase();
 
@@ -233,7 +258,7 @@ window.addEventListener('keydown', (e) => {
     }
   }
 
-  refreshWebMediaAccessibility();
+  accessibility.refreshWebMediaAccessibility();
 
   // Left/Right -> seek 5s
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -241,18 +266,18 @@ window.addEventListener('keydown', (e) => {
     if (currentIdx === -1) return;
     const diff = e.key === 'ArrowLeft' ? -5 : 5;
     const pt = Math.max(0, Math.min(currentWebDuration(), lastVisuals.playtime + diff));
-    seekWebPlayback(pt);
+    historyView.seekWebPlayback(pt);
     lastVisuals.playtime = pt;
     positionScrubber.value = pt;
     timeCurrent.textContent = fmtTime(pt);
-    refreshWebMediaAccessibility();
+    accessibility.refreshWebMediaAccessibility();
   }
 
   // Up/Down -> change tracks
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault();
     if (trackList.length <= 1) return;
-    advanceWebQueue(e.key !== 'ArrowUp', playingState);
+    libraryView.advanceWebQueue(e.key !== 'ArrowUp', playingState);
   }
 });
 
@@ -276,172 +301,297 @@ window.addEventListener('dragleave', (e) => {
     playerEl.classList.remove('drag-over');
   }
 });
-window.addEventListener('drop', async (e) => {
+window.addEventListener('drop', handleDroppedFiles);
+
+async function handleDroppedFiles(e) {
   e.preventDefault();
   dragDepth = 0;
   playerEl.classList.remove('drag-over');
   player.resumeContext();
-  const fallbackFiles = Array.from(e.dataTransfer.files || []);
+  const revision = beginFileSelection();
 
-  try {
-    const files = await collectDroppedFiles(e.dataTransfer);
-    const sids = files.filter(f => f.name.toLowerCase().endsWith('.sid'));
-    if (!sids.length) {
-      if (files.length) showError('No .sid files found in drop.');
-      return;
-    }
-    addUserFiles(sids, true);
-  } catch (err) {
-    console.error('Drop error:', err);
-    if (fallbackFiles.some(file => /\.sid$/i.test(file.name))) addUserFiles(fallbackFiles, true);
-    else showError('The dropped folder could not be read. Use Open Folder to select it again.');
+  const { files, unreadable } = await collectDroppedFiles(e.dataTransfer);
+  if (revision !== fileSelectionRevision) return;
+  const sids = files.filter((f) => f.name.toLowerCase().endsWith('.sid'));
+  if (unreadable.length) {
+    const paths = unreadable.slice(0, 5).join(', ');
+    const remaining = unreadable.length > 5 ? ` (+${unreadable.length - 5})` : '';
+    dropWarning.textContent = `Could not read: ${paths}${remaining}. Use Open Folder to try again.`;
+    dropWarning.hidden = false;
+  } else if (files.length && !sids.length) {
+    showError('No .sid files found in drop.');
   }
-});
+  try {
+    if (sids.length) {
+      // Das globale Drop-Ereignis kann vor dem Initialisieren der Bibliothek ankommen.
+      await webListeningReady;
+      if (revision === fileSelectionRevision) await addUserFiles(sids, true, revision);
+    }
+  } catch (error) {
+    if (revision === fileSelectionRevision) showError('Drop import failed: ' + error.message);
+  }
+}
+
+function readDropValue(read) {
+  try {
+    return read();
+  } catch (_) {
+    return undefined;
+  }
+}
 
 async function collectDroppedFiles(dt) {
   // Der Drag-Datenspeicher ist nur während des Drop-Handlers lesbar. Alle
   // Zugriffe vor dem ersten await sichern; die alten Entry-URLs scheitern
   // unter file:// in manchen Browsern, normale File-Objekte bleiben lesbar.
   const fallback = Array.from(dt.files || []);
-  const captured = Array.from(dt.items || []).filter(item => item.kind === 'file').map(item => ({
-    file: item.getAsFile?.(), entry: item.webkitGetAsEntry?.(),
-    handle: item.getAsFileSystemHandle?.().catch(() => null)
-  }));
-  if (!captured.length) return fallback;
-  const out = [];
+  const captured = Array.from(dt.items || [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => ({
+      file: readDropValue(() => item.getAsFile?.()),
+      entry: readDropValue(() => item.webkitGetAsEntry?.()),
+      handle: Promise.resolve(readDropValue(() => item.getAsFileSystemHandle?.())).catch(
+        () => null
+      ),
+    }));
+  if (!captured.length) return { files: fallback, unreadable: [] };
+  const files = [];
+  const unreadable = [];
+  const represented = new Set();
   for (const item of captured) {
     const handle = await item.handle;
-    if (handle) {
-      try {
-        const files = []; await walkFileHandle(handle, '', files); for (const file of files) out.push(file); continue;
-      } catch (_) { /* Ältere Browser behalten den Entry-/File-Fallback. */ }
+    let result = { files: [], unreadable: [] };
+    if (handle) await walkFileHandle(handle, '', result);
+    // Bei einem vollständigen Fehlschlag eine alternative Browser-API versuchen.
+    // Teilbäume mit Treffern behalten ihre Dateien und ihre einzelnen Lesefehler.
+    if (item.entry && (!handle || (!result.files.length && result.unreadable.length))) {
+      const entryResult = { files: [], unreadable: [] };
+      await walkEntry(item.entry, entryResult);
+      if (entryResult.files.length || entryResult.unreadable.length) result = entryResult;
     }
-    if (item.entry) {
-      try {
-        const files = []; await walkEntry(item.entry, files); for (const file of files) out.push(file); continue;
-      } catch (error) { if (item.entry.isDirectory || !item.file) throw error; }
+    if (
+      !result.files.length &&
+      item.file &&
+      !item.entry?.isDirectory &&
+      handle?.kind !== 'directory'
+    ) {
+      if (item.entry?.fullPath)
+        droppedPaths.set(
+          item.file,
+          item.entry.fullPath.startsWith('/') ? item.entry.fullPath.slice(1) : item.entry.fullPath
+        );
+      result.files.push(item.file);
+      result.unreadable.length = 0;
+    } else if (!handle && !item.entry) {
+      result.unreadable.push('Unknown dropped item');
     }
-    if (item.file) {
-      if (item.entry?.fullPath) droppedPaths.set(item.file,
-        item.entry.fullPath.startsWith('/') ? item.entry.fullPath.slice(1) : item.entry.fullPath);
-      out.push(item.file);
+    if (
+      item.file &&
+      (result.files.length || item.entry?.isDirectory || handle?.kind === 'directory')
+    )
+      represented.add(item.file);
+    for (const file of result.files) {
+      represented.add(file);
+      files.push(file);
     }
+    for (const path of result.unreadable) unreadable.push(path);
   }
-  return out;
+  for (const file of fallback) if (!represented.has(file)) files.push(file);
+  return { files, unreadable: [...new Set(unreadable)] };
 }
 
-async function walkFileHandle(handle, parent, out) {
+async function walkFileHandle(handle, parent, result) {
   const path = parent ? parent + '/' + handle.name : handle.name;
-  if (handle.kind === 'file') {
-    const file = await handle.getFile(); droppedPaths.set(file, path); out.push(file); return;
+  try {
+    if (handle.kind === 'file') {
+      const file = await handle.getFile();
+      droppedPaths.set(file, path);
+      result.files.push(file);
+    } else {
+      for await (const child of handle.values()) await walkFileHandle(child, path, result);
+    }
+  } catch (_) {
+    result.unreadable.push(path);
   }
-  for await (const child of handle.values()) await walkFileHandle(child, path, out);
 }
 
-async function walkEntry(entry, out) {
-  if (entry.isFile) {
-    const file = await new Promise((res, rej) => entry.file(res, rej));
-    droppedPaths.set(file, entry.fullPath.startsWith('/') ? entry.fullPath.slice(1) : entry.fullPath);
-    out.push(file);
-    return;
-  }
-  if (entry.isDirectory) {
-    const reader = entry.createReader();
-    while (true) {
-      const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
-      if (!batch.length) break;
-      for (const child of batch) await walkEntry(child, out);
+async function walkEntry(entry, result) {
+  const path = (entry.fullPath || entry.name || 'Unknown dropped item').replace(/^\//, '');
+  try {
+    if (entry.isFile) {
+      const file = await new Promise((res, rej) => entry.file(res, rej));
+      droppedPaths.set(file, path);
+      result.files.push(file);
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      while (true) {
+        const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+        if (!batch.length) break;
+        for (const child of batch) await walkEntry(child, result);
+      }
     }
+  } catch (_) {
+    result.unreadable.push(path);
   }
 }
 
 // ─── Playlist & Loading Controller ──────────────────────────────────────────
 let fileImportQueue = Promise.resolve();
-function addUserFiles(files, playFirst) {
-  const pending = fileImportQueue.then(() => importUserFiles(files, playFirst));
+function addUserFiles(files, playFirst, revision = fileSelectionRevision) {
+  const pending = fileImportQueue.then(() => importUserFiles(files, revision));
   fileImportQueue = pending.catch(() => {});
-  return pending;
+  // Das Audio-Worklet kann noch laden, während die nächste Auswahl importiert wird.
+  return pending.then((index) => {
+    if (playFirst && index !== undefined && revision === fileSelectionRevision)
+      return loadTrack(index, true, 0, true, revision);
+  });
 }
 
-async function importUserFiles(files, playFirst) {
-  if (webCollectionBusy) return;
-  const sids = files.filter(f => f.name.toLowerCase().endsWith('.sid'));
+async function importUserFiles(files, revision) {
+  if (collectionView.webCollectionBusy || revision !== fileSelectionRevision) return;
+  const sids = files.filter((f) => f.name.toLowerCase().endsWith('.sid'));
   if (!sids.length) return;
-  const relinking = pendingWebRestore || missingWebFileCount() > 0;
+  const relinking = pendingWebRestore || libraryView.missingWebFileCount() > 0;
   const catalog = webListeningStore.document.catalog;
-  const catalogByID = new Map(catalog.map(t => [t.id, t]));
+  const catalogByID = new Map(catalog.map((t) => [t.id, t]));
   const loaded = new Map(trackList.map((t, index) => [t.id, index]));
   const libraryIDs = new Set(webListeningStore.document.libraryIDs);
   let firstAddedIdx = -1;
   const imported = [];
+  // Auch Lesefehler erst übernehmen, wenn diese Auswahl nach dem Lesen noch aktuell ist.
+  const importIssues = new Map(auditView.webAuditImportIssues.map((issue) => [issue.id, issue]));
   for (const file of sids) {
     const sourcePath = file.webkitRelativePath || droppedPaths.get(file) || file.name;
+    const issueID = 'import:' + sourcePath;
     try {
-      if (file.size > auditMaximumFileBytes) {
-        webAuditImportIssues.push({ id: 'import:' + sourcePath, kind: 'unsupported', paths: [sourcePath], detail: 'SID files larger than 32 MiB are not read.', canRepair: false });
+      if (file.size > audit.auditMaximumFileBytes) {
+        importIssues.set(issueID, {
+          id: issueID,
+          kind: 'unsupported',
+          paths: [sourcePath],
+          detail: 'SID files larger than 32 MiB are not read.',
+          canRepair: false,
+        });
         continue;
       }
-      const readable = typeof file.slice === 'function' ? file.slice(0, auditMaximumFileBytes + 1) : file;
+      const readable =
+        typeof file.slice === 'function' ? file.slice(0, audit.auditMaximumFileBytes + 1) : file;
       const bytes = new Uint8Array(await readable.arrayBuffer());
-      if (bytes.byteLength > auditMaximumFileBytes) {
-        webAuditImportIssues.push({ id: 'import:' + sourcePath, kind: 'unsupported', paths: [sourcePath], detail: 'SID files larger than 32 MiB are not read.', canRepair: false });
+      if (revision !== fileSelectionRevision) return;
+      if (bytes.byteLength > audit.auditMaximumFileBytes) {
+        importIssues.set(issueID, {
+          id: issueID,
+          kind: 'unsupported',
+          paths: [sourcePath],
+          detail: 'SID files larger than 32 MiB are not read.',
+          canRepair: false,
+        });
         continue;
       }
       if (!bytes.length) throw new Error('Empty SID file');
-      webAuditImportIssues = webAuditImportIssues.filter(issue => issue.paths[0] !== sourcePath);
-      const fingerprint = listeningFileFingerprint(bytes);
-      imported.push({ sourcePath, bytes, fingerprint, md5: collectionMD5(bytes) });
-    } catch (_) { webAuditImportIssues.push({ id: 'import:' + sourcePath, kind: 'damaged', paths: [sourcePath], detail: 'This SID file could not be read or is empty.', canRepair: false }); }
+      importIssues.delete(issueID);
+      const fingerprint = listeningData.listeningFileFingerprint(bytes);
+      imported.push({ sourcePath, bytes, fingerprint, md5: collectionData.collectionMD5(bytes) });
+    } catch (_) {
+      importIssues.set(issueID, {
+        id: issueID,
+        kind: 'damaged',
+        paths: [sourcePath],
+        detail: 'This SID file could not be read or is empty.',
+        canRepair: false,
+      });
+    }
+    if (revision !== fileSelectionRevision) return;
   }
-  webAuditImportIssues = [...new Map(webAuditImportIssues.map(issue => [issue.id, issue])).values()].slice(-200000);
-  if (webCollectionBusy) return;
+  if (collectionView.webCollectionBusy) return;
+  auditView.webAuditImportIssues = [...importIssues.values()].slice(-200000);
   for (const { sourcePath, bytes, fingerprint, md5 } of imported) {
     try {
       const exactID = sourcePath + ':' + fingerprint;
       // Ein anderer Pfad bleibt bis zur ausdrücklichen Prüfbericht-Vorschau
       // ein neuer Eintrag; ein eindeutiger Fingerabdruck allein reicht nicht.
       const old = catalogByID.get(exactID);
-      const id = old?.id || exactID, metadata = parseSidHeader(bytes);
-      const item = { id, path: sourcePath, name: sourcePath.replace(/\.sid$/i, ''), fingerprint, md5, size: bytes.length, subtunesCount: metadata?.subtunesCount || 1 };
+      const id = old?.id || exactID,
+        metadata = sid.parseSidHeader(bytes);
+      const item = {
+        id,
+        path: sourcePath,
+        name: sourcePath.replace(/\.sid$/i, ''),
+        fingerprint,
+        md5,
+        size: bytes.length,
+        subtunesCount: metadata?.subtunesCount || 1,
+      };
       if (old) Object.assign(old, item);
-      else { catalog.push(item); catalogByID.set(id, item); }
+      else {
+        catalog.push(item);
+        catalogByID.set(id, item);
+      }
       libraryIDs.add(id);
       if (!loaded.has(id)) {
         loaded.set(id, trackList.length);
-        trackList.push({ id, sourcePath, name: item.name, composer: 'Unknown Composer', year: 'N/A', isUser: true, buffer: bytes });
+        trackList.push({
+          id,
+          sourcePath,
+          name: item.name,
+          composer: 'Unknown Composer',
+          year: 'N/A',
+          isUser: true,
+          buffer: bytes,
+        });
       }
       if (firstAddedIdx < 0) firstAddedIdx = loaded.get(id);
     } catch (_) {}
   }
   webListeningStore.document.libraryIDs = [...libraryIDs];
-  if (webHistoryStore.document.version === 2 && !webHistoryStore.readOnly) bindCollectionHistory(webHistoryStore.document, webCollectionTracks());
-  const restored = pendingWebRestore && await restoreWebListeningAfterImport();
-  persistWebListening(); refreshPlaylistUI();
-  if (playFirst && !relinking && !restored && firstAddedIdx >= 0) await loadTrack(firstAddedIdx, true);
+  if (historyView.webHistoryStore.document.version === 2 && !historyView.webHistoryStore.readOnly)
+    collectionData.bindCollectionHistory(
+      historyView.webHistoryStore.document,
+      collectionView.webCollectionTracks()
+    );
+  const restored = pendingWebRestore && (await libraryView.restoreWebListeningAfterImport());
+  libraryView.persistWebListening();
+  refreshPlaylistUI();
+  if (!relinking && !restored && firstAddedIdx >= 0) return firstAddedIdx;
 }
-function refreshPlaylistUI() { renderListeningUI(); }
+function refreshPlaylistUI() {
+  libraryView.renderListeningUI();
+}
 
-async function loadTrack(index, autoplay, subtune = 0, updateListeningQueue = true) {
-  if (webCollectionBusy) return false;
+async function loadTrack(
+  index,
+  autoplay,
+  subtune = 0,
+  updateListeningQueue = true,
+  fileRevision = null
+) {
+  if (collectionView.webCollectionBusy) return false;
   if (index < 0 || index >= trackList.length) return;
   const generation = ++trackLoadGeneration;
   const playbackIntent = ++playbackGeneration;
-  
-  observeWebHistory(false, true);
+
+  historyView.observeWebHistory(false, true);
   currentIdx = index;
   const track = trackList[index];
-  
+
   setPlayingUI(false);
   player.stop();
-  clearWebLoopMarkers();
+  analysisUI.clearWebLoopMarkers();
   playBtn.disabled = true;
   positionScrubber.disabled = true;
   subtuneControls.style.display = 'none';
   showError(null);
-  
+
   // Clean scrubber
-  Object.assign(lastVisuals, { envelopes: [0, 0, 0], frequencies: [0, 0, 0], gates: [0, 0, 0],
-    waveforms: [0, 0, 0], pulsewidths: [0.5, 0.5, 0.5], chips: null, playtime: 0 });
+  Object.assign(lastVisuals, {
+    envelopes: [0, 0, 0],
+    frequencies: [0, 0, 0],
+    gates: [0, 0, 0],
+    waveforms: [0, 0, 0],
+    pulsewidths: [0.5, 0.5, 0.5],
+    chips: null,
+    playtime: 0,
+  });
   if (seekTimer) clearTimeout(seekTimer);
   seekTimer = null;
   isSeeking = false;
@@ -451,7 +601,7 @@ async function loadTrack(index, autoplay, subtune = 0, updateListeningQueue = tr
   metaTitle.textContent = track.name;
   metaAuthor.textContent = track.composer;
   metaInfo.textContent = track.year ? `Hewson © ${track.year}` : 'C64 Chiptune';
-  
+
   // Highlight active row in UI
   const rows = trackListContainer.querySelectorAll('.track-row');
   rows.forEach((r, idx) => {
@@ -476,18 +626,30 @@ async function loadTrack(index, autoplay, subtune = 0, updateListeningQueue = tr
   currentSubtune = subtune;
   refreshWebDuration();
   subtuneLabel.textContent = `SUBTUNE: ${subtune + 1}/${totalSubtunesCount}`;
-  if (updateListeningQueue) { makeDefaultWebQueue(index); pendingWebRestore = false; }
-  persistWebListening(); refreshPlaylistUI();
+  if (updateListeningQueue) {
+    libraryView.makeDefaultWebQueue(index);
+    pendingWebRestore = false;
+  }
+  libraryView.persistWebListening();
+  refreshPlaylistUI();
 
   playBtn.disabled = false;
   positionScrubber.disabled = false;
 
-  if (autoplay && playbackIntent === playbackGeneration) {
+  if (
+    autoplay &&
+    playbackIntent === playbackGeneration &&
+    (fileRevision === null || fileRevision === fileSelectionRevision)
+  ) {
     const playGeneration = ++playbackGeneration;
+    let playerGeneration;
     try {
       player.resumeContext();
       setPlayingUI(true);
-      await player.play(WORKLET_URL);
+      const starting = player.play(audioAssets.workletURL);
+      playerGeneration = player.playGen;
+      if (fileRevision !== null) pendingFileAutoplay = playerGeneration;
+      await starting;
       if (generation === trackLoadGeneration && playGeneration === playbackGeneration) {
         setPlayingUI(player.playing);
       }
@@ -495,13 +657,15 @@ async function loadTrack(index, autoplay, subtune = 0, updateListeningQueue = tr
       if (generation !== trackLoadGeneration || playGeneration !== playbackGeneration) return;
       setPlayingUI(false);
       console.error('Autoplay failed:', e);
+    } finally {
+      if (pendingFileAutoplay === playerGeneration) pendingFileAutoplay = null;
     }
   }
   return generation === trackLoadGeneration;
 }
 
 function setPlayingUI(isPlaying) {
-  if (!isPlaying) observeWebHistory(false, true);
+  if (!isPlaying) historyView.observeWebHistory(false, true);
   playingState = isPlaying;
   playBtn.textContent = isPlaying ? '■ STOP' : '▶ PLAY';
   footerState.textContent = isPlaying ? '▶ ACTIVE' : '■ IDLE';
@@ -509,16 +673,17 @@ function setPlayingUI(isPlaying) {
 }
 
 function setSubtune(sub) {
-  clearWebLoopMarkers();
-  if (webCollectionBusy) return;
+  analysisUI.clearWebLoopMarkers();
+  if (collectionView.webCollectionBusy) return;
   if (!Number.isInteger(sub) || sub < 0 || sub >= totalSubtunesCount) return;
-  observeWebHistory(false, true);
+  historyView.observeWebHistory(false, true);
   currentSubtune = sub;
   refreshWebDuration();
   player.setSubtune(sub);
   lastVisuals.playtime = 0;
   listeningQueue?.updateSubtune(sub, trackList[currentIdx]?.id);
-  persistWebListening(); refreshPlaylistUI();
+  libraryView.persistWebListening();
+  refreshPlaylistUI();
   subtuneLabel.textContent = `SUBTUNE: ${sub + 1}/${totalSubtunesCount}`;
 }
 
@@ -534,69 +699,83 @@ function showError(msg) {
 // ─── Setup Callbacks ────────────────────────────────────────────────────────
 function effectiveClock() {
   return player.clockMode === 'auto'
-    ? (currentMetadata?.clockPreference === 'ntsc' ? 'ntsc' : 'pal') : player.clockMode;
+    ? currentMetadata?.clockPreference === 'ntsc'
+      ? 'ntsc'
+      : 'pal'
+    : player.clockMode;
 }
 function updateClockLabel() {
   const clock = effectiveClock();
   metaClock.textContent = clock.toUpperCase() + (player.clockMode === 'auto' ? ' (AUTO)' : '');
 }
 clockSelect.addEventListener('change', () => {
-  observeWebHistory(false, true);
+  historyView.observeWebHistory(false, true);
   player.setClockMode(clockSelect.value);
   updateClockLabel();
 });
 
 function bindWebPlayerCallbacks() {
-player.watchLoaded((meta) => {
-  currentMetadata = meta;
-  applyWebAnalysisMix();
-  updateClockLabel();
-  currentSubtune = 0;
-  totalSubtunesCount = meta.subtunesCount || 1;
-  refreshWebDuration();
+  player.watchLoaded((meta) => {
+    currentMetadata = meta;
+    analysisUI.applyWebAnalysisMix();
+    updateClockLabel();
+    currentSubtune = 0;
+    totalSubtunesCount = meta.subtunesCount || 1;
+    refreshWebDuration();
 
-  metaTitle.textContent = meta.title || trackList[currentIdx].name;
-  metaAuthor.textContent = meta.author || 'Unknown Composer';
-  metaInfo.textContent = meta.info || 'C64 Chiptune';
+    metaTitle.textContent = meta.title || trackList[currentIdx].name;
+    metaAuthor.textContent = meta.author || 'Unknown Composer';
+    metaInfo.textContent = meta.info || 'C64 Chiptune';
 
-  // Toggle subtune HUD
-  if (totalSubtunesCount > 1) {
-    subtuneControls.style.display = 'inline-flex';
-    subtuneLabel.textContent = `SUBTUNE: 1/${totalSubtunesCount}`;
-  } else {
-    subtuneControls.style.display = 'none';
-  }
-});
+    // Toggle subtune HUD
+    if (totalSubtunesCount > 1) {
+      subtuneControls.style.display = 'inline-flex';
+      subtuneLabel.textContent = `SUBTUNE: 1/${totalSubtunesCount}`;
+    } else {
+      subtuneControls.style.display = 'none';
+    }
+  });
 
-player.watchVisuals((visuals) => {
-  // Store visuals for the draw loop
-  lastVisuals.envelopes = visuals.envelopes;
-  lastVisuals.frequencies = visuals.frequencies;
-  lastVisuals.gates = visuals.gates;
-  lastVisuals.waveforms = visuals.waveforms;
-  lastVisuals.pulsewidths = visuals.pulsewidths;
-  lastVisuals.playtime = visuals.playtime;
-  lastVisuals.chips = visuals.chips || null;
-  lastVisuals.clock = visuals.clock || 'pal';
-  renderWebAnalysisValues();
-  observeWebHistory();
-  const bucket = Math.floor((visuals.playtime || 0) / 5);
-  if (bucket !== lastWebSessionBucket) { lastWebSessionBucket = bucket; persistWebListening(); }
-  checkWebAutoNext(visuals.playtime);
-});
+  player.watchVisuals((visuals) => {
+    // Store visuals for the draw loop
+    lastVisuals.envelopes = visuals.envelopes;
+    lastVisuals.frequencies = visuals.frequencies;
+    lastVisuals.gates = visuals.gates;
+    lastVisuals.waveforms = visuals.waveforms;
+    lastVisuals.pulsewidths = visuals.pulsewidths;
+    lastVisuals.playtime = visuals.playtime;
+    lastVisuals.chips = visuals.chips || null;
+    lastVisuals.clock = visuals.clock || 'pal';
+    analysisUI.renderWebAnalysisValues();
+    historyView.observeWebHistory();
+    const bucket = Math.floor((visuals.playtime || 0) / 5);
+    if (bucket !== lastWebSessionBucket) {
+      lastWebSessionBucket = bucket;
+      libraryView.persistWebListening();
+    }
+    checkWebAutoNext(visuals.playtime);
+  });
 }
 bindWebPlayerCallbacks();
 
 async function checkWebAutoNext(playtime) {
-  if (webPlaybackLoop.enabled || webAdvanceInProgress || !playingState || !autoNextCheck.checked || playtime < currentWebDuration()) return;
+  if (
+    analysisUI.webPlaybackLoop.enabled ||
+    webAdvanceInProgress ||
+    !playingState ||
+    !autoNextCheck.checked ||
+    playtime < currentWebDuration()
+  )
+    return;
   webAdvanceInProgress = true;
   try {
     if (listeningQueue?.current?.subtune == null && currentSubtune + 1 < totalSubtunesCount) {
       await loadTrack(currentIdx, true, currentSubtune + 1, false);
-    } else await advanceWebQueue(true, true);
-  } finally { webAdvanceInProgress = false; }
+    } else await libraryView.advanceWebQueue(true, true);
+  } finally {
+    webAdvanceInProgress = false;
+  }
 }
-
 
 // ─── Visualizer Loop ────────────────────────────────────────────────────────
 const ctx = canvas.getContext('2d');
@@ -614,7 +793,9 @@ function draw(timestamp) {
   requestAnimationFrame(draw);
   const frameInterval = playingState ? 1000 / 30 : 100;
   if (document.hidden || timestamp - lastScopeFrameAt < frameInterval - 0.5) return;
-  const phaseStep = Number.isFinite(lastScopeFrameAt) ? Math.min(0.1, (timestamp - lastScopeFrameAt) / 1000) * 60 : 1;
+  const phaseStep = Number.isFinite(lastScopeFrameAt)
+    ? Math.min(0.1, (timestamp - lastScopeFrameAt) / 1000) * 60
+    : 1;
   lastScopeFrameAt = timestamp;
 
   // Zeit und Scrubber gehoeren auch zur Piano-/Registeransicht.
@@ -622,7 +803,7 @@ function draw(timestamp) {
   if (!isSeeking && positionScrubber) {
     positionScrubber.value = String(Math.min(playtime, currentWebDuration()));
     timeCurrent.textContent = fmtTime(playtime);
-    refreshWebMediaAccessibility();
+    accessibility.refreshWebMediaAccessibility();
   }
   if ($('analysis-view').value !== 'scope') return;
 
@@ -633,7 +814,9 @@ function draw(timestamp) {
   // Clear background — read from CSS custom property to follow theme
   const themeStyle = getComputedStyle(playerEl);
   const computedBg = themeStyle.getPropertyValue('--bg-panel').trim() || '#07080c';
-  traceColors = [1, 2, 3].map(voice => themeStyle.getPropertyValue(`--scope-voice-${voice}`).trim());
+  traceColors = [1, 2, 3].map((voice) =>
+    themeStyle.getPropertyValue(`--scope-voice-${voice}`).trim()
+  );
   ctx.fillStyle = computedBg;
   ctx.fillRect(0, 0, W, H);
 
@@ -656,13 +839,13 @@ function draw(timestamp) {
   }
 
   const live = playingState;
-  const chipVisuals = lastVisuals.chips?.[webAnalysisChip] || lastVisuals;
+  const chipVisuals = lastVisuals.chips?.[analysisUI.webAnalysisChip] || lastVisuals;
   const envelopes = chipVisuals.envelopes;
   const frequencies = chipVisuals.frequencies;
   const gates = chipVisuals.gates;
   const waveforms = chipVisuals.waveforms;
   const pulsewidths = chipVisuals.pulsewidths;
-  const mutedChannels = webAnalysisMix.effectiveMuted(activeWebSIDChips());
+  const mutedChannels = analysisUI.webAnalysisMix.effectiveMuted(analysisUI.activeWebSIDChips());
   const channelH = H / 3;
 
   for (let c = 0; c < 3; c++) {
@@ -673,11 +856,11 @@ function draw(timestamp) {
     const wf = live ? waveforms[c] : 0;
     const duty = pulsewidths[c] || 0.5;
 
-    const freqHz = rawFreq * (effectiveClock() === 'ntsc' ? 1022727 : 985248) / 16777216;
+    const freqHz = (rawFreq * (effectiveClock() === 'ntsc' ? 1022727 : 985248)) / 16777216;
 
     // Advance phase
     if (live) {
-      phases[c] = (phases[c] + ((freqHz * 0.005) + 0.02) * phaseStep) % (Math.PI * 2);
+      phases[c] = (phases[c] + (freqHz * 0.005 + 0.02) * phaseStep) % (Math.PI * 2);
     }
 
     // Draw baseline
@@ -690,14 +873,14 @@ function draw(timestamp) {
     // Draw oscillating wave
     ctx.beginPath();
     ctx.lineWidth = gate ? 2.0 : 1.0;
-    ctx.globalAlpha = mutedChannels[webAnalysisChip * 3 + c] ? 0.3 : 1;
+    ctx.globalAlpha = mutedChannels[analysisUI.webAnalysisChip * 3 + c] ? 0.3 : 1;
     ctx.strokeStyle = traceColors[c];
-    
+
     // Glowing trace shadow
     ctx.shadowColor = traceColors[c];
     ctx.shadowBlur = gate ? Math.max(3, env * 10) : 0;
 
-    const amplitude = !live ? 0 : (env > 0.01 ? env * (channelH * 0.38) : (Math.random() * 1.5 - 0.75));
+    const amplitude = !live ? 0 : env > 0.01 ? env * (channelH * 0.38) : Math.random() * 1.5 - 0.75;
     const wavelength = freqHz > 10 ? Math.max(10, Math.min(300, 3000 / freqHz)) : 150;
     const phaseShift = phases[c] / (Math.PI * 2);
 
@@ -719,11 +902,13 @@ function draw(timestamp) {
     ctx.textAlign = 'left';
     const gateStr = gate ? 'GATE:ON ' : 'GATE:OFF';
     const freqStr = freqHz > 20 ? `${Math.round(freqHz).toString().padStart(4, ' ')} Hz` : '0 Hz';
-    const envStr = `${Math.round(env * 100).toString().padStart(3, ' ')}%`;
+    const envStr = `${Math.round(env * 100)
+      .toString()
+      .padStart(3, ' ')}%`;
     const wfStr = wfName(wf);
 
     ctx.fillText(
-      `SID ${webAnalysisChip + 1} V${c + 1} | ${wfStr} | [${gateStr}] | Freq:${freqStr} | Env:${envStr}`,
+      `SID ${analysisUI.webAnalysisChip + 1} V${c + 1} | ${wfStr} | [${gateStr}] | Freq:${freqStr} | Env:${envStr}`,
       10,
       channelH * c + 10
     );
@@ -731,36 +916,42 @@ function draw(timestamp) {
 
   ctx.globalAlpha = 1;
   // Draw HUD Chip Model indicator
-  const model = currentMetadata?.chipModels?.[webAnalysisChip] || currentMetadata?.prefModel || 6581;
+  const model =
+    currentMetadata?.chipModels?.[analysisUI.webAnalysisChip] || currentMetadata?.prefModel || 6581;
   ctx.fillStyle = themeStyle.getPropertyValue('--text-secondary').trim();
   ctx.font = '9px monospace';
   ctx.textAlign = 'right';
-  ctx.fillText(
-    `SID ${webAnalysisChip + 1} · ${model} // 3 TRACE`,
-    W - 10,
-    H - 10
-  );
+  ctx.fillText(`SID ${analysisUI.webAnalysisChip + 1} · ${model} // 3 TRACE`, W - 10, H - 10);
 }
 
 // ─── Theme Toggle ───────────────────────────────────────────────────────────
 if (themeBtn) {
   themeBtn.addEventListener('click', () => {
-    const wasDark = playerEl.classList.contains('theme-dark') ||
-      (!playerEl.classList.contains('theme-light') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const wasDark =
+      playerEl.classList.contains('theme-dark') ||
+      (!playerEl.classList.contains('theme-light') &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches);
     playerEl.classList.remove('theme-dark', 'theme-light');
     if (wasDark) {
       playerEl.classList.add('theme-light');
       themeBtn.textContent = 'DARK';
-      try { localStorage.setItem('vicious-theme', 'light'); } catch (_) {}
+      try {
+        localStorage.setItem('vicious-theme', 'light');
+      } catch (_) {}
     } else {
       playerEl.classList.add('theme-dark');
       themeBtn.textContent = 'LIGHT';
-      try { localStorage.setItem('vicious-theme', 'dark'); } catch (_) {}
+      try {
+        localStorage.setItem('vicious-theme', 'dark');
+      } catch (_) {}
     }
   });
 
   // Restore saved theme or use system preference
-  let savedTheme; try { savedTheme = localStorage.getItem('vicious-theme'); } catch (_) {}
+  let savedTheme;
+  try {
+    savedTheme = localStorage.getItem('vicious-theme');
+  } catch (_) {}
   if (savedTheme === 'dark') {
     playerEl.classList.add('theme-dark');
     themeBtn.textContent = 'LIGHT';
@@ -777,4 +968,84 @@ if (themeBtn) {
 // Start render loop
 requestAnimationFrame(draw);
 
-refreshWebMediaAccessibility();
+Object.assign(exports, {
+  $,
+  bindWebPlayerCallbacks,
+  currentWebDuration,
+  fmtTime,
+  lastVisuals,
+  loadTrack,
+  metaTitle,
+  playBtn,
+  player,
+  positionScrubber,
+  refreshPlaylistUI,
+  refreshWebDuration,
+  resizeCanvas,
+  setPlayingUI,
+  setSubtune,
+  showError,
+  trackListContainer,
+  trackSelect,
+  volumeSlider,
+  webListeningReady,
+});
+
+Object.defineProperties(exports, {
+  currentIdx: {
+    enumerable: true,
+    get: () => currentIdx,
+    set: (value) => {
+      currentIdx = value;
+    },
+  },
+  currentMetadata: {
+    enumerable: true,
+    get: () => currentMetadata,
+    set: (value) => {
+      currentMetadata = value;
+    },
+  },
+  currentSubtune: { enumerable: true, get: () => currentSubtune },
+  fileImportQueue: { enumerable: true, get: () => fileImportQueue },
+  listeningQueue: {
+    enumerable: true,
+    get: () => listeningQueue,
+    set: (value) => {
+      listeningQueue = value;
+    },
+  },
+  pendingWebRestore: {
+    enumerable: true,
+    get: () => pendingWebRestore,
+    set: (value) => {
+      pendingWebRestore = value;
+    },
+  },
+  phases: { enumerable: true, get: () => phases },
+  playbackGeneration: {
+    enumerable: true,
+    get: () => playbackGeneration,
+    set: (value) => {
+      playbackGeneration = value;
+    },
+  },
+  playingState: { enumerable: true, get: () => playingState },
+  trackList: {
+    enumerable: true,
+    get: () => trackList,
+    set: (value) => {
+      trackList = value;
+    },
+  },
+  trackLoadGeneration: { enumerable: true, get: () => trackLoadGeneration },
+  webListeningStore: {
+    enumerable: true,
+    get: () => webListeningStore,
+    set: (value) => {
+      webListeningStore = value;
+    },
+  },
+});
+
+accessibility.refreshWebMediaAccessibility();

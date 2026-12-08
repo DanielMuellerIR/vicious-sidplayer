@@ -1,8 +1,8 @@
 import Foundation
 #if canImport(Glibc)
-import Glibc
+    import Glibc
 #else
-import Darwin
+    import Darwin
 #endif
 
 // ============================================================================
@@ -40,10 +40,10 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
     /// Zustand der Wiedergabe. Bewusst identisch zum Vertrag in `PCMSink`:
     /// `pause()` haelt nur an, `stop()` beendet endgueltig.
     private enum State {
-        case idle       // start() wurde noch nicht gerufen
-        case running    // Pump-Thread schreibt Samples
-        case paused     // Pump-Thread wartet, Ausgabe bleibt offen
-        case stopped    // endgueltig beendet (durch stop() oder Quellen-Ende)
+        case idle  // start() wurde noch nicht gerufen
+        case running  // Pump-Thread schreibt Samples
+        case paused  // Pump-Thread wartet, Ausgabe bleibt offen
+        case stopped  // endgueltig beendet (durch stop() oder Quellen-Ende)
     }
 
     public let format: PCMFormat
@@ -77,9 +77,11 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
     ///     (aplay/ffplay) muss dieselben Werte auf der Kommandozeile bekommen.
     ///   - blockFrames: Frames pro Schreibvorgang.
     ///   - output: Zieldatei-Handle; Standard ist stdout.
-    public init(format: PCMFormat = PCMFormat(),
-                blockFrames: Int = 4096,
-                output: FileHandle = FileHandle.standardOutput) {
+    public init(
+        format: PCMFormat = PCMFormat(),
+        blockFrames: Int = 4096,
+        output: FileHandle = FileHandle.standardOutput
+    ) {
         self.format = format
         self.blockFrames = max(1, blockFrames)
         self.output = output

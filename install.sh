@@ -19,7 +19,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 if [[ "$(uname -s)" == Linux ]]; then exec bash linux/install.sh "$@"; fi
-source ./notarize-lib.sh
+source ./scripts/notarize-lib.sh
 
 require_notary_profile
 

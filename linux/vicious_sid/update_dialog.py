@@ -3,7 +3,15 @@
 import threading
 import time
 from PySide6.QtCore import QThread, QTimer, Signal, Qt
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QProgressBar, QPushButton, QScrollArea, QVBoxLayout
+from PySide6.QtWidgets import (
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+)
 from .update import Updater, UpdateError
 
 
@@ -29,11 +37,17 @@ class UpdateTask(QThread):
 
         updater = Updater(self.bundle, cancel=self.cancelled.is_set, progress=progress)
         try:
-            result = (dict(installed=updater.install(self.ticket)) if self.ticket
-                      else dict(ticket=updater.check()))
+            result = (
+                dict(installed=updater.install(self.ticket))
+                if self.ticket
+                else dict(ticket=updater.check())
+            )
         except Exception as error:
-            result = dict(error=str(error) if isinstance(error, UpdateError)
-                          else "Updateprüfung oder Installation fehlgeschlagen. Bitte später erneut versuchen.")
+            result = dict(
+                error=str(error)
+                if isinstance(error, UpdateError)
+                else "Updateprüfung oder Installation fehlgeschlagen. Bitte später erneut versuchen."
+            )
         self.completed.emit(result)
 
 
@@ -98,7 +112,9 @@ class UpdateDialog(QDialog):
         self.progress.setRange(0, 0)
         self.progress.show()
         self.close_button.setText("Abbrechen")
-        self.status.setText("Update wird heruntergeladen und geprüft …" if ticket else "Updates werden geprüft …")
+        self.status.setText(
+            "Update wird heruntergeladen und geprüft …" if ticket else "Updates werden geprüft …"
+        )
         self.task = UpdateTask(self.window.resources.parent, ticket, self)
         self.task.progress.connect(self.show_progress)
         self.task.completed.connect(self.completed)
@@ -137,10 +153,14 @@ class UpdateDialog(QDialog):
             self.status.setText(result["error"])
         elif "installed" in result:
             self.ticket = None
-            self.status.setText(f"Version {result['installed']} ist installiert. Sie wird beim nächsten Start verwendet.")
+            self.status.setText(
+                f"Version {result['installed']} ist installiert. Sie wird beim nächsten Start verwendet."
+            )
         elif result.get("ticket"):
             self.ticket = result["ticket"]
-            self.status.setText(f"Version {self.ticket['version']} ist verfügbar. Installiert: {self.window.version}.")
+            self.status.setText(
+                f"Version {self.ticket['version']} ist verfügbar. Installiert: {self.window.version}."
+            )
             self.notes.setText(self.ticket.get("notes", ""))
             self.notes_scroll.setVisible(bool(self.notes.text()))
             self.install_button.show()

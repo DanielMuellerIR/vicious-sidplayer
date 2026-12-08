@@ -15,15 +15,24 @@ struct LibrarySearchTools: View {
             HStack {
                 Menu("Suchansichten") {
                     ForEach(saved.document.searches) { search in
-                        Button(search.name) { query = search.query; favoritesOnly = search.favoritesOnly }
+                        Button(search.name) {
+                            query = search.query
+                            favoritesOnly = search.favoritesOnly
+                        }
                     }
                     Divider()
-                    Button("Suche sichern …") { name = ""; editorRequest = SavedSearchEditorRequest(editingID: nil) }
-                        .disabled(saved.isReadOnly || !saved.isLoaded || LibrarySearchQuery(query).error != nil)
+                    Button("Suche sichern …") {
+                        name = ""
+                        editorRequest = SavedSearchEditorRequest(editingID: nil)
+                    }
+                    .disabled(saved.isReadOnly || !saved.isLoaded || LibrarySearchQuery(query).error != nil)
                     Menu("Verwalten") {
                         ForEach(saved.document.searches) { search in
                             Menu(search.name) {
-                                Button("Umbenennen …") { name = search.name; editorRequest = SavedSearchEditorRequest(editingID: search.id) }
+                                Button("Umbenennen …") {
+                                    name = search.name
+                                    editorRequest = SavedSearchEditorRequest(editingID: search.id)
+                                }
                                 Button("Löschen", role: .destructive) { saved.remove(search.id) }
                             }
                         }
@@ -48,7 +57,9 @@ struct LibrarySearchTools: View {
                 .accessibilityLabel("Suchhilfe")
                 .help("Suchfelder und Beispiele")
             }
-            if let error = LibrarySearchQuery(query).error { Text(error).foregroundStyle(isLight ? Color.macLightWarning : .orange) }
+            if let error = LibrarySearchQuery(query).error {
+                Text(error).foregroundStyle(isLight ? Color.macLightWarning : .orange)
+            }
             if metadata.isIndexing { Text("Metadaten: \(metadata.indexedCount)/\(metadata.totalCount)") }
             if metadata.storageError != nil { Text("Metadatencache konnte nicht gesichert werden.") }
             if let error = saved.error {
@@ -68,8 +79,11 @@ struct LibrarySearchTools: View {
                     Button("Abbrechen") { editorRequest = nil }.keyboardShortcut(.cancelAction)
                     Spacer()
                     Button("Sichern") {
-                        if let editingID = request.editingID { saved.rename(editingID, to: name) }
-                        else { saved.save(name: name, query: query, favoritesOnly: favoritesOnly) }
+                        if let editingID = request.editingID {
+                            saved.rename(editingID, to: name)
+                        } else {
+                            saved.save(name: name, query: query, favoritesOnly: favoritesOnly)
+                        }
                         editorRequest = nil
                     }.keyboardShortcut(.defaultAction)
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

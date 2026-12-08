@@ -1,16 +1,5 @@
 import Foundation
 
-// Songlaengen-Aufloesung, Teil C: die Reihenfolge und die Buchfuehrung darueber.
-//
-// Teil A ist die HVSC-Datenbank (`SonglengthDB`), Teil B sind Berechnung und
-// Cache (`SongLengthEstimator`, `SongLengthCache`). Was bis hierher fehlte, war
-// die Regel, die beide verbindet — und die stand doppelt in den Oberflaechen:
-// einmal in der Mac-App und ein zweites Mal in der iPhone-App, jeweils mit
-// eigenem Generationszaehler und eigenem Schluessel fuer die laufende Rechnung.
-// Zwei Fassungen derselben Regel driften auseinander; getestet war keine von
-// beiden, weil `MainView` in einem `executableTarget` liegt und aus XCTest gar
-// nicht erreichbar ist. Deshalb steht die Regel jetzt hier.
-//
 // Die Reihenfolge ist ein Architekturvertrag (siehe AGENTS.md):
 //
 //   1. Persoenliche Endzeit fuer Dateiinhalt und Subtune.
@@ -23,12 +12,8 @@ import Foundation
 //
 // Diese Reihenfolge steuert Scrubber, Auto-Next, Now Playing und den WAV-Export.
 
-/// Auftrag fuer eine Hintergrund-Berechnung.
-///
-/// Der Aufruf startet den `Task` selbst — der Core kennt weder SwiftUI noch die
-/// Task-Verwaltung der jeweiligen App. Die `generation` ist bewusst nicht
-/// oeffentlich: Sie ist die Buchfuehrung des Resolvers und niemand sonst soll
-/// sie lesen oder erfinden koennen.
+/// Auftrag für eine Hintergrundberechnung. Nur der Resolver vergibt die
+/// Generation und kann ausstehende Ergebnisse dadurch entwerten.
 public struct SongLengthEstimateTicket: Equatable, Sendable {
     public let md5: String
     public let subtune: Int
@@ -63,17 +48,8 @@ public enum SongLengthPlan: Equatable, Sendable {
     case alreadyRunning
 }
 
-/// Haelt die Reihenfolge der Laengenquellen und die Buchfuehrung ueber die
-/// laufende Berechnung.
-///
-/// Die Buchfuehrung ist mit einer Sperre geschuetzt statt an den Hauptthread
-/// gebunden — dasselbe Muster wie beim `SongLengthCache` nebenan. Ein
-/// `@MainActor` waere hier falsch: Beide Apps bedienen den Resolver zwar aus der
-/// Oberflaeche, aber die Berechnung laeuft ausdruecklich daneben, und ein
-/// Core-Typ soll seinen Aufrufern keine Isolation vorschreiben. Praktisch fiel
-/// das beim Linux-Lauf auf: Unter Linux ist `XCTestCase` nicht
-/// MainActor-isoliert, und die dort erzeugte Testliste kann eine
-/// MainActor-gebundene Testmethode gar nicht aufrufen.
+/// Bestimmt die Längenquelle und schützt Schreibzugriffe des Schätzers.
+/// Cache und Ticketzustand werden auch außerhalb des Hauptaktors verwendet.
 public final class SongLengthResolver: @unchecked Sendable {
 
     private let cache: SongLengthCache
@@ -107,15 +83,24 @@ public final class SongLengthResolver: @unchecked Sendable {
         return activeKey != nil
     }
 
-    public func knownDuration(md5: String, subtune: Int, databaseLengths: [Double]?, clockMode: SidClockMode = .auto, personalDuration: Double? = nil, embeddedLengths: [Double]? = nil) -> Double? {
-        SongLengthSelection.knownDuration(databaseLengths: databaseLengths, subtune: subtune,
-            computed: cache.length(md5: md5, subtune: subtune, clockMode: clockMode), personalDuration: personalDuration, embeddedLengths: embeddedLengths)
+    public func knownDuration(
+        md5: String, subtune: Int, databaseLengths: [Double]?, clockMode: SidClockMode = .auto,
+        personalDuration: Double? = nil, embeddedLengths: [Double]? = nil
+    ) -> Double? {
+        SongLengthSelection.knownDuration(
+            databaseLengths: databaseLengths, subtune: subtune,
+            computed: cache.length(md5: md5, subtune: subtune, clockMode: clockMode),
+            personalDuration: personalDuration, embeddedLengths: embeddedLengths)
     }
 
-    public func durationResolution(md5: String, subtune: Int, databaseLengths: [Double]?,
-                                   clockMode: SidClockMode = .auto, personalDuration: Double? = nil, embeddedLengths: [Double]? = nil) -> SongLengthSelection.Resolution {
-        SongLengthSelection.resolve(databaseLengths: databaseLengths, subtune: subtune,
-            computed: cache.length(md5: md5, subtune: subtune, clockMode: clockMode), personalDuration: personalDuration, embeddedLengths: embeddedLengths)
+    public func durationResolution(
+        md5: String, subtune: Int, databaseLengths: [Double]?,
+        clockMode: SidClockMode = .auto, personalDuration: Double? = nil, embeddedLengths: [Double]? = nil
+    ) -> SongLengthSelection.Resolution {
+        SongLengthSelection.resolve(
+            databaseLengths: databaseLengths, subtune: subtune,
+            computed: cache.length(md5: md5, subtune: subtune, clockMode: clockMode),
+            personalDuration: personalDuration, embeddedLengths: embeddedLengths)
     }
 
     // MARK: - Schritt 1: entscheiden
@@ -129,10 +114,13 @@ public final class SongLengthResolver: @unchecked Sendable {
     ///     wenn die Datei dort nicht steht.
     ///   - fileURL: Datei fuer eine moegliche Berechnung, `nil` wenn nicht
     ///     erreichbar.
-    public func plan(md5: String?,
-                     subtune: Int,
-                     databaseLengths: [Double]?,
-                     fileURL: URL?, clockMode: SidClockMode = .auto, personalDuration: Double? = nil, embeddedLengths: [Double]? = nil) -> SongLengthPlan {
+    public func plan(
+        md5: String?,
+        subtune: Int,
+        databaseLengths: [Double]?,
+        fileURL: URL?, clockMode: SidClockMode = .auto, personalDuration: Double? = nil,
+        embeddedLengths: [Double]? = nil
+    ) -> SongLengthPlan {
         lock.lock()
         defer { lock.unlock() }
 
@@ -177,11 +165,13 @@ public final class SongLengthResolver: @unchecked Sendable {
         // Die Generation stammt aus dem `cancel()` oben; ein zweites Hochzaehlen
         // waere nur Rauschen. Genau diese Nummer traegt das Ticket.
         activeKey = key
-        return .estimate(SongLengthEstimateTicket(md5: md5,
-                                                  subtune: subtune,
-                                                  fileURL: fileURL,
-                                                  clockMode: clockMode,
-                                                  generation: generation))
+        return .estimate(
+            SongLengthEstimateTicket(
+                md5: md5,
+                subtune: subtune,
+                fileURL: fileURL,
+                clockMode: clockMode,
+                generation: generation))
     }
 
     // MARK: - Schritt 2: rechnen (neben dem Hauptthread)
@@ -197,8 +187,9 @@ public final class SongLengthResolver: @unchecked Sendable {
         try Task.checkCancellation()
         let data = try Data(contentsOf: ticket.fileURL)
         let sidFile = try SidParser.parse(data: data)
-        let result = try SongLengthEstimator.estimate(sidFile: sidFile, subtune: ticket.subtune,
-                                                     clockMode: ticket.clockMode)
+        let result = try SongLengthEstimator.estimate(
+            sidFile: sidFile, subtune: ticket.subtune,
+            clockMode: ticket.clockMode)
         try Task.checkCancellation()
         storeIfCurrent(ticket: ticket, seconds: result ?? -1)
         return result
@@ -210,15 +201,11 @@ public final class SongLengthResolver: @unchecked Sendable {
     /// und dem Schreiben kann der Hintergrund-Thread beliebig lange pausieren.
     /// Genau in dieser Luecke konnte die Bibliothek zurueckgesetzt und ihr Cache
     /// geleert werden — und danach legte die abgemeldete Rechnung dort einen
-    /// Eintrag zu einer geloeschten Datei an (Review-Fund 2026-08-20).
+    /// Eintrag zu einer geloeschten Datei an.
     ///
     /// Die Sperre entscheidet das jetzt: Wer die Buchfuehrung entwertet
     /// (Titelwechsel, `cancel()`, und damit auch das Zuruecksetzen), sperrt
-    /// zugleich jeden spaeteren Schreibversuch des alten Tickets aus.
-    ///
-    /// Nicht `private`, damit die Tests genau diese Entscheidung pruefen
-    /// koennen: Ueber `runEstimate` ginge das nur mit einer vollen
-    /// Sechs-Minuten-Emulation.
+    /// zugleich jeden späteren Schreibversuch des alten Tickets aus.
     func storeIfCurrent(ticket: SongLengthEstimateTicket, seconds: Double) {
         lock.lock()
         defer { lock.unlock() }
@@ -234,10 +221,12 @@ public final class SongLengthResolver: @unchecked Sendable {
     ///   ist — weil inzwischen ein anderer Titel laeuft, weil die Rechnung einer
     ///   aelteren Generation angehoert oder weil kein Ende gefunden wurde.
     @discardableResult
-    public func accept(_ seconds: Double?,
-                       ticket: SongLengthEstimateTicket,
-                       currentMD5: String?,
-                       currentSubtune: Int) -> Double? {
+    public func accept(
+        _ seconds: Double?,
+        ticket: SongLengthEstimateTicket,
+        currentMD5: String?,
+        currentSubtune: Int
+    ) -> Double? {
         lock.lock()
         defer { lock.unlock() }
         guard isCurrentLocked(ticket) else { return nil }
@@ -301,30 +290,46 @@ public enum SongLengthSelection {
     }
 
     static func validPersonalDuration(_ seconds: Double?) -> Double? {
-        guard let seconds, seconds.isFinite, seconds > 0, seconds <= WavRenderer.maximumDurationSeconds else { return nil }
+        guard let seconds, seconds.isFinite, seconds > 0, seconds <= WavRenderer.maximumDurationSeconds else {
+            return nil
+        }
         return seconds
     }
 
     static func validEmbeddedDuration(_ lengths: [Double]?, subtune: Int) -> Double? {
-        guard let lengths, lengths.indices.contains(subtune), lengths[subtune].isFinite, lengths[subtune] > 0 else { return nil }
+        guard let lengths, lengths.indices.contains(subtune), lengths[subtune].isFinite, lengths[subtune] > 0 else {
+            return nil
+        }
         return lengths[subtune]
     }
 
     /// Fuer Suchfilter: ein Fallback oder ein negativer Loop-Cache ist keine
     /// bekannte Dauer. Die Quellreihenfolge bleibt dieselbe wie im Player.
-    public static func knownDuration(databaseLengths: [Double]?, subtune: Int, computed: Double?, personalDuration: Double? = nil, embeddedLengths: [Double]? = nil) -> Double? {
-        let resolution = resolve(databaseLengths: databaseLengths, subtune: subtune,
-                                 computed: computed, personalDuration: personalDuration, embeddedLengths: embeddedLengths)
+    public static func knownDuration(
+        databaseLengths: [Double]?, subtune: Int, computed: Double?, personalDuration: Double? = nil,
+        embeddedLengths: [Double]? = nil
+    ) -> Double? {
+        let resolution = resolve(
+            databaseLengths: databaseLengths, subtune: subtune,
+            computed: computed, personalDuration: personalDuration, embeddedLengths: embeddedLengths)
         return resolution.source == .fallback ? nil : resolution.seconds
     }
 
-    public static func resolve(databaseLengths: [Double]?, subtune: Int, computed: Double?,
-                               personalDuration: Double? = nil, fallback: Double = fallbackSeconds, embeddedLengths: [Double]? = nil) -> Resolution {
-        if let personal = validPersonalDuration(personalDuration) { return Resolution(seconds: personal, source: .personal) }
-        if let lengths = databaseLengths, lengths.indices.contains(subtune), lengths[subtune].isFinite, lengths[subtune] >= 0 {
+    public static func resolve(
+        databaseLengths: [Double]?, subtune: Int, computed: Double?,
+        personalDuration: Double? = nil, fallback: Double = fallbackSeconds, embeddedLengths: [Double]? = nil
+    ) -> Resolution {
+        if let personal = validPersonalDuration(personalDuration) {
+            return Resolution(seconds: personal, source: .personal)
+        }
+        if let lengths = databaseLengths, lengths.indices.contains(subtune), lengths[subtune].isFinite,
+            lengths[subtune] >= 0
+        {
             return Resolution(seconds: lengths[subtune], source: .database)
         }
-        if let seconds = validEmbeddedDuration(embeddedLengths, subtune: subtune) { return Resolution(seconds: seconds, source: .embedded) }
+        if let seconds = validEmbeddedDuration(embeddedLengths, subtune: subtune) {
+            return Resolution(seconds: seconds, source: .embedded)
+        }
         if let computed, computed.isFinite, computed > 0 { return Resolution(seconds: computed, source: .computed) }
         return Resolution(seconds: fallback, source: .fallback)
     }
@@ -334,11 +339,15 @@ public enum SongLengthSelection {
     /// dass ein Loop-Tune nicht ewig stehen bleibt.
     public static let fallbackSeconds = 360.0
 
-    public static func duration(databaseLengths: [Double]?,
-                                subtune: Int,
-                                computed: Double?,
-                                fallback: Double = fallbackSeconds, personalDuration: Double? = nil, embeddedLengths: [Double]? = nil) -> Double {
-        resolve(databaseLengths: databaseLengths, subtune: subtune, computed: computed,
-                personalDuration: personalDuration, fallback: fallback, embeddedLengths: embeddedLengths).seconds
+    public static func duration(
+        databaseLengths: [Double]?,
+        subtune: Int,
+        computed: Double?,
+        fallback: Double = fallbackSeconds, personalDuration: Double? = nil, embeddedLengths: [Double]? = nil
+    ) -> Double {
+        resolve(
+            databaseLengths: databaseLengths, subtune: subtune, computed: computed,
+            personalDuration: personalDuration, fallback: fallback, embeddedLengths: embeddedLengths
+        ).seconds
     }
 }

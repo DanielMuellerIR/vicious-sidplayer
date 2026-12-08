@@ -259,6 +259,8 @@ playback options, A/B loops and WAV export.
 In Settings, the Linux oscilloscope offers smooth animation (about 60 FPS, the
 default), an economical 15 FPS mode, and Off. Piano and register views remain
 available. Hidden or minimized windows and the mini-player suspend scope animation.
+Desktop media keys control Play/Pause, Stop and Next/Previous through MPRIS,
+including while the window is minimized. See [media controls](linux/README.md#media-keys).
 
 ```bash
 ./build.sh
@@ -351,7 +353,7 @@ The following fixes were applied on top of the original:
 
 ```bash
 python3 build.py                  # → vicious-sid-player.html
-python3 build.py --no-min         # without minification
+python3 build.py --no-min         # keep HTML and CSS whitespace
 ```
 
 ### macOS app
@@ -366,6 +368,9 @@ For release builds, `build_app.sh` automatically signs with the Developer ID
 `Developer ID Application: Daniel Mueller (9QSWKSR4NQ)` if it is available in
 the keychain. Local unsigned builds are possible with
 `SIGN_APP=0 bash build_app.sh`.
+
+The macOS build keeps private debug symbols in `release-symbols/<version>/<UUID>/`.
+Each build verifies the archive checksums and matches the Mach-O UUIDs.
 
 The Quick Look extension is built as part of the app bundle
 (`Contents/PlugIns/ViciousSIDQuickLook.appex`) and is therefore included in

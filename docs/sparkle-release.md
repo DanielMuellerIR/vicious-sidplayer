@@ -33,8 +33,11 @@ Einchecken des Workflows veröffentlicht keinen Feed.
 2. `./release.sh` baut und notarisiert App und DMG. Sparkles Helfer werden von
    innen nach außen mit derselben Developer-ID wie die App signiert. Das Framework
    und seine Lizenz gehören ins App-Bundle; seine Versions-Symlinks bleiben erhalten.
-3. Nach den Veröffentlichungsprüfungen das Release mit `publish_github.sh --release`
-   veröffentlichen. Es muss genau ein notarisiertes DMG als Asset enthalten.
+3. Nach den Veröffentlichungsprüfungen einen Release-Entwurf am geprüften
+   Versions-Tag vorbereiten. Vor dem Veröffentlichen das notarisierte DMG,
+   das Linux-x86_64-Archiv mit seinen Prüfsummendateien und die HTML-Datei
+   vollständig hochladen. Der Workflow benötigt genau ein DMG und ruft das
+   Linux-Archiv desselben Tags ab.
 4. `.github/workflows/publish-appcast.yml` erzeugt beim Ereignis `release: published`
    den signierten Appcast. Bei einem nachträglichen Asset-Upload oder einer
    Wiederholung einen neuen Workflow-Lauf mit dem entsprechenden Tag starten.

@@ -78,6 +78,9 @@ trap 'rm -rf "$STAGE"' EXIT
 install -Dm755 "$BIN"                                 "$STAGE/usr/bin/$PKG_NAME"
 install -Dm644 packaging/linux/$PKG_NAME.desktop      "$STAGE/usr/share/applications/$PKG_NAME.desktop"
 install -Dm644 LICENSE                                "$STAGE/usr/share/doc/$PKG_NAME/copyright"
+mkdir -p "$STAGE/usr/share/$PKG_NAME"
+cp -R Sources/ViciousSIDPlayerCore/Resources \
+    "$STAGE/usr/share/$PKG_NAME/ViciousSIDPlayer_ViciousSIDPlayerCore.resources"
 
 # Icon: das App-Icon liegt als 1024er-PNG vor. hicolor erwartet die Datei im
 # Ordner ihrer tatsaechlichen Kantenlaenge — deshalb skalieren, wenn ein

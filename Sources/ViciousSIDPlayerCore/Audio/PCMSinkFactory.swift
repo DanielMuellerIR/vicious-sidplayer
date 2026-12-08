@@ -19,12 +19,12 @@ public enum PCMSinkFactory {
     /// Deshalb hier vorher fragen und die Quelle gleich passend aufbauen.
     public static func preferredFormat(channels: Int = 2) -> PCMFormat {
         #if canImport(AVFoundation)
-        return AVAudioEnginePCMSink.hardwareFormat(channels: channels)
+            return AVAudioEnginePCMSink.hardwareFormat(channels: channels)
         #else
-        // ALSA nimmt die gewuenschte Rate entgegen und laesst notfalls den
-        // Soundserver (PipeWire/Pulse) umrechnen — 44,1 kHz ist die native Rate
-        // der SID-Emulation und damit die ehrlichste Vorgabe.
-        return PCMFormat(sampleRate: 44100.0, channels: channels)
+            // ALSA nimmt die gewuenschte Rate entgegen und laesst notfalls den
+            // Soundserver (PipeWire/Pulse) umrechnen — 44,1 kHz ist die native Rate
+            // der SID-Emulation und damit die ehrlichste Vorgabe.
+            return PCMFormat(sampleRate: 44100.0, channels: channels)
         #endif
     }
 
@@ -32,13 +32,13 @@ public enum PCMSinkFactory {
     /// Linux. Wer bewusst in eine Pipe schreiben will, nimmt direkt `StdoutPCMSink`.
     public static func makeDefault(format: PCMFormat) -> PCMSink {
         #if canImport(AVFoundation)
-        return AVAudioEnginePCMSink(format: format)
+            return AVAudioEnginePCMSink(format: format)
         #elseif os(Linux)
-        return ALSAPCMSink(format: format)
+            return ALSAPCMSink(format: format)
         #else
-        // Unbekannte Plattform: die Pipe ist der kleinste gemeinsame Nenner und
-        // funktioniert ueberall, wo es stdout gibt.
-        return StdoutPCMSink(format: format)
+            // Unbekannte Plattform: die Pipe ist der kleinste gemeinsame Nenner und
+            // funktioniert ueberall, wo es stdout gibt.
+            return StdoutPCMSink(format: format)
         #endif
     }
 }

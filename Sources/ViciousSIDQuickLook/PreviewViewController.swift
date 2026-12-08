@@ -19,11 +19,12 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
     // Preview muss dann sofort verstummen, sonst spielen zwei Songs parallel.
     private static weak var activePreview: PreviewViewController?
 
-    private let coordinator = ViciousCoordinator()
-    private var cancellables: Set<AnyCancellable> = []
+    let coordinator = ViciousCoordinator()
+    private(set) var cancellables: Set<AnyCancellable> = []
 
     // UI-Elemente (werden in loadView aufgebaut, in preparePreviewOfFile befuellt)
     private let titleLabel = PreviewViewController.makeLabel(size: 20, weight: .bold)
+    var displayedTitle: String { titleLabel.stringValue }
     private let composerLabel = PreviewViewController.makeLabel(size: 14, weight: .regular)
     private let infoLabel = PreviewViewController.makeLabel(size: 12, weight: .regular, secondary: true)
     private let timeLabel = PreviewViewController.makeLabel(size: 13, weight: .medium, monospacedDigits: true)
@@ -62,20 +63,19 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
             stack.centerXAnchor.constraint(equalTo: root.centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: root.centerYAnchor),
             stack.leadingAnchor.constraint(greaterThanOrEqualTo: root.leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16)
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16),
         ])
     }
 
     // Wird von Quick Look fuer jede zu previewende Datei aufgerufen.
     func preparePreviewOfFile(at url: URL) async throws {
+        Self.activePreview?.endPreview()
         let data = try Data(contentsOf: url)
         let sid = try SidParser.parse(data: data)
 
-        // Vorheriges Preview stummschalten, dieses als aktives registrieren.
-        PreviewViewController.activePreview?.coordinator.stop()
-        PreviewViewController.activePreview = self
+        Self.activePreview = self
 
-        coordinator.setSid(sid)
+        coordinator.setSid(sid, fallbackTitle: url.deletingPathExtension().lastPathComponent)
 
         titleLabel.stringValue = coordinator.trackName
         composerLabel.stringValue = coordinator.composer
@@ -98,8 +98,11 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
             }
             .store(in: &cancellables)
         coordinator.$isPlaying
-            .sink { [weak self] playing in
-                self?.playButton.title = playing ? "■ Stopp" : "▶ Abspielen"
+            .combineLatest(coordinator.$playbackError)
+            .sink { [weak self] playing, failure in
+                guard let self else { return }
+                self.playButton.title = playing ? "■ Stopp" : "▶ Abspielen"
+                self.infoLabel.stringValue = failure?.localizedDescription ?? self.coordinator.info
             }
             .store(in: &cancellables)
         coordinator.$currentSubtune
@@ -115,7 +118,13 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
     // Preview wird geschlossen (oder weggeblaettert): Wiedergabe beenden.
     override func viewWillDisappear() {
         super.viewWillDisappear()
+        endPreview()
+    }
+
+    private func endPreview() {
+        cancellables.removeAll()
         coordinator.stop()
+        if Self.activePreview === self { Self.activePreview = nil }
     }
 
     @objc private func togglePlayback() {
@@ -143,12 +152,15 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
         coordinator.setSubtune(sub: (sub + count) % count)
     }
 
-    private static func makeLabel(size: CGFloat,
-                                  weight: NSFont.Weight,
-                                  secondary: Bool = false,
-                                  monospacedDigits: Bool = false) -> NSTextField {
+    private static func makeLabel(
+        size: CGFloat,
+        weight: NSFont.Weight,
+        secondary: Bool = false,
+        monospacedDigits: Bool = false
+    ) -> NSTextField {
         let label = NSTextField(labelWithString: "")
-        label.font = monospacedDigits
+        label.font =
+            monospacedDigits
             ? NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
             : NSFont.systemFont(ofSize: size, weight: weight)
         if secondary {

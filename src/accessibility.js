@@ -1,3 +1,5 @@
+const application = require('./app.js');
+
 const webDialogFocus = new WeakMap();
 
 function showWebDialog(dialog, { initialFocus, fallbackID } = {}) {
@@ -8,14 +10,25 @@ function showWebDialog(dialog, { initialFocus, fallbackID } = {}) {
     dialog.removeEventListener('keydown', previous.cycleFocus);
   }
   const opener = document.activeElement;
-  const cycleFocus = event => {
+  const cycleFocus = (event) => {
     if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) return;
-    const controls = [...dialog.querySelectorAll('button, [href], input, select, textarea, [tabindex]')]
-      .filter(element => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length);
-    if (!controls.length) { event.preventDefault(); return; }
+    const controls = [
+      ...dialog.querySelectorAll('button, [href], input, select, textarea, [tabindex]'),
+    ].filter(
+      (element) => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length
+    );
+    if (!controls.length) {
+      event.preventDefault();
+      return;
+    }
     const index = controls.indexOf(document.activeElement);
-    if (index < 0 || event.shiftKey && index === 0 || !event.shiftKey && index === controls.length - 1) {
-      event.preventDefault(); controls[event.shiftKey ? controls.length - 1 : 0].focus();
+    if (
+      index < 0 ||
+      (event.shiftKey && index === 0) ||
+      (!event.shiftKey && index === controls.length - 1)
+    ) {
+      event.preventDefault();
+      controls[event.shiftKey ? controls.length - 1 : 0].focus();
     }
   };
   const restoreFocus = () => {
@@ -24,7 +37,8 @@ function showWebDialog(dialog, { initialFocus, fallbackID } = {}) {
     dialog.removeEventListener('close', restoreFocus);
     dialog.removeEventListener('keydown', cycleFocus);
     webDialogFocus.delete(dialog);
-    const visible = element => element?.isConnected && !element.disabled && element.getClientRects().length;
+    const visible = (element) =>
+      element?.isConnected && !element.disabled && element.getClientRects().length;
     const fallback = fallbackID && document.getElementById(fallbackID);
     const target = visible(opener) ? opener : visible(fallback) ? fallback : null;
     target?.focus();
@@ -42,15 +56,27 @@ function showWebDialog(dialog, { initialFocus, fallbackID } = {}) {
 
 function readableWebTime(seconds) {
   const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
-  const minutes = Math.floor(total / 60), remainder = total % 60;
+  const minutes = Math.floor(total / 60),
+    remainder = total % 60;
   return `${minutes} minute${minutes === 1 ? '' : 's'}, ${remainder} second${remainder === 1 ? '' : 's'}`;
 }
 
 function refreshWebMediaAccessibility() {
   // Ganze Sekunden vermeiden zusätzliche Accessibility-Updates im Zeichentakt.
-  const values = [[positionScrubber, `${readableWebTime(Number(positionScrubber.value))} of ${readableWebTime(currentWebDuration())}`],
-    [volumeSlider, `${Math.round(Number(volumeSlider.value) * 100)} percent`]];
+  const values = [
+    [
+      application.positionScrubber,
+      `${readableWebTime(Number(application.positionScrubber.value))} of ${readableWebTime(application.currentWebDuration())}`,
+    ],
+    [
+      application.volumeSlider,
+      `${Math.round(Number(application.volumeSlider.value) * 100)} percent`,
+    ],
+  ];
   for (const [element, value] of values) {
-    if (element.getAttribute('aria-valuetext') !== value) element.setAttribute('aria-valuetext', value);
+    if (element.getAttribute('aria-valuetext') !== value)
+      element.setAttribute('aria-valuetext', value);
   }
 }
+
+Object.assign(exports, { refreshWebMediaAccessibility, showWebDialog });

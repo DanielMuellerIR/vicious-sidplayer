@@ -99,9 +99,11 @@ public struct MusicLibraryChanges: Sendable, Equatable {
 
     public var isEmpty: Bool { added.isEmpty && removed.isEmpty && modified.isEmpty }
 
-    public init(added: [MusicLibraryEntry] = [],
-                removed: [MusicLibraryEntry] = [],
-                modified: [MusicLibraryEntry] = []) {
+    public init(
+        added: [MusicLibraryEntry] = [],
+        removed: [MusicLibraryEntry] = [],
+        modified: [MusicLibraryEntry] = []
+    ) {
         self.added = added
         self.removed = removed
         self.modified = modified
@@ -128,10 +130,12 @@ public struct MusicLibraryFolder: Sendable, Hashable, Identifiable {
         entries.count + subfolders.reduce(0) { $0 + $1.totalEntryCount }
     }
 
-    public init(path: String,
-                name: String,
-                subfolders: [MusicLibraryFolder],
-                entries: [MusicLibraryEntry]) {
+    public init(
+        path: String,
+        name: String,
+        subfolders: [MusicLibraryFolder],
+        entries: [MusicLibraryEntry]
+    ) {
         self.path = path
         self.name = name
         self.subfolders = subfolders
@@ -145,9 +149,15 @@ public struct MusicLibraryFolder: Sendable, Hashable, Identifiable {
 /// durchlaufen kann, darf NICHT wie eine leere Bibliothek aussehen — sonst
 /// ersetzte `refresh()` den gueltigen Index durch nichts und meldete alle Titel
 /// als von aussen geloescht.
-public enum MusicLibraryError: Error, Sendable, Equatable {
+public enum MusicLibraryError: LocalizedError, Sendable, Equatable {
     /// Der Bibliotheksordner liess sich nicht (vollstaendig) durchlaufen.
     case scanFailed(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .scanFailed(let reason): reason
+        }
+    }
 }
 
 /// Die Musikbibliothek: Wurzelordner, rekursiver Scan, Index.
@@ -227,11 +237,13 @@ public final class MusicLibrary: @unchecked Sendable {
     ///     wer die Wurzel wechseln kann, uebergibt `indexFileName(forRoot:)`.
     ///
     /// Legt beide Verzeichnisse bei Bedarf an und laedt einen vorhandenen Index.
-    public init(root: URL,
-                supportDirectory: URL,
-                fileManager: FileManager = .default,
-                excludedFolderNames: Set<String> = [],
-                indexFileName: String = MusicLibrary.defaultIndexFileName) {
+    public init(
+        root: URL,
+        supportDirectory: URL,
+        fileManager: FileManager = .default,
+        excludedFolderNames: Set<String> = [],
+        indexFileName: String = MusicLibrary.defaultIndexFileName
+    ) {
         self.root = root.standardizedFileURL
         self.supportDirectory = supportDirectory.standardizedFileURL
         self.fileManager = fileManager
@@ -248,13 +260,15 @@ public final class MusicLibrary: @unchecked Sendable {
     /// eine Fehlermeldung zeigen, statt zu raten.
     public static func standard(fm: FileManager = .default) -> MusicLibrary? {
         guard let root = MusicLibraryLocation.root(fm: fm),
-              let support = MusicLibraryLocation.support(fm: fm) else {
+            let support = MusicLibraryLocation.support(fm: fm)
+        else {
             return nil
         }
-        return MusicLibrary(root: root,
-                            supportDirectory: support,
-                            fileManager: fm,
-                            excludedFolderNames: MusicLibraryLocation.excludedFolderNames)
+        return MusicLibrary(
+            root: root,
+            supportDirectory: support,
+            fileManager: fm,
+            excludedFolderNames: MusicLibraryLocation.excludedFolderNames)
     }
 
     /// Ablageort des Index.
@@ -354,9 +368,10 @@ public final class MusicLibrary: @unchecked Sendable {
     ///   nachweislich fehlende Wurzel: die zaehlt als leer, denn der Nutzer darf
     ///   ueber die Dateifreigabe alles loeschen.
     public func scan() throws -> [MusicLibraryEntry] {
-        try MusicLibrary.scanFolder(root,
-                                    fileManager: fileManager,
-                                    excludedFolderNames: excludedFolderNames)
+        try MusicLibrary.scanFolder(
+            root,
+            fileManager: fileManager,
+            excludedFolderNames: excludedFolderNames)
     }
 
     /// Derselbe Scan fuer einen beliebigen Ordner, ohne Bibliothek und ohne
@@ -367,9 +382,11 @@ public final class MusicLibrary: @unchecked Sendable {
     ///
     /// Die relativen Pfade der Ergebnisse beziehen sich auf den uebergebenen
     /// Ordner; die absolute URL liefert `MusicLibraryEntry.url(relativeTo:)`.
-    public static func scanFolder(_ root: URL,
-                                  fileManager: FileManager = .default,
-                                  excludedFolderNames: Set<String> = []) throws -> [MusicLibraryEntry] {
+    public static func scanFolder(
+        _ root: URL,
+        fileManager: FileManager = .default,
+        excludedFolderNames: Set<String> = []
+    ) throws -> [MusicLibraryEntry] {
         let result = try scanFolderAllowingPartialResults(
             root, fileManager: fileManager, excludedFolderNames: excludedFolderNames)
         // Alles-oder-nichts: Fuer den Bibliotheksabgleich darf ein halbes
@@ -395,14 +412,16 @@ public final class MusicLibrary: @unchecked Sendable {
     /// hereingezogener fremder Ordner nicht. Dort liess ein einziger unlesbarer
     /// Unterordner vorher auch alle bereits gefundenen, lesbaren SID-Dateien
     /// verschwinden, und die App meldete „Keine .sid Dateien gefunden"
-    /// (Review-Fund 2026-08-17).
+    ///
     public static func scanFolderAllowingPartialResults(
         _ root: URL,
         fileManager: FileManager = .default,
         excludedFolderNames: Set<String> = []
     ) throws -> FolderScanResult {
-        let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey,
-                                      .fileSizeKey, .contentModificationDateKey]
+        let keys: [URLResourceKey] = [
+            .isRegularFileKey, .isDirectoryKey,
+            .fileSizeKey, .contentModificationDateKey,
+        ]
         let rootComponents = LibraryPath.normalizedComponents(root)
 
         // Der Fehler-Block wird vom Enumerator synchron waehrend der Schleife
@@ -413,38 +432,42 @@ public final class MusicLibrary: @unchecked Sendable {
         /// Liegt dieser relative Pfad in einem ausgeschlossenen Ast?
         func isExcluded(_ relative: String?) -> Bool {
             guard !excludedFolderNames.isEmpty, let relative,
-                  let top = relative.split(separator: "/").first else { return false }
+                let top = relative.split(separator: "/").first
+            else { return false }
             return excludedFolderNames.contains(String(top))
         }
-        guard let enumerator = fileManager.enumerator(
-            at: root,
-            includingPropertiesForKeys: keys,
-            options: [.skipsHiddenFiles],
-            errorHandler: { url, error in
-                // Nur die Wurzel selbst liegt nicht UNTERHALB der Wurzel — so
-                // erkennt man, ob der Fehler die Wurzel oder einen Ast betrifft.
-                let relative = LibraryPath.relativePath(of: url, underRootComponents: rootComponents)
-                let isRoot = relative == nil
-                // Ein Fehler aus einem ausdruecklich AUSGESCHLOSSENEN Ast (auf
-                // iOS `Documents/Inbox`) geht die Bibliothek nichts an; er darf
-                // den ganzen Abgleich nicht scheitern lassen
-                // (Review-Fund 2026-08-17).
-                if isExcluded(relative) { return true }
-                let nsError = error as NSError
-                let missing = nsError.domain == NSCocoaErrorDomain
-                    && nsError.code == NSFileReadNoSuchFileError
-                if !(isRoot && missing), traversalError == nil {
-                    traversalError = (url.path, error.localizedDescription)
+        guard
+            let enumerator = fileManager.enumerator(
+                at: root,
+                includingPropertiesForKeys: keys,
+                options: [.skipsHiddenFiles],
+                errorHandler: { url, error in
+                    // Nur die Wurzel selbst liegt nicht UNTERHALB der Wurzel — so
+                    // erkennt man, ob der Fehler die Wurzel oder einen Ast betrifft.
+                    let relative = LibraryPath.relativePath(of: url, underRootComponents: rootComponents)
+                    let isRoot = relative == nil
+                    // Ein Fehler aus einem ausdruecklich AUSGESCHLOSSENEN Ast (auf
+                    // iOS `Documents/Inbox`) geht die Bibliothek nichts an; er darf
+                    // den ganzen Abgleich nicht scheitern lassen
+                    //
+                    if isExcluded(relative) { return true }
+                    let nsError = error as NSError
+                    let missing =
+                        nsError.domain == NSCocoaErrorDomain
+                        && nsError.code == NSFileReadNoSuchFileError
+                    if !(isRoot && missing), traversalError == nil {
+                        traversalError = (url.path, error.localizedDescription)
+                    }
+                    // WEITERLAUFEN statt abbrechen. Der Abbruch machte das
+                    // Ergebnis von der alphabetischen Reihenfolge abhaengig: Lag
+                    // der unlesbare Ast vorn, fehlten auch alle danach liegenden
+                    // lesbaren Dateien. Der strenge `scanFolder` wirft trotzdem —
+                    // er wertet `traversalError` aus.
+                    return true
                 }
-                // WEITERLAUFEN statt abbrechen. Der Abbruch machte das
-                // Ergebnis von der alphabetischen Reihenfolge abhaengig: Lag
-                // der unlesbare Ast vorn, fehlten auch alle danach liegenden
-                // lesbaren Dateien. Der strenge `scanFolder` wirft trotzdem —
-                // er wertet `traversalError` aus (Review-Fund 2026-08-17).
-                return true
-            }
-        ) else {
-            throw MusicLibraryError.scanFailed(root.lastPathComponent)
+            )
+        else {
+            throw MusicLibraryError.scanFailed("Der Ordner „\(root.lastPathComponent)“ konnte nicht geöffnet werden.")
         }
 
         var result: [MusicLibraryEntry] = []
@@ -466,7 +489,7 @@ public final class MusicLibrary: @unchecked Sendable {
             // Der ausgeschlossene Ast wird jetzt beim VERZEICHNISEINTRAG
             // uebersprungen. Vorher lief der Enumerator trotzdem hinein, und ein
             // unlesbarer Unterordner darin liess den ganzen Abgleich scheitern
-            // (Review-Fund 2026-08-17).
+            //
             if isExcluded(relativeOrNil) {
                 if values?.isDirectory == true { enumerator.skipDescendants() }
                 continue
@@ -475,14 +498,15 @@ public final class MusicLibrary: @unchecked Sendable {
             guard values?.isRegularFile == true else { continue }
             guard let relative = relativeOrNil else { continue }
 
-            result.append(MusicLibraryEntry(
-                relativePath: relative,
-                displayName: url.deletingPathExtension().lastPathComponent,
-                fileSize: values?.fileSize ?? 0,
-                // Ohne Datum (z.B. auf exotischen Dateisystemen) nehmen wir den
-                // Beginn der Unix-Zeitrechnung: definiert und vergleichbar.
-                modificationDate: values?.contentModificationDate ?? Date(timeIntervalSince1970: 0)
-            ))
+            result.append(
+                MusicLibraryEntry(
+                    relativePath: relative,
+                    displayName: url.deletingPathExtension().lastPathComponent,
+                    fileSize: values?.fileSize ?? 0,
+                    // Ohne Datum (z.B. auf exotischen Dateisystemen) nehmen wir den
+                    // Beginn der Unix-Zeitrechnung: definiert und vergleichbar.
+                    modificationDate: values?.contentModificationDate ?? Date(timeIntervalSince1970: 0)
+                ))
         }
 
         // Vor dem Ergebnis: ein abgebrochener Task soll seinen
@@ -522,8 +546,10 @@ public final class MusicLibrary: @unchecked Sendable {
 
     /// Vergleicht zwei Eintragslisten. Getrennt und pur, damit die Logik ohne
     /// Dateisystem testbar bleibt.
-    public static func changes(from previous: [MusicLibraryEntry],
-                               to current: [MusicLibraryEntry]) -> MusicLibraryChanges {
+    public static func changes(
+        from previous: [MusicLibraryEntry],
+        to current: [MusicLibraryEntry]
+    ) -> MusicLibraryChanges {
         var previousByPath: [String: MusicLibraryEntry] = [:]
         previousByPath.reserveCapacity(previous.count)
         for entry in previous { previousByPath[entry.relativePath] = entry }
@@ -571,10 +597,12 @@ public final class MusicLibrary: @unchecked Sendable {
     /// Beispiel bei depth 0 und "Tel_Jeroen/Cybernoid.sid": Schluessel
     /// "Tel_Jeroen". Eintraege, deren Pfad genau `depth + 1` Komponenten hat,
     /// liegen direkt in diesem Ordner.
-    private static func makeFolder(path: String,
-                                   name: String,
-                                   entries: [MusicLibraryEntry],
-                                   depth: Int) -> MusicLibraryFolder {
+    private static func makeFolder(
+        path: String,
+        name: String,
+        entries: [MusicLibraryEntry],
+        depth: Int
+    ) -> MusicLibraryFolder {
         var direct: [MusicLibraryEntry] = []
         var buckets: [String: [MusicLibraryEntry]] = [:]
 
@@ -588,10 +616,11 @@ public final class MusicLibrary: @unchecked Sendable {
         }
 
         let subfolders = buckets.keys.sorted().map { key in
-            makeFolder(path: path.isEmpty ? key : path + "/" + key,
-                       name: key,
-                       entries: buckets[key] ?? [],
-                       depth: depth + 1)
+            makeFolder(
+                path: path.isEmpty ? key : path + "/" + key,
+                name: key,
+                entries: buckets[key] ?? [],
+                depth: depth + 1)
         }
 
         return MusicLibraryFolder(
@@ -611,8 +640,9 @@ public final class MusicLibrary: @unchecked Sendable {
     public func loadIndex() {
         let decoded: MusicLibraryIndex?
         if let data = try? Data(contentsOf: indexFileURL),
-           let parsed = try? JSONDecoder().decode(MusicLibraryIndex.self, from: data),
-           parsed.formatVersion == MusicLibrary.indexFormatVersion {
+            let parsed = try? JSONDecoder().decode(MusicLibraryIndex.self, from: data),
+            parsed.formatVersion == MusicLibrary.indexFormatVersion
+        {
             decoded = parsed
         } else {
             decoded = nil

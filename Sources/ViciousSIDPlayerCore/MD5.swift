@@ -51,7 +51,7 @@ public enum MD5 {
     // ueber das ganze Register verteilt ("Avalanche").
     private static let s: [UInt32] = [
         7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-        5,  9, 14, 20, 5,  9, 14, 20, 5,  9, 14, 20, 5,  9, 14, 20,
+        5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
         4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
         6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
     ]
@@ -90,16 +90,16 @@ public enum MD5 {
                 // verhindert, dass Wortpositionen "durchschlagen".
                 switch i {
                 case 0..<16:
-                    f = (bb & cc) | (~bb & dd)          // F: waehlt bitweise C oder D
-                    g = i                                // Woerter der Reihe nach
+                    f = (bb & cc) | (~bb & dd)  // F: waehlt bitweise C oder D
+                    g = i  // Woerter der Reihe nach
                 case 16..<32:
-                    f = (dd & bb) | (~dd & cc)          // G: waehlt bitweise B oder C
+                    f = (dd & bb) | (~dd & cc)  // G: waehlt bitweise B oder C
                     g = (5 * i + 1) % 16
                 case 32..<48:
-                    f = bb ^ cc ^ dd                    // H: reines XOR (Paritaet)
+                    f = bb ^ cc ^ dd  // H: reines XOR (Paritaet)
                     g = (3 * i + 5) % 16
                 default:
-                    f = cc ^ (bb | ~dd)                 // I
+                    f = cc ^ (bb | ~dd)  // I
                     g = (7 * i) % 16
                 }
 
@@ -199,8 +199,10 @@ public enum MD5 {
     public static func hexString(of data: Data) -> String {
         // Handgebaut statt String(format:) — das ist deutlich schneller und
         // vermeidet auf Linux die Foundation-Formatierung.
-        let digits: [Character] = ["0", "1", "2", "3", "4", "5", "6", "7",
-                                   "8", "9", "a", "b", "c", "d", "e", "f"]
+        let digits: [Character] = [
+            "0", "1", "2", "3", "4", "5", "6", "7",
+            "8", "9", "a", "b", "c", "d", "e", "f",
+        ]
         var out = ""
         out.reserveCapacity(32)
         for byte in hash(data: data) {

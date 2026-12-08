@@ -6,14 +6,14 @@
 # Code: Vorher stand die Pipeline zweimal da — einmal im Produktionsskript und
 # einmal im Test —, und nur das Suchmuster wurde aus dem Skript herausgelesen.
 # Ein Rueckschritt im Produktionscode waere im Test unbemerkt geblieben, weil
-# der Test seine eigene, heile Kopie prueft (Review-Fund 2026-08-20).
+# der Test seine eigene, heile Kopie prueft.
 #
 # Alle Funktionen hier arbeiten im aktuellen Arbeitsverzeichnis, also in dem
 # Git-Repo, in dem der Aufrufer steht.
 
 # Was niemals oeffentlich werden darf: fremde Musik (Urheberrecht), lokale
-# Audioexporte und gebaute Release-Artefakte.
-FORBIDDEN_PATTERN='(^audio/|\.sid$|\.mod$|\.wav$|\.aiff?$|\.mp3$|\.flac$|\.dmg$|\.app/|\.zip$|\.tar(\.gz)?$)'
+# Audioexporte, gebaute Release-Artefakte und private Debugsymbole.
+FORBIDDEN_PATTERN='(^audio/|(^|/)release-symbols(/|$)|\.dSYM(/|$)|\.dSYM\.tar\.xz$|\.sid$|\.mod$|\.wav$|\.aiff?$|\.mp3$|\.flac$|\.dmg$|\.app/|\.zip$|\.tar(\.gz)?$)'
 
 # Liest NUL-getrennte Pfade von der Standardeingabe und gibt die verbotenen
 # davon aus, einen je Zeile.
@@ -23,7 +23,7 @@ FORBIDDEN_PATTERN='(^audio/|\.sid$|\.mod$|\.wav$|\.aiff?$|\.mp3$|\.flac$|\.dmg$|
 # `"Sammlung/J\303\266rg.sid"`. Auf so eine Zeile passt weder `\.sid$` (das
 # schliessende Anfuehrungszeichen steht im Weg) noch `^audio/` (das oeffnende).
 # Eine getrackte Musikdatei mit Umlaut waere damit an der Sperre vorbei
-# oeffentlich geworden (Review-Fund 2026-08-20).
+# oeffentlich geworden.
 #
 # Verglichen wird mit der Musterpruefung der Shell selbst statt mit `grep`:
 # Ein `grep` je Pfad waere bei tausenden Pfaden aus der Historie spuerbar
@@ -59,7 +59,7 @@ forbidden_paths_now() {
 # Fundort. Lag derselbe Inhalt einmal als `README.md` und einmal als
 # `Sammlung/Kopie.sid` im Baum, steht dort unter Umstaenden nur `README.md` —
 # der verbotene Name kommt in der Ausgabe dann gar nicht vor
-# (Review-Fund 2026-08-20). `git ls-tree -r` je Commit listet dagegen
+#. `git ls-tree -r` je Commit listet dagegen
 # verlustfrei jeden Pfad jedes Standes.
 forbidden_paths_ever() {
     local commit

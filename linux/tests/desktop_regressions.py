@@ -75,9 +75,7 @@ def launch(root, support):
         base / "bin/vicious-sid-desktop-engine",
         ["--support-dir", str(support), "--root", str(root)],
     )
-    window = PlayerWindow(
-        engine, base / "resources", (base / "VERSION").read_text().strip()
-    )
+    window = PlayerWindow(engine, base / "resources", (base / "VERSION").read_text().strip())
     window.show()
     engine.failed.connect(failures.append)
     return engine, window
@@ -115,31 +113,34 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
         for sub in range(3):
             window.send("subtune", value=sub)
             wait(lambda: window.state.get("subtune") == sub, "Subtune für Endzeit")
-            window.send("endTime", value="0.25", reference=dict(window.state["personalReference"]), title=window.state["title"])
+            window.send(
+                "endTime",
+                value="0.25",
+                reference=dict(window.state["personalReference"]),
+                title=window.state["title"],
+            )
             wait(
-                lambda: (
-                    len(window.state.get("playback", {}).get("endTimes", {})) == sub + 1
-                ),
+                lambda: len(window.state.get("playback", {}).get("endTimes", {})) == sub + 1,
                 "Endzeit gesichert",
             )
         window.send("subtune", value=0)
         window.send("play")
         wait(
-            lambda: (
-                window.state.get("state") == "Stopped"
-                and window.state.get("subtune") == 2
-            ),
+            lambda: window.state.get("state") == "Stopped" and window.state.get("subtune") == 2,
             "Auto Next spielt alle Subtunes und beendet die Folge",
             8,
         )
         for sub in range(3):
             window.send("subtune", value=sub)
             wait(lambda: window.state.get("subtune") == sub, "Subtune für Vorgabe")
-            window.send("endTime", value="", reference=dict(window.state["personalReference"]), title=window.state["title"])
+            window.send(
+                "endTime",
+                value="",
+                reference=dict(window.state["personalReference"]),
+                title=window.state["title"],
+            )
             wait(
-                lambda: (
-                    len(window.state.get("playback", {}).get("endTimes", {})) == 2 - sub
-                ),
+                lambda: len(window.state.get("playback", {}).get("endTimes", {})) == 2 - sub,
                 "Endzeit zurückgesetzt",
             )
         window.send("subtune", value=0)
@@ -193,10 +194,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
         assert window.state.get("loopEnabled") and 1 <= window.state["elapsed"] <= 1.65
         window.send("seek", seconds=3)
         wait(
-            lambda: (
-                not window.state.get("loopEnabled")
-                and window.state.get("elapsed", 0) >= 3
-            ),
+            lambda: not window.state.get("loopEnabled") and window.state.get("elapsed", 0) >= 3,
             "Seek außerhalb Loop",
         )
         checks.append("A/B und Ausstieg durch Seek")
@@ -222,7 +220,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
             assert audio.getnchannels() == 1 and audio.getnframes() == 8820
         checks.append("WAV-Export: 8820 Frames, mono")
         window.send("favorite", id="Reference.sid")
-        wait(lambda: any(r.get("favorite") for r in window.rows), "Favorit")
+        wait(lambda: any(r.get("favorite") for r in window.sidebar.rows), "Favorit")
         window.send("note", text="Portable reference note")
         wait(lambda: window.state.get("history", {}).get("notes"), "Notiz")
         export = temporary / "collection.json"
@@ -231,17 +229,11 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
         document = json.loads(export.read_text())
         assert document.get("favorites") and document.get("notes")
         window.send("favorite", id="Reference.sid")
-        wait(
-            lambda: not any(r.get("favorite") for r in window.rows), "Favorit entfernen"
-        )
+        wait(lambda: not any(r.get("favorite") for r in window.sidebar.rows), "Favorit entfernen")
         window.send("collectionImport", path=str(export))
-        wait(
-            lambda: window.state.get("collection", {}).get("canApply"), "Importvorschau"
-        )
+        wait(lambda: window.state.get("collection", {}).get("canApply"), "Importvorschau")
         window.send("collectionApply")
-        wait(
-            lambda: any(r.get("favorite") for r in window.rows), "Import zusammenführen"
-        )
+        wait(lambda: any(r.get("favorite") for r in window.sidebar.rows), "Import zusammenführen")
         checks.append("Sammlungsexport und geprüfter Reimport")
         external = temporary / "Dropped"
         write_sid(external / "External.sid", 3, "Dropped three SID")
@@ -296,9 +288,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
                 finally:
                     recorder.terminate()
                     recorder.communicate(timeout=3)
-            samples = struct.unpack(
-                "<" + "h" * (capture.stat().st_size // 2), capture.read_bytes()
-            )
+            samples = struct.unpack("<" + "h" * (capture.stat().st_size // 2), capture.read_bytes())
             assert max(map(abs, samples), default=0) > 100, "Audioausgabe ist stumm"
             checks.append("Nichtstummes Stereo-PCM über echten ALSA/PipeWire-Pfad")
         window.send("select", index=0)
@@ -306,8 +296,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
         window.send("seek", seconds=4)
         wait(
             lambda: (
-                window.state.get("subtune") == 1
-                and abs(window.state.get("elapsed", 0) - 4) < 0.01
+                window.state.get("subtune") == 1 and abs(window.state.get("elapsed", 0) - 4) < 0.01
             ),
             "Restore-Ausgangslage",
         )
@@ -319,31 +308,25 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
         # wieder bei Subtune und Position ankommen.
         for candidate in support.glob("*.json"):
             value = json.loads(candidate.read_text())
-            if (
-                isinstance(value, dict)
-                and "formatVersion" in value
-                and "entries" in value
-            ):
+            if isinstance(value, dict) and "formatVersion" in value and "entries" in value:
                 candidate.unlink()
         engine, window = launch(root, support)
         wait(
-            lambda: (
-                window.state.get("subtune") == 1 and window.state.get("elapsed", 0) >= 4
-            ),
+            lambda: window.state.get("subtune") == 1 and window.state.get("elapsed", 0) >= 4,
             "Session-Restore",
         )
-        assert any(r.get("favorite") for r in window.rows)
+        assert any(r.get("favorite") for r in window.sidebar.rows)
         assert window.state["history"]["notes"]
         checks.append("Session, Favoriten und Notizen nach Neustart")
         window.send("rescan")
         window.send("clear")
         wait(
-            lambda: window.total == 0 and not window.state.get("trackID"),
+            lambda: window.sidebar.total == 0 and not window.state.get("trackID"),
             "Leeren während Scan",
         )
         QTest.qWait(500)
         app.processEvents()
-        assert window.total == 0
+        assert window.sidebar.total == 0
         checks.append("Scan-Abbruch beim Leeren")
         assert not failures, failures
         result = dict(result="passed", checks=checks, errors=failures)
@@ -353,7 +336,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
         print(json.dumps(result, ensure_ascii=False))
     except Exception:
         print(
-            json.dumps(dict(state=window.state, errors=failures), ensure_ascii=False),
+            json.dumps(dict(state=window.state, errors=failures), ensure_ascii=False, default=dict),
             flush=True,
         )
         raise

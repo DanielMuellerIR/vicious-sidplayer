@@ -57,59 +57,55 @@ with tempfile.TemporaryDirectory(prefix="vicious-large-library-") as directory:
     documents = root / "DOCUMENTS"
     documents.mkdir()
     (documents / "Songlengths.md5").write_text(
-        "[Database]\n"
-        + hashlib.md5(original.read_bytes()).hexdigest()
-        + "=3:00 3:00 3:00\n"
+        "[Database]\n" + hashlib.md5(original.read_bytes()).hexdigest() + "=3:00 3:00 3:00\n"
     )
     engine = Engine(
         base / "bin/vicious-sid-desktop-engine",
         ["--support-dir", str(temporary / "Support"), "--root", str(root)],
     )
-    window = PlayerWindow(
-        engine, base / "resources", (base / "VERSION").read_text().strip()
-    )
+    window = PlayerWindow(engine, base / "resources", (base / "VERSION").read_text().strip())
     window.show()
     errors = []
     engine.failed.connect(errors.append)
     started = time.monotonic()
     try:
         wait(
-            lambda: window.total == 50001 and not window.state.get("indexing", True),
+            lambda: window.sidebar.total == 50001 and not window.state.get("indexing", True),
             "Große Bibliothek und Headerindex",
         )
         initial = time.monotonic() - started
-        window.populate_tune_menu()
-        assert len(window.tune_menu.actions()) <= 301
-        assert window.track_model.rowCount() == 50001
-        window.search.setText("Track49999")
+        window.transport.populate_tune_menu()
+        assert len(window.transport.tune_menu.actions()) <= 301
+        assert window.sidebar.track_model.rowCount() == 50001
+        window.sidebar.search.setText("Track49999")
         wait(
-            lambda: len(window.rows) == 1 and window.rows[0]["name"] == "Track49999",
+            lambda: (
+                len(window.sidebar.rows) == 1 and window.sidebar.rows[0]["name"] == "Track49999"
+            ),
             "Suche im großen Index",
             10,
         )
-        window.send("select", index=window.rows[0]["index"])
+        window.send("select", index=window.sidebar.rows[0]["index"])
         wait(
             lambda: window.state.get("filename") == "Track49999",
             "Titel am Listenende auswählen",
             10,
         )
-        window.populate_tune_menu()
-        assert len(window.tune_menu.actions()) >= 300, (
+        window.transport.populate_tune_menu()
+        assert len(window.transport.tune_menu.actions()) >= 300, (
             "Titelmenü darf nicht vom Suchfilter abhängen"
         )
-        memory = dict(
-            guiKiB=rss(os.getpid()), engineKiB=rss(engine.process.processId())
-        )
+        memory = dict(guiKiB=rss(os.getpid()), engineKiB=rss(engine.process.processId()))
         assert sum(memory.values()) < 700 * 1024, memory
-        window.search.clear()
+        window.sidebar.search.clear()
         wait(
-            lambda: window.track_model.rowCount() == 50001,
+            lambda: window.sidebar.track_model.rowCount() == 50001,
             "Gesamtliste wieder anzeigen",
             10,
         )
         window.send("folders")
-        wait(lambda: any(row.get("folderRow") for row in window.rows), "Ordnerbaum", 10)
-        assert len(window.rows) < 110
+        wait(lambda: any(row.get("folderRow") for row in window.sidebar.rows), "Ordnerbaum", 10)
+        assert len(window.sidebar.rows) < 110
         window.grab().save(str(evidence / "linux-large-library.png"))
         assert not errors, errors
         result = dict(
@@ -117,12 +113,10 @@ with tempfile.TemporaryDirectory(prefix="vicious-large-library-") as directory:
             entries=50001,
             startupSeconds=round(initial, 2),
             memory=memory,
-            titleMenuActions=len(window.tune_menu.actions()),
+            titleMenuActions=len(window.transport.tune_menu.actions()),
             errors=errors,
         )
-        (evidence / "large-library-result.json").write_text(
-            json.dumps(result, indent=2)
-        )
+        (evidence / "large-library-result.json").write_text(json.dumps(result, indent=2))
         print(json.dumps(result))
     finally:
         window.close()

@@ -1,6 +1,6 @@
 import Foundation
 #if canImport(Combine)
-import Combine
+    import Combine
 #endif
 
 /// Gemeinsamer Zustand der nativen Oberflaechen. Lesen, Kodieren und Schreiben
@@ -20,6 +20,7 @@ public final class ListeningLibraryController: ObservableObject {
     private let writer = DispatchQueue(label: "ViciousSIDPlayer.listening-persistence", qos: .utility)
     private var pendingSave: DispatchWorkItem?
     private var revision = 0
+    private var savedDocument = ListeningLibraryDocument()
     private var queueChangedBeforeLoad = false
     private var loadTask: Task<Void, Never>?
     private let writeGeneration = PersonalPersistenceGeneration()
@@ -43,15 +44,21 @@ public final class ListeningLibraryController: ObservableObject {
             return
         }
         let result: Result<ListeningLibraryDocument, Error> = await Task.detached(priority: .userInitiated) {
-            do { try await self.startup?.ready(); return Result.success(try store.load()) }
-            catch { return Result<ListeningLibraryDocument, Error>.failure(error) }
+            do {
+                try await self.startup?.ready()
+                return Result.success(try store.load())
+            } catch { return Result<ListeningLibraryDocument, Error>.failure(error) }
         }.value
         switch result {
         case .success(var document):
+            savedDocument = document
             if queueChangedBeforeLoad { document.queue = self.document.queue }
             self.document = document
         case .failure(let error):
-            storageError = String(format: NSLocalizedString("Hörfolgen konnten nicht geladen werden: %@ Die vorhandene Datei bleibt erhalten.", comment: ""), error.localizedDescription)
+            storageError = String(
+                format: CoreLocalization.string(
+                    "Hörfolgen konnten nicht geladen werden: %@ Die vorhandene Datei bleibt erhalten."),
+                error.localizedDescription)
             isReadOnly = true
         }
         isLoaded = true
@@ -127,7 +134,8 @@ public final class ListeningLibraryController: ObservableObject {
     public func renameList(_ id: UUID, to name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isLoaded, !isReadOnly, !isPersistenceSuspended, !name.isEmpty,
-              let index = document.lists.firstIndex(where: { $0.id == id && $0.kind == .regular }) else { return }
+            let index = document.lists.firstIndex(where: { $0.id == id && $0.kind == .regular })
+        else { return }
         document.lists[index].name = name
         saveSoon()
     }
@@ -139,17 +147,25 @@ public final class ListeningLibraryController: ObservableObject {
     }
 
     public func append(_ entry: ListeningEntry, to listID: UUID) {
-        guard isLoaded, !isReadOnly, !isPersistenceSuspended, let index = document.lists.firstIndex(where: { $0.id == listID && $0.libraryID == activeLibraryID }) else { return }
+        guard isLoaded, !isReadOnly, !isPersistenceSuspended,
+            let index = document.lists.firstIndex(where: { $0.id == listID && $0.libraryID == activeLibraryID })
+        else { return }
         guard document.lists[index].kind != .subtuneFavorites || entry.subtune != nil else { return }
         if document.lists[index].kind == .subtuneFavorites,
-           document.lists[index].entries.contains(where: { $0.trackID == entry.trackID && $0.subtune == entry.subtune }) { return }
+            document.lists[index].entries.contains(where: { $0.trackID == entry.trackID && $0.subtune == entry.subtune }
+            )
+        {
+            return
+        }
         document.lists[index].entries.append(ListeningEntry(trackID: entry.trackID, subtune: entry.subtune))
         saveSoon()
     }
 
     public func moveListEntry(_ id: UUID, in listID: UUID, by offset: Int) {
-        guard isLoaded, !isReadOnly, !isPersistenceSuspended, let index = document.lists.firstIndex(where: { $0.id == listID }),
-              let position = document.lists[index].entries.firstIndex(where: { $0.id == id }) else { return }
+        guard isLoaded, !isReadOnly, !isPersistenceSuspended,
+            let index = document.lists.firstIndex(where: { $0.id == listID }),
+            let position = document.lists[index].entries.firstIndex(where: { $0.id == id })
+        else { return }
         let target = max(0, min(document.lists[index].entries.count - 1, position + offset))
         guard target != position else { return }
         let entry = document.lists[index].entries.remove(at: position)
@@ -158,40 +174,53 @@ public final class ListeningLibraryController: ObservableObject {
     }
 
     public func moveListEntries(in listID: UUID, fromOffsets offsets: IndexSet, toOffset destination: Int) {
-        guard isLoaded, !isReadOnly, !isPersistenceSuspended, let index = document.lists.firstIndex(where: { $0.id == listID }) else { return }
+        guard isLoaded, !isReadOnly, !isPersistenceSuspended,
+            let index = document.lists.firstIndex(where: { $0.id == listID })
+        else { return }
         moveListeningEntries(&document.lists[index].entries, fromOffsets: offsets, toOffset: destination)
         saveSoon()
     }
 
     public func removeListEntry(_ id: UUID, from listID: UUID) {
-        guard isLoaded, !isReadOnly, !isPersistenceSuspended, let index = document.lists.firstIndex(where: { $0.id == listID }) else { return }
+        guard isLoaded, !isReadOnly, !isPersistenceSuspended,
+            let index = document.lists.firstIndex(where: { $0.id == listID })
+        else { return }
         document.lists[index].entries.removeAll { $0.id == id }
         saveSoon()
     }
 
     public func setSubtune(_ subtune: Int?, entryID: UUID, listID: UUID) {
         guard isLoaded, !isReadOnly, !isPersistenceSuspended, subtune.map({ (0..<256).contains($0) }) ?? true,
-              let list = document.lists.firstIndex(where: { $0.id == listID && $0.kind == .regular }),
-              let entry = document.lists[list].entries.firstIndex(where: { $0.id == entryID }) else { return }
+            let list = document.lists.firstIndex(where: { $0.id == listID && $0.kind == .regular }),
+            let entry = document.lists[list].entries.firstIndex(where: { $0.id == entryID })
+        else { return }
         document.lists[list].entries[entry].subtune = subtune
         saveSoon()
     }
 
     public func isSubtuneFavorite(trackID: String, subtune: Int) -> Bool {
-        activeLists.contains { $0.kind == .subtuneFavorites && $0.entries.contains { $0.trackID == trackID && $0.subtune == subtune } }
+        activeLists.contains {
+            $0.kind == .subtuneFavorites && $0.entries.contains { $0.trackID == trackID && $0.subtune == subtune }
+        }
     }
 
     public func toggleSubtuneFavorite(trackID: String, subtune: Int) {
         guard isLoaded, !isReadOnly, !isPersistenceSuspended else { return }
-        if let index = document.lists.firstIndex(where: { $0.libraryID == activeLibraryID && $0.kind == .subtuneFavorites }) {
-            if let entry = document.lists[index].entries.firstIndex(where: { $0.trackID == trackID && $0.subtune == subtune }) {
+        if let index = document.lists.firstIndex(where: {
+            $0.libraryID == activeLibraryID && $0.kind == .subtuneFavorites
+        }) {
+            if let entry = document.lists[index].entries.firstIndex(where: {
+                $0.trackID == trackID && $0.subtune == subtune
+            }) {
                 document.lists[index].entries.remove(at: entry)
             } else {
                 document.lists[index].entries.append(ListeningEntry(trackID: trackID, subtune: subtune))
             }
         } else {
-            document.lists.append(SavedListeningList(libraryID: activeLibraryID, name: "Lieblings-Subtunes",
-                entries: [ListeningEntry(trackID: trackID, subtune: subtune)], kind: .subtuneFavorites))
+            document.lists.append(
+                SavedListeningList(
+                    libraryID: activeLibraryID, name: "Lieblings-Subtunes",
+                    entries: [ListeningEntry(trackID: trackID, subtune: subtune)], kind: .subtuneFavorites))
         }
         saveSoon()
     }
@@ -212,10 +241,14 @@ public final class ListeningLibraryController: ObservableObject {
                 guard let self, self.revision == revision else { return }
                 self.isSaving = false
                 switch result {
-                case .success: self.storageError = nil
+                case .success:
+                    self.savedDocument = snapshot
+                    self.storageError = nil
                 case .failure(let error):
                     if error is PersonalDataFileError { self.isReadOnly = true }
-                    self.storageError = String(format: NSLocalizedString("Hörfolgen sind noch nicht gesichert: %@", comment: ""), error.localizedDescription)
+                    self.storageError = String(
+                        format: CoreLocalization.string("Hörfolgen sind noch nicht gesichert: %@"),
+                        error.localizedDescription)
                 }
             }
         }
@@ -226,9 +259,11 @@ public final class ListeningLibraryController: ObservableObject {
 
     /// Beim normalen Beenden darf der letzte gebuendelte Schreibauftrag nicht
     /// verloren gehen. Nur hier wartet die Oberflaeche auf ihren eigenen Writer.
-    public func flush() {
-        guard !isPersistenceSuspended else { return }
+    @discardableResult
+    public func flush() -> Bool {
+        guard !isPersistenceSuspended else { return document == savedDocument }
         flushPending()
+        return document == savedDocument
     }
     private func flushPending() {
         guard isLoaded, !isReadOnly, let store else { return }
@@ -240,11 +275,14 @@ public final class ListeningLibraryController: ObservableObject {
         do {
             let save: @Sendable () throws -> Void = { try store.save(snapshot) }
             try writer.sync(execute: save)
+            savedDocument = snapshot
             storageError = nil
             isSaving = false
         } catch {
             if error is PersonalDataFileError { isReadOnly = true }
-            storageError = String(format: NSLocalizedString("Hörfolgen konnten nicht gesichert werden: %@", comment: ""), error.localizedDescription)
+            storageError = String(
+                format: CoreLocalization.string("Hörfolgen konnten nicht gesichert werden: %@"),
+                error.localizedDescription)
         }
     }
 
@@ -269,7 +307,11 @@ public final class ListeningLibraryController: ObservableObject {
     }
     public func acceptImportedDocument(_ value: ListeningLibraryDocument) {
         guard isPersistenceSuspended else { return }
-        document = value; revision += 1; storageError = nil; isSaving = false
+        document = value
+        savedDocument = value
+        revision += 1
+        storageError = nil
+        isSaving = false
     }
     public func resumeAfterImport() { isPersistenceSuspended = false }
 }

@@ -51,7 +51,8 @@ final class AudioSessionController {
     var resumeHandler: (() -> Void)?
 
     /// Der Audio-Server ist neu gestartet; die Engine muss neu gebaut werden.
-    var mediaServicesResetHandler: (() -> Void)?
+    var mediaServicesResetHandler: ((Result<Void, Error>) -> Void)?
+    var configurationErrorHandler: ((Error) -> Void)?
 
     /// Laeuft gerade Wiedergabe? Wird gebraucht, um nach einer Unterbrechung nur
     /// dann fortzusetzen, wenn vorher auch wirklich etwas lief.
@@ -60,7 +61,22 @@ final class AudioSessionController {
     // MARK: - Interner Zustand
 
     private let logger = Logger(subsystem: "com.viben.ViciousSIDPlayer", category: "Playback")
-    private var didConfigure = false
+    private let setPlaybackCategory: () throws -> Void
+    private let activateSession: () throws -> Void
+    private var didObserveNotifications = false
+    private var isCategoryConfigured = false
+
+    init(
+        setPlaybackCategory: @escaping () throws -> Void = {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        },
+        activateSession: @escaping () throws -> Void = {
+            try AVAudioSession.sharedInstance().setActive(true)
+        }
+    ) {
+        self.setPlaybackCategory = setPlaybackCategory
+        self.activateSession = activateSession
+    }
 
     /// Haben WIR wegen einer Unterbrechung pausiert? Nur dann darf `.shouldResume`
     /// die Wiedergabe wieder anwerfen. Ausdrückliche Pause oder eine neue
@@ -77,9 +93,9 @@ final class AudioSessionController {
     /// Setzt Kategorie und Puffergroesse und haengt sich an die
     /// Systembenachrichtigungen. Mehrfachaufrufe sind harmlos.
     func configure() {
-        guard !didConfigure else { return }
-        didConfigure = true
-        applyConfiguration()
+        guard !didObserveNotifications else { return }
+        didObserveNotifications = true
+        if case .failure(let error) = applyConfiguration() { configurationErrorHandler?(error) }
         observeSystemNotifications()
     }
 
@@ -87,28 +103,35 @@ final class AudioSessionController {
     /// Klingelschalter und bei gesperrtem Bildschirm. Zusammen mit
     /// `UIBackgroundModes = [audio]` in der Info.plist ist das die Grundlage
     /// dafuer, dass die Musik in der Hosentasche weiterlaeuft.
-    private func applyConfiguration() {
+    private func applyConfiguration() -> Result<Void, Error> {
         let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playback, mode: .default)
-            // Muss VOR dem Aktivieren gesetzt werden, sonst ignoriert das System
-            // den Wunsch bis zur naechsten Aktivierung.
+            try setPlaybackCategory()
+            isCategoryConfigured = true
+        } catch {
+            logger.error(
+                "AudioSession-Kategorie konnte nicht gesetzt werden: \(error.localizedDescription, privacy: .private)")
+            return .failure(error)
+        }
+        do {
+            // Die gewünschte Puffergröße gilt erst bei der nächsten Aktivierung.
             try session.setPreferredIOBufferDuration(Self.preferredIOBufferDuration)
         } catch {
-            // Kein Abbruch: die Wiedergabe versucht es trotzdem. Scheitert dann
-            // auch der Engine-Start, meldet der Coordinator das.
-            print("AudioSession-Konfiguration fehlgeschlagen: \(error.localizedDescription)")
+            logger.debug("AudioSession-Puffergröße unverändert: \(error.localizedDescription, privacy: .private)")
         }
+        return .success(())
     }
 
     /// Aktiviert die Sitzung. Vor jedem Start der Wiedergabe aufrufen — nach
     /// einer Unterbrechung hat das System sie deaktiviert, und ein Fortsetzen
     /// aus der Pause heraus wuerde sonst still scheitern.
-    func activate() {
+    func activate() throws {
+        if !isCategoryConfigured { try applyConfiguration().get() }
         do {
-            try AVAudioSession.sharedInstance().setActive(true)
+            try activateSession()
         } catch {
-            print("AudioSession-Aktivierung fehlgeschlagen: \(error.localizedDescription)")
+            logger.error("AudioSession-Aktivierung fehlgeschlagen: \(error.localizedDescription, privacy: .private)")
+            throw error
         }
     }
 
@@ -133,38 +156,41 @@ final class AudioSessionController {
         //  - `[weak self]`, weil die Benachrichtigungszentrale den Block bis zum
         //    Programmende festhaelt. Ein starker Verweis wuerde den Controller
         //    ebenso lange am Leben halten, auch wenn ihn niemand mehr braucht.
-        observers.append(center.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: session,
-            queue: .main
-        ) { [weak self] notification in
-            let typeRaw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt
-            MainActor.assumeIsolated {
-                self?.handleInterruption(typeRaw: typeRaw, optionsRaw: optionsRaw)
-            }
-        })
+        observers.append(
+            center.addObserver(
+                forName: AVAudioSession.interruptionNotification,
+                object: session,
+                queue: .main
+            ) { [weak self] notification in
+                let typeRaw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt
+                MainActor.assumeIsolated {
+                    self?.handleInterruption(typeRaw: typeRaw, optionsRaw: optionsRaw)
+                }
+            })
 
-        observers.append(center.addObserver(
-            forName: AVAudioSession.routeChangeNotification,
-            object: session,
-            queue: .main
-        ) { [weak self] notification in
-            let reasonRaw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-            MainActor.assumeIsolated {
-                self?.handleRouteChange(reasonRaw: reasonRaw)
-            }
-        })
+        observers.append(
+            center.addObserver(
+                forName: AVAudioSession.routeChangeNotification,
+                object: session,
+                queue: .main
+            ) { [weak self] notification in
+                let reasonRaw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                MainActor.assumeIsolated {
+                    self?.handleRouteChange(reasonRaw: reasonRaw)
+                }
+            })
 
-        observers.append(center.addObserver(
-            forName: AVAudioSession.mediaServicesWereResetNotification,
-            object: session,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.handleMediaServicesReset()
-            }
-        })
+        observers.append(
+            center.addObserver(
+                forName: AVAudioSession.mediaServicesWereResetNotification,
+                object: session,
+                queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.handleMediaServicesReset()
+                }
+            })
     }
 
     // MARK: - Reaktionen
@@ -187,8 +213,7 @@ final class AudioSessionController {
             didPauseForInterruption = false
             logger.notice("Audio-Unterbrechung beendet; Fortsetzen: \(shouldResume)")
             guard shouldResume else { return }
-            // Die Sitzung ist waehrend der Unterbrechung deaktiviert worden.
-            activate()
+            // Der Wiedergabestart aktiviert die Sitzung und meldet Fehler.
             resumeHandler?()
 
         @unknown default:
@@ -199,8 +224,9 @@ final class AudioSessionController {
     /// Ausgabeweg gewechselt. Interessant ist genau ein Grund.
     private func handleRouteChange(reasonRaw: UInt?) {
         guard let reasonRaw,
-              let reason = AVAudioSession.RouteChangeReason(rawValue: reasonRaw),
-              reason == .oldDeviceUnavailable else { return }
+            let reason = AVAudioSession.RouteChangeReason(rawValue: reasonRaw),
+            reason == .oldDeviceUnavailable
+        else { return }
         // Kopfhoerer gezogen oder Bluetooth-Verbindung weg. Pausieren, und zwar
         // ohne Merker: beim Wiedereinstecken laeuft NICHTS von allein weiter.
         logger.notice("Ausgabeweg weggefallen; Wiedergabe pausiert")
@@ -213,10 +239,9 @@ final class AudioSessionController {
     /// Wiedergabecode die Engine neu aufbauen lassen.
     private func handleMediaServicesReset() {
         logger.notice("Audiodienst neu gestartet")
-        didConfigure = false
+        isCategoryConfigured = false
         didPauseForInterruption = false
-        applyConfiguration()
-        didConfigure = true
-        mediaServicesResetHandler?()
+        let configuration = applyConfiguration()
+        mediaServicesResetHandler?(configuration)
     }
 }

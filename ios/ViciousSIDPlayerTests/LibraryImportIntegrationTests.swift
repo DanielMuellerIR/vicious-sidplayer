@@ -1,4 +1,5 @@
 import XCTest
+import ViciousSIDTestSupport
 @testable import ViciousSIDPlayerCore
 @testable import ViciousSIDPlayer
 
@@ -7,21 +8,18 @@ import XCTest
 /// Scheduler-Glueck.
 private actor ImportReadBarrier {
     private let blockedURL: URL
-    private var didReachBlockedRead = false
+    private let reached: XCTestExpectation
     private var wasReleased = false
     private var continuation: CheckedContinuation<Void, Never>?
 
-    init(blockedURL: URL) {
+    init(blockedURL: URL, reached: XCTestExpectation) {
         self.blockedURL = blockedURL.standardizedFileURL
-    }
-
-    var isWaiting: Bool {
-        didReachBlockedRead && !wasReleased
+        self.reached = reached
     }
 
     func load(_ url: URL) async throws -> Data {
         if url.standardizedFileURL == blockedURL {
-            didReachBlockedRead = true
+            reached.fulfill()
             // Der echte Import bricht den ersten Auftrag ab. Die Test-Sperre
             // muss auf diesen Abbruch reagieren, sonst koennte der zweite
             // Auftrag nie hinter dem ersten weiterlaufen.
@@ -46,6 +44,26 @@ private actor ImportReadBarrier {
     }
 }
 
+/// Die Schreibfreigabe hält den koordinierten SID-Lesezugriff offen.
+private final class CoordinatedWriteGate: Sendable {
+    let acquired = XCTestExpectation(description: "Koordinierter Schreibzugriff übernommen")
+    private let releaseSignal = DispatchSemaphore(value: 0)
+
+    init(file: URL) {
+        DispatchQueue.global(qos: .utility).async { [acquired, releaseSignal] in
+            var error: NSError?
+            NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: file, options: [], error: &error) { _ in
+                acquired.fulfill()
+                _ = releaseSignal.wait(timeout: .now() + 15)
+            }
+        }
+    }
+
+    func release() {
+        releaseSignal.signal()
+    }
+}
+
 private actor ResetEstimateBarrier {
     private var released = false
     private var continuation: CheckedContinuation<Void, Never>?
@@ -53,6 +71,29 @@ private actor ResetEstimateBarrier {
     func wait() async {
         guard !released else { return }
         await withCheckedContinuation { continuation = $0 }
+    }
+
+    func release() {
+        released = true
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
+private actor LibraryScanGate {
+    let firstScanComplete = XCTestExpectation(description: "Alter Scan ist fertig, Ergebnis wartet noch")
+    private(set) var scanCount = 0
+    private var released = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func refresh(_ library: MusicLibrary) async throws {
+        scanCount += 1
+        try library.refresh()
+        if scanCount == 1 {
+            firstScanComplete.fulfill()
+            guard !released else { return }
+            await withCheckedContinuation { continuation = $0 }
+        }
     }
 
     func release() {
@@ -110,7 +151,9 @@ final class LibraryImportIntegrationTests: XCTestCase {
         if let source { try? fm.removeItem(at: source) }
         await resetLibrary()
         await model.metadataIndex.suspend()
-        model.savedSearches.flush(); model.playbackOptions.cancelSleepTimer(); model.playbackOptions.flush()
+        model.savedSearches.flush()
+        model.playbackOptions.cancelSleepTimer()
+        model.playbackOptions.flush()
         model = nil
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
@@ -119,38 +162,15 @@ final class LibraryImportIntegrationTests: XCTestCase {
 
     // MARK: - Hilfen
 
-    /// Minimale, gueltige PSID-Datei. Aufbau nach SID-Dateiformat, alle Zahlen
-    /// big-endian: 0x00 "PSID", 0x04 Version, 0x06 Datenversatz, 0x08 Lade-,
-    /// 0x0A Init-, 0x0C Play-Adresse, 0x0E Anzahl Subtunes, ab 0x16/0x36/0x56 je
-    /// 32 Byte Latin-1-Text. Dahinter ein paar Fuellbytes als „Maschinencode".
     private func makeSidFixture(title: String, payload: [UInt8]) -> Data {
-        var bytes = [UInt8](repeating: 0, count: 0x7C)
-
-        func putUInt16(_ value: Int, at offset: Int) {
-            bytes[offset] = UInt8((value >> 8) & 0xFF)
-            bytes[offset + 1] = UInt8(value & 0xFF)
-        }
-        func putText(_ text: String, at offset: Int) {
-            let encoded = text.data(using: .isoLatin1) ?? Data()
-            for (index, byte) in encoded.prefix(31).enumerated() {
-                bytes[offset + index] = byte
-            }
-        }
-
-        for (index, byte) in Array("PSID".utf8).enumerated() { bytes[index] = byte }
-        putUInt16(2, at: 0x04)
-        putUInt16(0x7C, at: 0x06)
-        putUInt16(0x1000, at: 0x08)
-        putUInt16(0x1000, at: 0x0A)
-        putUInt16(0x1003, at: 0x0C)
-        putUInt16(1, at: 0x0E)
-        putUInt16(1, at: 0x10)
-        putText(title, at: 0x16)
-        putText("Test Author", at: 0x36)
-        putText("2026 Vicious Test", at: 0x56)
-        putUInt16(0x0014, at: 0x76)
-
-        return Data(bytes) + Data(payload)
+        SIDFixtureBuilder.psid(
+            playAddress: 0x1003,
+            flags: 0x14,
+            title: title,
+            author: "Test Author",
+            info: "2026 Vicious Test",
+            program: payload
+        )
     }
 
     @discardableResult
@@ -161,41 +181,17 @@ final class LibraryImportIntegrationTests: XCTestCase {
         return url
     }
 
-    /// Wartet, bis kein Import mehr laeuft. Der Import arbeitet in einem eigenen
-    /// Task; ohne Warten pruefte der Test einen Zwischenstand.
-    private func waitForImport(timeout: TimeInterval = 30) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while model.importProgress != nil || model.importTask != nil {
-            if Date() > deadline {
-                XCTFail("Import wurde nicht innerhalb von \(Int(timeout)) s fertig.")
-                return
-            }
-            try? await Task.sleep(nanoseconds: 20_000_000)
-        }
+    private func waitForImport() async {
+        await awaitState(model.$importProgress, timeout: 30) { $0 == nil }
+        XCTAssertNil(model.importTask)
     }
 
-    /// Wartet, bis die Bibliotheksansicht neu aufgebaut ist.
-    private func waitForLibrary(timeout: TimeInterval = 30) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while model.services.libraryReloadTask != nil {
-            if Date() > deadline {
-                XCTFail("Bibliotheks-Abgleich wurde nicht fertig.")
-                return
-            }
-            try? await Task.sleep(nanoseconds: 20_000_000)
-        }
+    private func waitForLibrary() async {
+        await model.services.libraryReloadTask?.value
     }
 
-    /// Wartet den Dateisystem-Commit und den anschliessenden UI-Zustandswechsel ab.
-    private func waitForReset(timeout: TimeInterval = 30) async {
-        let deadline = Date().addingTimeInterval(timeout)
-        while model.services.resetTask != nil {
-            if Date() > deadline {
-                XCTFail("Zuruecksetzen wurde nicht fertig.")
-                return
-            }
-            try? await Task.sleep(nanoseconds: 20_000_000)
-        }
+    private func waitForReset() async {
+        await model.services.resetTask?.value
     }
 
     private func resetLibrary(keepFavorites: Bool = false) async {
@@ -212,31 +208,108 @@ final class LibraryImportIntegrationTests: XCTestCase {
 
     // MARK: - Struktur, Filter, Dedupe
 
+    func testSuccessfulImportPublishesItsIndexWithoutAnotherScan() async throws {
+        let standardServices = model.services
+        let library = try XCTUnwrap(standardServices.library)
+        let scanGate = LibraryScanGate()
+        await scanGate.release()
+        model.services = PlayerServices(library: library, refreshLibraryIndex: scanGate.refresh)
+        defer { model.services = standardServices }
+        try write("New.sid")
+
+        await importSource()
+        let scansAfterImport = await scanGate.scanCount
+        XCTAssertEqual(scansAfterImport, 0)
+        XCTAssertEqual(model.tracks.map(\.id), ["New.sid"])
+        XCTAssertNil(model.libraryRefreshError)
+
+        model.refreshLibrary()
+        await waitForLibrary()
+        let scansAfterRefresh = await scanGate.scanCount
+        XCTAssertEqual(scansAfterRefresh, 1)
+    }
+
+    func testImportSupersedesAnOlderScanAndKeepsItsIndexErrorUntilRetry() async throws {
+        let privateRoot = fm.temporaryDirectory.appendingPathComponent("ViciousIndexRetry-\(UUID().uuidString)")
+        let root = privateRoot.appendingPathComponent("Library")
+        let library = MusicLibrary(root: root, supportDirectory: privateRoot.appendingPathComponent("Index"))
+        let standardServices = model.services
+        let scanGate = LibraryScanGate()
+        model.services = PlayerServices(library: library, refreshLibraryIndex: scanGate.refresh)
+        let locked = root.appendingPathComponent("Locked", isDirectory: true)
+        try fm.createDirectory(at: locked, withIntermediateDirectories: false)
+        defer {
+            model.services = standardServices
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+            try? fm.removeItem(at: privateRoot)
+        }
+        try write("New.sid")
+
+        model.refreshLibrary()
+        guard await XCTWaiter.fulfillment(of: [scanGate.firstScanComplete], timeout: 5) == .completed else {
+            await scanGate.release()
+            await waitForLibrary()
+            return XCTFail("Der alte Scan hat den Haltepunkt nicht erreicht.")
+        }
+        do {
+            try fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        } catch {
+            await scanGate.release()
+            await waitForLibrary()
+            throw error
+        }
+        XCTAssertTrue(model.importFolder(at: source))
+        await waitForImport()
+        XCTAssertNotNil(model.libraryRefreshError, "Der Import meldet seinen eigenen Scanfehler.")
+
+        await scanGate.release()
+        await waitForLibrary()
+        let scansAfterImport = await scanGate.scanCount
+        XCTAssertEqual(scansAfterImport, 2, "Der Importabschluss fordert einen neueren Abgleich an.")
+
+        let report = try XCTUnwrap(model.lastImportReport)
+        XCTAssertEqual(report.imported, 1)
+        XCTAssertTrue(report.failed.isEmpty)
+        XCTAssertTrue(model.tracks.isEmpty)
+        XCTAssertNotNil(model.libraryRefreshError)
+
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path)
+        model.refreshLibrary()
+        await waitForLibrary()
+        XCTAssertNil(model.libraryRefreshError)
+        XCTAssertEqual(model.tracks.map(\.id), ["New.sid"])
+        XCTAssertEqual(model.lastImportReport, report)
+    }
+
     func testFolderImportKeepsStructureAndIgnoresForeignFiles() async throws {
         try write("Demos/Intro.sid")
         try write("Musicians/T/Tel_Jeroen/Cybernoid.sid", payload: [0x60, 0x01])
         try write("Musicians/H/Hubbard_Rob/Commando.sid", payload: [0x60, 0x02])
         // Diese beiden duerfen NICHT in der Bibliothek landen.
-        try "kein SID".write(to: source.appendingPathComponent("Demos/liesmich.txt"),
-                             atomically: true, encoding: .utf8)
+        try "kein SID".write(
+            to: source.appendingPathComponent("Demos/liesmich.txt"),
+            atomically: true, encoding: .utf8)
         try Data([0, 1, 2]).write(to: source.appendingPathComponent("Demos/cover.png"))
 
         await importSource()
 
         let ids = Set(model.tracks.map(\.id))
-        XCTAssertEqual(ids, [
-            "Demos/Intro.sid",
-            "Musicians/T/Tel_Jeroen/Cybernoid.sid",
-            "Musicians/H/Hubbard_Rob/Commando.sid"
-        ], "Die Unterordnerstruktur muss 1:1 erhalten bleiben.")
+        XCTAssertEqual(
+            ids,
+            [
+                "Demos/Intro.sid",
+                "Musicians/T/Tel_Jeroen/Cybernoid.sid",
+                "Musicians/H/Hubbard_Rob/Commando.sid",
+            ], "Die Unterordnerstruktur muss 1:1 erhalten bleiben.")
 
         XCTAssertFalse(ids.contains { $0.hasSuffix(".txt") || $0.hasSuffix(".png") })
 
         // Die Dateien liegen auch wirklich dort, nicht nur im Index.
         let root = try XCTUnwrap(model.libraryRoot)
         for id in ids {
-            XCTAssertTrue(fm.fileExists(atPath: root.appendingPathComponent(id).path),
-                          "Fehlt auf der Platte: \(id)")
+            XCTAssertTrue(
+                fm.fileExists(atPath: root.appendingPathComponent(id).path),
+                "Fehlt auf der Platte: \(id)")
         }
 
         // Der Ordnerbaum, den die Bibliotheksansicht zeichnet.
@@ -282,31 +355,41 @@ final class LibraryImportIntegrationTests: XCTestCase {
     // MARK: - Abbruch
 
     func testCancelLeavesLibraryUsableAndAllowsAnotherImport() async throws {
-        // Genug Dateien, damit der Abbruch realistisch mitten hinein faellt.
-        for index in 0..<300 {
-            try write("Bulk/\(String(format: "%03d", index)).sid",
-                      payload: [0x60, UInt8(index % 251), UInt8(index / 251)])
-        }
-
-        model.importFolder(at: source)
-        // Kurz laufen lassen, dann abbrechen.
-        try? await Task.sleep(nanoseconds: 150_000_000)
+        let gate = try await startImportWithBlockedRead()
+        defer { gate.release() }
         model.cancelImport()
+        gate.release()
         await waitForImport()
         await waitForLibrary()
 
-        // Der Abbruch darf keinen Halbzustand hinterlassen: kein haengender
-        // Fortschrittsbalken, und was kopiert wurde, ist im Index.
-        XCTAssertNil(model.importProgress, "Nach dem Abbruch darf kein Fortschritt stehenbleiben.")
+        let report = try XCTUnwrap(model.lastImportReport)
+        XCTAssertTrue(report.wasCancelled)
+        XCTAssertGreaterThanOrEqual(model.tracks.count, 8)
+        XCTAssertLessThan(model.tracks.count, 10)
         let root = try XCTUnwrap(model.libraryRoot)
-        for track in model.tracks {
-            XCTAssertTrue(fm.fileExists(atPath: root.appendingPathComponent(track.id).path),
-                          "Index nennt eine Datei, die es nicht gibt: \(track.id)")
-        }
+        let files = try fm.contentsOfDirectory(atPath: root.appendingPathComponent("Bulk").path)
+        XCTAssertEqual(Set(model.tracks.map(\.id)), Set(files.map { "Bulk/" + $0 }))
 
-        // Und danach laesst sich der Rest ganz normal nachholen.
         await importSource()
-        XCTAssertEqual(model.tracks.count, 300, "Nach einem Abbruch muss ein erneuter Import vollstaendig durchlaufen.")
+        XCTAssertEqual(model.tracks.count, 10)
+
+    }
+
+    private func startImportWithBlockedRead() async throws -> CoordinatedWriteGate {
+        let files = try (0..<10).map { index in
+            try write("Bulk/\(index).sid", payload: [0x60, UInt8(index)])
+        }
+        // Das Modell publiziert jeden achten Fortschrittswert. Vor der
+        // Schreibschranke müssen deshalb bereits acht Dateien kopiert sein.
+        let gate = CoordinatedWriteGate(file: files[8])
+        let ready = await XCTWaiter.fulfillment(of: [gate.acquired], timeout: 5)
+        if ready != .completed { gate.release() }
+        _ = try XCTUnwrap(
+            ready == .completed ? gate : nil, "Koordinierter Schreibzugriff konnte nicht eingerichtet werden.")
+        XCTAssertTrue(model.importFolder(at: source))
+        await awaitState(model.$importProgress) { $0?.currentFile == files[8].lastPathComponent }
+        XCTAssertNotNil(model.importTask)
+        return gate
     }
 
     // MARK: - Zuruecksetzen
@@ -371,21 +454,18 @@ final class LibraryImportIntegrationTests: XCTestCase {
     // Kopierauftrag nach dem Loeschen eine Datei zurueck — die Bibliothek waere
     // nach dem Zuruecksetzen nicht leer.
     func testResetWaitsForTheRunningImportAndLeavesNothingBehind() async throws {
-        for index in 0..<200 {
-            try write("Bulk/\(String(format: "%03d", index)).sid",
-                      payload: [0x60, UInt8(index % 251), UInt8(index / 251)])
-        }
-
-        model.importFolder(at: source)
-        // Kurz laufen lassen, damit der Reset wirklich mitten hineinfaellt.
-        try? await Task.sleep(nanoseconds: 200_000_000)
-        XCTAssertNotNil(model.importTask, "Der Import laeuft schon nicht mehr.")
+        let gate = try await startImportWithBlockedRead()
+        defer { gate.release() }
+        let runningImport = try XCTUnwrap(model.importTask)
 
         model.resetLibrary(keepFavorites: true)
+        XCTAssertTrue(runningImport.isCancelled)
+        gate.release()
         await waitForReset()
 
-        XCTAssertNil(model.importTask,
-                     "Der Reset war fertig, obwohl der Import noch lief — er hat nicht abgewartet.")
+        XCTAssertNil(
+            model.importTask,
+            "Der Reset war fertig, obwohl der Import noch lief — er hat nicht abgewartet.")
         let root = try XCTUnwrap(model.libraryRoot)
         let leftovers = (try? fm.contentsOfDirectory(atPath: root.path)) ?? []
         XCTAssertTrue(leftovers.isEmpty, "Nach dem Zuruecksetzen liegt noch etwas in der Wurzel: \(leftovers)")
@@ -401,8 +481,9 @@ final class LibraryImportIntegrationTests: XCTestCase {
         XCTAssertTrue(model.isFavorite("A/one.sid"))
 
         await resetLibrary(keepFavorites: true)
-        XCTAssertTrue(model.isFavorite("A/one.sid"),
-                      "Mit eingeschaltetem Favoriten-behalten duerfen sie nicht verschwinden.")
+        XCTAssertTrue(
+            model.isFavorite("A/one.sid"),
+            "Mit eingeschaltetem Favoriten-behalten duerfen sie nicht verschwinden.")
 
         await resetLibrary(keepFavorites: false)
         XCTAssertFalse(model.isFavorite("A/one.sid"))
@@ -415,35 +496,30 @@ final class LibraryImportIntegrationTests: XCTestCase {
         data[0x0F] = 2
         try data.write(to: second)
         await importSource()
-        XCTAssertTrue(model.loadTrack(id: "one.sid", autoplay: false))
-        model.cancelLengthEstimate()
-        let md5 = try XCTUnwrap(model.currentMD5)
-        let root = try XCTUnwrap(model.libraryRoot)
         let resolver = model.lengthResolver
-        guard case .estimate(let ticket) = resolver.plan(md5: md5, subtune: 0,
-            databaseLengths: nil, fileURL: root.appendingPathComponent("one.sid")) else {
-            return XCTFail("Kein Schaetzauftrag")
-        }
         let barrier = ResetEstimateBarrier()
-        let running = Task.detached {
+        model.lengthEstimation = SongLengthEstimateController(resolver: resolver) { resolver, ticket in
             await barrier.wait()
             resolver.storeIfCurrent(ticket: ticket, seconds: 123)
+            return 123
         }
-        model.lengthEstimateOwner = ticket
-        model.lengthEstimateTask = running
+        XCTAssertTrue(model.loadTrack(id: "one.sid", autoplay: false))
+        let md5 = try XCTUnwrap(model.currentMD5)
+        let running = try XCTUnwrap(model.lengthEstimation.runningTask)
         model.lengthCache.store(md5: md5, subtune: 0, seconds: 42)
 
         model.resetLibrary(keepFavorites: true)
         XCTAssertNotNil(model.services.resetTask)
         // Der Reset wartet am alten Task; die Dateien sind noch verfuegbar.
         XCTAssertTrue(model.loadTrack(id: "two.sid", autoplay: false))
-        XCTAssertNil(model.lengthEstimateTask, "Titelwechsel darf keinen Schaetzer starten")
+        XCTAssertNil(model.lengthEstimation.runningTask, "Titelwechsel darf keinen Schaetzer starten")
         model.setSubtune(1)
         XCTAssertEqual(model.coordinator.currentSubtune, 1)
-        XCTAssertNil(model.lengthEstimateTask, "Subtunewechsel darf keinen Schaetzer starten")
+        XCTAssertNil(model.lengthEstimation.runningTask, "Subtunewechsel darf keinen Schaetzer starten")
         XCTAssertFalse(resolver.isEstimating)
-        XCTAssertEqual(model.lengthCache.length(md5: md5, subtune: 0), 42,
-                       "Vor dem Ende des alten Tasks darf der Cache noch nicht geleert sein")
+        XCTAssertEqual(
+            model.lengthCache.length(md5: md5, subtune: 0), 42,
+            "Vor dem Ende des alten Tasks darf der Cache noch nicht geleert sein")
         let secondMD5 = model.currentMD5
         model.cancelLengthEstimate()
         await barrier.release()
@@ -454,7 +530,7 @@ final class LibraryImportIntegrationTests: XCTestCase {
         if let secondMD5 {
             XCTAssertNil(model.lengthCache.length(md5: secondMD5, subtune: 1))
         }
-        XCTAssertNil(model.lengthEstimateTask)
+        XCTAssertNil(model.lengthEstimation.runningTask)
         XCTAssertTrue(model.tracks.isEmpty)
     }
 
@@ -547,15 +623,17 @@ final class LibraryImportIntegrationTests: XCTestCase {
 
         model.refreshLibrary()
         await waitForLibrary()
-        XCTAssertTrue(model.tracks.contains { $0.id == "Fremd/extern.sid" },
-                      "Von aussen abgelegte Dateien muessen auftauchen.")
+        XCTAssertTrue(
+            model.tracks.contains { $0.id == "Fremd/extern.sid" },
+            "Von aussen abgelegte Dateien muessen auftauchen.")
 
         // Von aussen geloescht.
         try fm.removeItem(at: smuggled)
         model.refreshLibrary()
         await waitForLibrary()
-        XCTAssertFalse(model.tracks.contains { $0.id == "Fremd/extern.sid" },
-                       "Von aussen geloeschte Dateien muessen verschwinden.")
+        XCTAssertFalse(
+            model.tracks.contains { $0.id == "Fremd/extern.sid" },
+            "Von aussen geloeschte Dateien muessen verschwinden.")
     }
 
     // MARK: - Review-Fund 2026-08-17
@@ -581,8 +659,9 @@ final class LibraryImportIntegrationTests: XCTestCase {
         // und nicht zwingend der gespeicherte.
         model.shuffle = true
         model.restoreSessionIfPossible()
-        let vorbereitet = try XCTUnwrap(model.currentTrackID,
-                                        "Shuffle muss einen Titel bereitstellen")
+        let vorbereitet = try XCTUnwrap(
+            model.currentTrackID,
+            "Shuffle muss einen Titel bereitstellen")
         XCTAssertTrue(model.tracks.contains { $0.id == vorbereitet })
         XCTAssertFalse(model.coordinator.isPlaying, "Shuffle stellt nur bereit, es spielt nicht los")
 
@@ -590,8 +669,9 @@ final class LibraryImportIntegrationTests: XCTestCase {
         model.setCurrentTrackID(nil)
         model.shuffle = false
         model.restoreSessionIfPossible()
-        XCTAssertEqual(model.currentTrackID, gespeichert,
-                       "Ohne Shuffle wird der gespeicherte Titel wiederhergestellt")
+        XCTAssertEqual(
+            model.currentTrackID, gespeichert,
+            "Ohne Shuffle wird der gespeicherte Titel wiederhergestellt")
         XCTAssertFalse(model.coordinator.isPlaying)
     }
 
@@ -616,12 +696,14 @@ final class LibraryImportIntegrationTests: XCTestCase {
 
         model.restoreSessionIfPossible()
 
-        let vorbereitet = try XCTUnwrap(model.currentTrackID,
-                                        "Shuffle muss auch ohne brauchbare gespeicherte ID einen Titel bereitstellen")
+        let vorbereitet = try XCTUnwrap(
+            model.currentTrackID,
+            "Shuffle muss auch ohne brauchbare gespeicherte ID einen Titel bereitstellen")
         XCTAssertTrue(model.tracks.contains { $0.id == vorbereitet })
         XCTAssertFalse(model.coordinator.isPlaying)
-        XCTAssertEqual(defaults.string(forKey: "lastTrackID"), "Gibt/Es/Nicht.sid",
-                       "Die gespeicherte Sitzung darf die Zufallsvorbereitung nicht mitbekommen")
+        XCTAssertEqual(
+            defaults.string(forKey: "lastTrackID"), "Gibt/Es/Nicht.sid",
+            "Die gespeicherte Sitzung darf die Zufallsvorbereitung nicht mitbekommen")
     }
 
     /// Ohne frueheren Sitzungsstand darf ein Shuffle-Start auch keinen anlegen.
@@ -646,12 +728,15 @@ final class LibraryImportIntegrationTests: XCTestCase {
         model.restoreSessionIfPossible()
 
         XCTAssertNotNil(model.currentTrackID, "Shuffle stellt trotzdem einen Titel bereit")
-        XCTAssertNil(defaults.object(forKey: "lastTrackID"),
-                     "Ohne frueheren Stand darf kein Titel als Sitzung zurueckbleiben")
-        XCTAssertNil(defaults.object(forKey: "lastSubtune"),
-                     "Ohne frueheren Stand darf kein Subtune als Sitzung zurueckbleiben")
-        XCTAssertNil(defaults.object(forKey: "lastPosition"),
-                     "Ohne frueheren Stand darf keine Position als Sitzung zurueckbleiben")
+        XCTAssertNil(
+            defaults.object(forKey: "lastTrackID"),
+            "Ohne frueheren Stand darf kein Titel als Sitzung zurueckbleiben")
+        XCTAssertNil(
+            defaults.object(forKey: "lastSubtune"),
+            "Ohne frueheren Stand darf kein Subtune als Sitzung zurueckbleiben")
+        XCTAssertNil(
+            defaults.object(forKey: "lastPosition"),
+            "Ohne frueheren Stand darf keine Position als Sitzung zurueckbleiben")
     }
 
     // MARK: - Import von STIL und Songlaengen
@@ -690,14 +775,15 @@ final class LibraryImportIntegrationTests: XCTestCase {
         try oldText.write(to: oldURL, atomically: true, encoding: .utf8)
         try newText.write(to: newURL, atomically: true, encoding: .utf8)
 
-        let barrier = ImportReadBarrier(blockedURL: oldURL)
+        let reachedRead = XCTestExpectation(description: "Erste Metadatenauswahl erreicht Leseschranke")
+        let barrier = ImportReadBarrier(blockedURL: oldURL, reached: reachedRead)
         model.services.importDataLoader = { url in
             try await barrier.load(url)
         }
 
         startMetadataImport(kind, from: oldURL)
         let firstImport = try XCTUnwrap(metadataImportTask(kind))
-        guard await waitUntilImportIsBlocked(barrier) else {
+        guard await XCTWaiter.fulfillment(of: [reachedRead], timeout: 5) == .completed else {
             await barrier.release()
             XCTFail("Der erste Metadaten-Import erreichte die kontrollierte Lesesperre nicht.")
             return
@@ -708,37 +794,41 @@ final class LibraryImportIntegrationTests: XCTestCase {
         startMetadataImport(kind, from: newURL)
         let secondImport = try XCTUnwrap(metadataImportTask(kind))
 
-        // Der neue Auftrag muss den alten abbrechen und selbst ganz fertig
-        // werden, waehrend der Test den ersten Leser noch festhaelt. In der
-        // frueheren, unkoordinierten Fassung war genau das moeglich; erst danach
-        // geben wir den alten Auftrag frei und beweisen, dass er nichts mehr
-        // ueberschreibt.
-        guard await waitUntilMetadataImportFinishes(kind) else {
-            await barrier.release()
-            await firstImport.value
+        // Die zweite Auswahl storniert den ersten Zugriff, dessen
+        // Leseschranke die Stornierung weitergibt.
+        let finished = XCTestExpectation(description: "Zweiter Metadaten-Import beendet")
+        Task {
             await secondImport.value
+            finished.fulfill()
+        }
+        let result = await XCTWaiter.fulfillment(of: [finished], timeout: 5)
+        await barrier.release()
+        guard result == .completed else {
+            firstImport.cancel()
+            secondImport.cancel()
             XCTFail("Der zweite Metadaten-Import wurde nicht rechtzeitig fertig.")
             return
         }
-        await barrier.release()
         await firstImport.value
-        await secondImport.value
         await metadataLoadTask(kind)?.value
 
         let destination = try XCTUnwrap(metadataDestination(kind))
-        XCTAssertEqual(try Data(contentsOf: destination), Data(newText.utf8),
-                       "Auf der Platte muss exakt die zuletzt gewaehlte Datei stehen")
+        XCTAssertEqual(
+            try Data(contentsOf: destination), Data(newText.utf8),
+            "Auf der Platte muss exakt die zuletzt gewaehlte Datei stehen")
 
         switch kind {
         case .stil:
             model.setCurrentTrackID("NeuesStueck.sid")
-            XCTAssertNotNil(model.currentSTILInfo,
-                            "Geladen sein muss der STIL-Bestand der zweiten Auswahl")
+            XCTAssertNotNil(
+                model.currentSTILInfo,
+                "Geladen sein muss der STIL-Bestand der zweiten Auswahl")
             model.setCurrentTrackID("AltesStueck.sid")
             XCTAssertNil(model.currentSTILInfo)
         case .songlengths:
-            XCTAssertEqual(model.songlengthDB?.lengths(forMD5: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
-                           [120])
+            XCTAssertEqual(
+                model.songlengthDB?.lengths(forMD5: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+                [120])
             XCTAssertNil(model.songlengthDB?.lengths(forMD5: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
         }
     }
@@ -771,25 +861,4 @@ final class LibraryImportIntegrationTests: XCTestCase {
         }
     }
 
-    /// Begrenzt das Warten selbst. Ein XCTest-Zeitlimit koennte eine haengende
-    /// Continuation nicht aufloesen und damit die ganze Suite festhalten.
-    private func waitUntilImportIsBlocked(_ barrier: ImportReadBarrier,
-                                          timeout: TimeInterval = 2) async -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if await barrier.isWaiting { return true }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        return false
-    }
-
-    private func waitUntilMetadataImportFinishes(_ kind: MetadataImport,
-                                                 timeout: TimeInterval = 2) async -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if metadataImportTask(kind) == nil { return true }
-            try? await Task.sleep(nanoseconds: 10_000_000)
-        }
-        return false
-    }
 }

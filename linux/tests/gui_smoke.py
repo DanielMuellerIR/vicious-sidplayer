@@ -52,15 +52,13 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
         base / "bin/vicious-sid-desktop-engine",
         ["--support-dir", str(temporary / "support"), "--root", str(root)],
     )
-    window = PlayerWindow(
-        engine, base / "resources", (base / "VERSION").read_text().strip()
-    )
+    window = PlayerWindow(engine, base / "resources", (base / "VERSION").read_text().strip())
     window.resize(1200, 700)
     window.show()
     engine.failed.connect(failures.append)
     try:
         wait(
-            lambda: window.total == 2 and window.state.get("state") == "Playing",
+            lambda: window.sidebar.total == 2 and window.state.get("state") == "Playing",
             "Bibliothek und Autoplay",
         )
         wait(lambda: window.state.get("elapsed", 0) > 0.5, "Wiedergabefortschritt")
@@ -71,6 +69,21 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
         app.processEvents()
         assert abs(window.state["elapsed"] - position) < 0.08
         assert window.state["chips"][0]["voices"][0]["hertz"] > 0
+        snapshot = window.state
+        try:
+            snapshot["export"]["progress"] = {"fraction": 1}
+        except TypeError:
+            pass
+        else:
+            raise AssertionError("Qt-Empfänger konnte den Engine-Snapshot ändern.")
+        window.send("endTime", value="3600")
+        wait(lambda: window.transport.duration.text() == "1:00:00", "Stundenformat aus der Engine")
+        assert snapshot["durationText"] != "1:00:00"
+        window.send("endTime", value="")
+        wait(
+            lambda: window.state.get("durationSource") != "personal",
+            "Persönliche Länge zurücksetzen",
+        )
         window.grab().save(str(evidence / "linux-light.png"))
         window.centralWidget().grab().save(str(evidence / "linux-light-content.png"))
 
@@ -96,20 +109,18 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
         QTest.qWait(100)
         window.grab().save(str(evidence / "linux-dark.png"))
         window.toggle_theme()
-        window.volume.setValue(35)
+        window.transport.volume.setValue(35)
         wait(lambda: window.state.get("volume") == 0.35, "Lautstärkeregler")
-        window.model_box.setCurrentIndex(2)
+        window.transport.model_box.setCurrentIndex(2)
         wait(lambda: window.state.get("model") == 8580, "SID-Modellregler")
-        window.clock_box.setCurrentIndex(2)
+        window.transport.clock_box.setCurrentIndex(2)
         wait(
-            lambda: (
-                window.state.get("clock") == "ntsc" and not window.state.get("seeking")
-            ),
+            lambda: window.state.get("clock") == "ntsc" and not window.state.get("seeking"),
             "Taktregler",
         )
-        window.model_box.setCurrentIndex(0)
-        window.clock_box.setCurrentIndex(0)
-        window.volume.setValue(100)
+        window.transport.model_box.setCurrentIndex(0)
+        window.transport.clock_box.setCurrentIndex(0)
+        window.transport.volume.setValue(100)
         wait(
             lambda: (
                 window.state.get("clock") == "auto"
@@ -122,34 +133,31 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
         wait(lambda: window.state.get("state") == "Stopped", "Stopp")
         window.send("seek", seconds=2)
         wait(lambda: abs(window.state.get("elapsed", 0) - 2) < 0.05, "Seek bei Stopp")
-        QTest.mouseClick(window.transport_buttons["play"], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(window.transport.transport_buttons["play"], Qt.MouseButton.LeftButton)
         wait(
-            lambda: (
-                window.state.get("state") == "Playing"
-                and window.state.get("elapsed", 0) > 2.2
-            ),
+            lambda: window.state.get("state") == "Playing" and window.state.get("elapsed", 0) > 2.2,
             "Play übernimmt gepufferten Seek",
         )
-        QTest.mouseClick(window.transport_buttons["play"], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(window.transport.transport_buttons["play"], Qt.MouseButton.LeftButton)
         wait(lambda: window.state.get("state") == "Paused", "Play/Pause-Knopf")
         window.subtune(1)
         wait(lambda: window.state.get("subtune") == 1, "Subtune-Wechsel")
         window.send("favorite", id="Composer/Reference.sid")
-        wait(lambda: any(row.get("favorite") for row in window.rows), "Favorit")
-        window.search.setText("chips:3")
+        wait(lambda: any(row.get("favorite") for row in window.sidebar.rows), "Favorit")
+        window.sidebar.search.setText("chips:3")
         wait(
-            lambda: len(window.rows) == 1 and window.rows[0]["name"] == "Multi",
+            lambda: len(window.sidebar.rows) == 1 and window.sidebar.rows[0]["name"] == "Multi",
             "Core-Metadatensuche",
         )
-        index = window.track_model.index(0)
+        index = window.sidebar.track_model.index(0)
         QTest.mouseClick(
-            window.track_view.viewport(),
+            window.sidebar.track_view.viewport(),
             Qt.MouseButton.LeftButton,
-            pos=window.track_view.visualRect(index).center(),
+            pos=window.sidebar.track_view.visualRect(index).center(),
         )
         wait(lambda: len(window.state.get("chips", [])) == 3, "Titelliste wählt 3SID")
-        window.search.clear()
-        wait(lambda: len(window.rows) == 2, "Suche löschen")
+        window.sidebar.search.clear()
+        wait(lambda: len(window.sidebar.rows) == 2, "Suche löschen")
         window.send("mute", channel=3)
         wait(lambda: window.state["mixMuted"][3], "Stimme 4 stumm")
         window.send("solo", channel=7)
@@ -163,21 +171,19 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
             lambda: len(window.state.get("listening", {}).get("lists", [])) > 0,
             "Hörliste sichern",
         )
-        window.change_page(1)
-        window.tabs.select(1)
-        QTest.mouseClick(window.list_play, Qt.MouseButton.LeftButton)
+        window.sidebar.change_page(1)
+        window.sidebar.tabs.select(1)
+        QTest.mouseClick(window.sidebar.list_play, Qt.MouseButton.LeftButton)
         wait(
             lambda: (
-                (window.state.get("listening", {}).get("queue") or {}).get("kind")
-                == "savedList"
+                (window.state.get("listening", {}).get("queue") or {}).get("kind") == "savedList"
             ),
             "Hörliste per Knopf starten",
         )
         window.send("queueSelection")
         wait(
             lambda: (
-                (window.state.get("listening", {}).get("queue") or {}).get("kind")
-                == "selection"
+                (window.state.get("listening", {}).get("queue") or {}).get("kind") == "selection"
             ),
             "Auswahl als Hörfolge",
         )
@@ -187,16 +193,14 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
             "Lesezeichen",
         )
         window.send("note", text="Reference note")
-        wait(
-            lambda: len(window.state.get("history", {}).get("notes", [])) == 1, "Notiz"
-        )
+        wait(lambda: len(window.state.get("history", {}).get("notes", [])) == 1, "Notiz")
         for page, name in [(1, "lists"), (2, "queue"), (3, "history")]:
-            window.change_page(page)
-            window.tabs.select(page)
+            window.sidebar.change_page(page)
+            window.sidebar.tabs.select(page)
             QTest.qWait(80)
             window.grab().save(str(evidence / f"linux-{name}.png"))
-        window.change_page(0)
-        window.tabs.select(0)
+        window.sidebar.change_page(0)
+        window.sidebar.tabs.select(0)
         for cls, name in [
             (SettingsDialog, "settings"),
             (PlaybackDialog, "playback"),
@@ -228,6 +232,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
             checks=[
                 "Autoplay",
                 "Pause erhält Position",
+                "Schreibgeschützter Snapshot mit Stundenformat aus Swift",
                 "Seek bei Stopp",
                 "Play/Pause per Klick",
                 "Lautstärke-, Modell- und Taktregler",
@@ -245,20 +250,19 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
             errors=failures,
         )
         assert not failures, failures
-        (evidence / "result.json").write_text(
-            json.dumps(result, indent=2, ensure_ascii=False)
-        )
+        (evidence / "result.json").write_text(json.dumps(result, indent=2, ensure_ascii=False))
         print(json.dumps(result, ensure_ascii=False))
     except Exception:
         print(
             json.dumps(
                 dict(
-                    rows=window.rows,
+                    rows=window.sidebar.rows,
                     state=window.state,
                     errors=failures,
                     stderr=engine.stderr.decode(errors="replace"),
                 ),
                 ensure_ascii=False,
+                default=dict,
             ),
             flush=True,
         )

@@ -2,10 +2,11 @@
 """Update-Dialog im echten Qt-Lauf; GitHub-Antworten bleiben eigene Fixtures."""
 
 import argparse
+from io import BytesIO
 from pathlib import Path
 import tempfile
 import time
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -31,8 +32,11 @@ class FixtureUpdater:
 
     def check(self):
         time.sleep(0.05)
-        return dict(version="9.0.0", sha256="0" * 64,
-                    notes="Reference update\n<b>This remains plain text</b>")
+        return dict(
+            version="9.0.0",
+            sha256="0" * 64,
+            notes="Reference update\n<b>This remains plain text</b>",
+        )
 
     def install(self, ticket):
         assert ticket["version"] == "9.0.0"
@@ -55,18 +59,39 @@ with tempfile.TemporaryDirectory(prefix="vicious-update-gui-") as temporary:
     root = Path(temporary)
     music = root / "Music"
     write_sid(music / "Reference.sid")
-    engine = Engine(args.app / "bin/vicious-sid-desktop-engine",
-                    ["--support-dir", str(root / "Support"), "--root", str(music)])
+    engine = Engine(
+        args.app / "bin/vicious-sid-desktop-engine",
+        ["--support-dir", str(root / "Support"), "--root", str(music)],
+    )
     window = PlayerWindow(engine, args.app / "resources", "1.9.55")
     window.show()
     try:
         wait(lambda: window.state.get("state") == "Playing", "Autoplay")
         window.change_setting("automaticUpdates", False)
-        with patch("vicious_sid.update_dialog.Updater", FixtureUpdater):
-            action = next(action for action in window.menuBar().actions()[-1].menu().actions()
-                          if action.text() == "Nach Updates suchen …")
+        action = next(
+            action
+            for action in window.menuBar().actions()[-1].menu().actions()
+            if action.text() == "Nach Updates suchen …"
+        )
+        response = BytesIO()
+        response.headers = {"Content-Length": "xyz"}
+        opener = Mock()
+        opener.open.return_value = response
+        with patch("vicious_sid.update.urllib.request.build_opener", return_value=opener):
             action.trigger()
-            dialog = window.update_dialog
+            dialog = window.updates.dialog
+            wait(lambda: not dialog.busy, "Updateprüfung mit ungültigem Content-Length")
+            assert dialog.isVisible()
+            assert (
+                dialog.status.text()
+                == "Der Update-Server hat eine ungültige Download-Größe angegeben."
+            )
+            assert not dialog.install_button.isEnabled()
+            assert window.state["state"] == "Playing"
+            opener.open.assert_called_once()
+
+        with patch("vicious_sid.update_dialog.Updater", FixtureUpdater):
+            action.trigger()
             wait(lambda: not dialog.busy, "Updateprüfung")
             assert dialog.isVisible() and dialog.ticket["version"] == "9.0.0"
             assert not calls, "Prüfung hat ungefragt installiert"
@@ -90,10 +115,12 @@ with tempfile.TemporaryDirectory(prefix="vicious-update-gui-") as temporary:
             action.trigger()
             window.close()
             wait(lambda: not window.isVisible(), "Beenden während Updateprüfung")
-        print("Updateprüfung, Klartext, explizite Installation, Wiedergabe und Beenden während Prüfung bestanden.")
+        print(
+            "Fehlerhafter Content-Length, Updateprüfung, Klartext, explizite Installation, Wiedergabe und Beenden während Prüfung bestanden."
+        )
     finally:
-        if window.update_dialog and window.update_dialog.busy:
-            window.update_dialog.cancel()
-            wait(lambda: not window.update_dialog.busy, "Update-Thread beenden")
+        if window.updates.dialog and window.updates.dialog.busy:
+            window.updates.dialog.cancel()
+            wait(lambda: not window.updates.dialog.busy, "Update-Thread beenden")
         window.close()
         engine.close()

@@ -103,13 +103,13 @@ final class DeterminismTests: XCTestCase {
         header[1] = UInt8(ascii: "S")
         header[2] = UInt8(ascii: "I")
         header[3] = UInt8(ascii: "D")
-        putUInt16BE(2, at: 4)             // Version 2
-        putUInt16BE(0x7C, at: 6)          // dataOffset: Binary beginnt bei 0x7C
-        putUInt16BE(loadAddress, at: 8)   // Ladeadresse explizit im Header …
+        putUInt16BE(2, at: 4)  // Version 2
+        putUInt16BE(0x7C, at: 6)  // dataOffset: Binary beginnt bei 0x7C
+        putUInt16BE(loadAddress, at: 8)  // Ladeadresse explizit im Header …
         putUInt16BE(initAddress, at: 10)
         putUInt16BE(playAddress, at: 12)
-        putUInt16BE(1, at: 14)            // ein Subtune
-        putUInt16BE(1, at: 16)            // Startsong (1-basiert im Header)
+        putUInt16BE(1, at: 14)  // ein Subtune
+        putUInt16BE(1, at: 16)  // Startsong (1-basiert im Header)
         // Speed-Bits bei 18..21 bleiben 0 = VBI (50 Hz), kein CIA-Timer.
 
         putString("Determinism Probe", at: 0x16, maxLength: 32)
@@ -135,8 +135,9 @@ final class DeterminismTests: XCTestCase {
         // init endet nach 31 Bytes mit RTS, play beginnt unmittelbar danach.
         XCTAssertEqual(code.count, 31 + 8, "Programmlaenge passt nicht zum Layout")
         XCTAssertEqual(code[30], 0x60, "Byte 30 muss das RTS von init sein")
-        XCTAssertEqual(Self.playAddress, Self.loadAddress + 31,
-                       "playAddress zeigt nicht auf das erste Byte von play")
+        XCTAssertEqual(
+            Self.playAddress, Self.loadAddress + 31,
+            "playAddress zeigt nicht auf das erste Byte von play")
         XCTAssertEqual(code[38], 0x60, "Letztes Byte muss das RTS von play sein")
     }
 
@@ -151,8 +152,9 @@ final class DeterminismTests: XCTestCase {
         XCTAssertEqual(sid.playAddr, Self.playAddress)
         XCTAssertEqual(sid.prefModel, 8580, "Modell-Flag im Header nicht erkannt")
         XCTAssertEqual(sid.secondSidAddress, 0, "Single-SID erwartet")
-        XCTAssertEqual(sid.binaryData.count, Self.machineCode().count,
-                       "Bei expliziter Ladeadresse darf kein Byte uebersprungen werden")
+        XCTAssertEqual(
+            sid.binaryData.count, Self.machineCode().count,
+            "Bei expliziter Ladeadresse darf kein Byte uebersprungen werden")
     }
 
     /// Rendert eine Sekunde und prueft, dass ueberhaupt Ton entsteht.
@@ -199,9 +201,10 @@ final class DeterminismTests: XCTestCase {
         XCTAssertEqual(pcm.count, 44100 * 2, "Unerwartete Anzahl gerenderter Bytes")
         // Ermittelt am 2026-07-16 auf macOS-arm64 und unabhaengig auf Linux-x86_64
         // bestaetigt (Swift 6.0.3, Container swift:6.0).
-        XCTAssertEqual(MD5.hexString(of: Data(pcm)),
-                       "b36b7fdcd5a854b00f1e039ccf20d484",
-                       "Die Emulation rendert nicht mehr bitgenau dasselbe — siehe Kommentar über diesem Test")
+        XCTAssertEqual(
+            MD5.hexString(of: Data(pcm)),
+            "b36b7fdcd5a854b00f1e039ccf20d484",
+            "Die Emulation rendert nicht mehr bitgenau dasselbe — siehe Kommentar über diesem Test")
     }
 
     // MARK: - Hilfsmittel

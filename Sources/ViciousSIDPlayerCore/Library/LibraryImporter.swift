@@ -92,6 +92,12 @@ public struct LibraryImportFailure: Sendable, Equatable {
 
 /// Abschlussbericht eines Imports.
 public struct LibraryImportReport: Sendable, Equatable {
+    public enum IndexRefresh: Sendable, Equatable {
+        case notAttempted
+        case succeeded
+        case failed(String)
+    }
+
     /// Zielpfade relativ zur Bibliothekswurzel — die stabilen IDs der neuen Eintraege.
     public let imported: [String]
     public let skipped: [LibraryImportSkip]
@@ -99,19 +105,25 @@ public struct LibraryImportReport: Sendable, Equatable {
     /// Wurde der Import vorzeitig abgebrochen? Dann sind `imported` und Co.
     /// nur der bis dahin erreichte Stand — und der ist vollstaendig gueltig.
     public let wasCancelled: Bool
+    /// Ergebnis des Abgleichs nach dem Kopieren, unabhängig von den Dateiresultaten.
+    public let indexRefresh: IndexRefresh
 
     public var importedCount: Int { imported.count }
     public var skippedCount: Int { skipped.count }
     public var failedCount: Int { failed.count }
 
-    public init(imported: [String] = [],
-                skipped: [LibraryImportSkip] = [],
-                failed: [LibraryImportFailure] = [],
-                wasCancelled: Bool = false) {
+    public init(
+        imported: [String] = [],
+        skipped: [LibraryImportSkip] = [],
+        failed: [LibraryImportFailure] = [],
+        wasCancelled: Bool = false,
+        indexRefresh: IndexRefresh = .notAttempted
+    ) {
         self.imported = imported
         self.skipped = skipped
         self.failed = failed
         self.wasCancelled = wasCancelled
+        self.indexRefresh = indexRefresh
     }
 }
 
@@ -177,8 +189,10 @@ public struct LibraryImporter: Sendable {
     ///   wirft NICHT, sondern liefert einen Bericht mit `wasCancelled == true` —
     ///   sonst wuesste die UI nicht, was bereits kopiert wurde.
     @discardableResult
-    public func importFolder(at sourceFolder: URL,
-                             progress: ProgressHandler? = nil) async throws -> LibraryImportReport {
+    public func importFolder(
+        at sourceFolder: URL,
+        progress: ProgressHandler? = nil
+    ) async throws -> LibraryImportReport {
         let scoped = beginSecurityScope(sourceFolder)
         defer { endSecurityScope(sourceFolder, scoped) }
 
@@ -190,18 +204,22 @@ public struct LibraryImporter: Sendable {
         } catch is CancellationError {
             return LibraryImportReport(wasCancelled: true)
         }
-        return try await run(jobs: collected.jobs,
-                             traversalFailures: collected.failures,
-                             progress: progress)
+        return try await run(
+            jobs: collected.jobs,
+            traversalFailures: collected.failures,
+            progress: progress)
     }
 
     /// Importiert einzelne Dateien (Mehrfachauswahl, "Oeffnen mit", AirDrop).
     /// Sie landen flach in der Wurzel — es gibt keine Ordnerstruktur, die man
     /// erhalten koennte.
     @discardableResult
-    public func importFiles(_ urls: [URL],
-                            progress: ProgressHandler? = nil) async throws -> LibraryImportReport {
-        let jobs = urls
+    public func importFiles(
+        _ urls: [URL],
+        progress: ProgressHandler? = nil
+    ) async throws -> LibraryImportReport {
+        let jobs =
+            urls
             .filter { SidFileType.matches($0) }
             .map { Job(source: $0, relativePath: $0.lastPathComponent) }
         return try await run(jobs: jobs, traversalFailures: [], progress: progress)
@@ -233,24 +251,27 @@ public struct LibraryImporter: Sendable {
         // gesperrt, sondern der ganze Import unmoeglich. Das wird hier gemerkt
         // und nach der Schleife als Gesamtfehler geworfen.
         var rootUnreadable = false
-        guard let enumerator = fm.enumerator(
-            at: folder,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles],
-            errorHandler: { url, error in
-                guard let relative = LibraryPath.relativePath(of: url, underRootComponents: rootComponents) else {
-                    // Nur die Quellwurzel liegt nicht UNTERHALB der Quellwurzel —
-                    // daran erkennt man sie. `false` beendet die Enumeration.
-                    rootUnreadable = true
-                    return false
+        guard
+            let enumerator = fm.enumerator(
+                at: folder,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles],
+                errorHandler: { url, error in
+                    guard let relative = LibraryPath.relativePath(of: url, underRootComponents: rootComponents) else {
+                        // Nur die Quellwurzel liegt nicht UNTERHALB der Quellwurzel —
+                        // daran erkennt man sie. `false` beendet die Enumeration.
+                        rootUnreadable = true
+                        return false
+                    }
+                    failures.append(
+                        LibraryImportFailure(
+                            sourceRelativePath: relative,
+                            reason: .unreadable,
+                            message: error.localizedDescription))
+                    return true
                 }
-                failures.append(LibraryImportFailure(
-                    sourceRelativePath: relative,
-                    reason: .unreadable,
-                    message: error.localizedDescription))
-                return true
-            }
-        ) else {
+            )
+        else {
             throw LibraryImportError.sourceUnreadable(folder.lastPathComponent)
         }
 
@@ -286,9 +307,11 @@ public struct LibraryImporter: Sendable {
     /// - Throws: nur `LibraryImportError.destinationUnavailable`, wenn die
     ///   Bibliothekswurzel fehlt und sich nicht anlegen laesst. Ein Task-Abbruch
     ///   wirft nicht, sondern liefert den Bericht mit `wasCancelled == true`.
-    private func run(jobs: [Job],
-                     traversalFailures: [LibraryImportFailure],
-                     progress: ProgressHandler?) async throws -> LibraryImportReport {
+    private func run(
+        jobs: [Job],
+        traversalFailures: [LibraryImportFailure],
+        progress: ProgressHandler?
+    ) async throws -> LibraryImportReport {
         let fm = library.fileManager
         // Die Wurzel kann zwischen zwei Importen verschwunden sein (Reset,
         // Nutzer hat sie im Finder geloescht) — deshalb hier noch einmal anlegen.
@@ -317,9 +340,11 @@ public struct LibraryImporter: Sendable {
                 break
             }
 
-            progress?(LibraryImportProgress(completed: index,
-                                            total: jobs.count,
-                                            currentFileName: job.fileName))
+            progress?(
+                LibraryImportProgress(
+                    completed: index,
+                    total: jobs.count,
+                    currentFileName: job.fileName))
 
             let outcome: Outcome
             do {
@@ -337,9 +362,11 @@ public struct LibraryImporter: Sendable {
             case .skipped(let reason):
                 skipped.append(LibraryImportSkip(sourceRelativePath: job.relativePath, reason: reason))
             case .failed(let reason, let message):
-                failed.append(LibraryImportFailure(sourceRelativePath: job.relativePath,
-                                                   reason: reason,
-                                                   message: message))
+                failed.append(
+                    LibraryImportFailure(
+                        sourceRelativePath: job.relativePath,
+                        reason: reason,
+                        message: message))
             }
         }
 
@@ -349,21 +376,29 @@ public struct LibraryImporter: Sendable {
         let processed = imported.count + skipped.count + failed.count - traversalFailures.count
         progress?(LibraryImportProgress(completed: processed, total: jobs.count, currentFileName: ""))
 
-        // Index angleichen — auch nach einem Abbruch. Genau das macht den
-        // abgebrochenen Zustand konsistent: was kopiert wurde, ist danach
-        // vollstaendig indiziert, nichts haengt halb in der Luft.
+        // Auch nach einem Abbruch die kopierten Dateien in den Index aufnehmen.
+        // Ein Scanfehler ändert nichts am Ergebnis der Dateiübernahmen.
         //
         // Warum `Task.detached`: nach einem Abbruch ist DIESER Task als
         // "cancelled" markiert, und der Scan in `refresh()` bricht dann sofort
         // wieder ab — die eben kopierten Dateien landeten nie im Index. Ein
         // abgekoppelter Task erbt den Abbruchzustand nicht und laeuft durch.
         let library = self.library
-        await Task.detached { _ = try? library.refresh() }.value
+        let indexRefresh = await Task.detached { () -> LibraryImportReport.IndexRefresh in
+            do {
+                try library.refresh()
+                return .succeeded
+            } catch {
+                return .failed(error.localizedDescription)
+            }
+        }.value
 
-        return LibraryImportReport(imported: imported,
-                                   skipped: skipped,
-                                   failed: failed,
-                                   wasCancelled: cancelled)
+        return LibraryImportReport(
+            imported: imported,
+            skipped: skipped,
+            failed: failed,
+            wasCancelled: cancelled,
+            indexRefresh: indexRefresh)
     }
 
     private enum Outcome {
@@ -390,8 +425,9 @@ public struct LibraryImporter: Sendable {
         } catch is CancellationError {
             throw CancellationError()
         } catch is PlaceholderNotMaterializedError {
-            return .failed(.notMaterialized,
-                           "Der File Provider hat die Datei nicht innerhalb der Wartezeit bereitgestellt.")
+            return .failed(
+                .notMaterialized,
+                "Der File Provider hat die Datei nicht innerhalb der Wartezeit bereitgestellt.")
         } catch let error as LibraryImportError {
             // Erreichbar ueber `coordinatedRead`: liefert `NSFileCoordinator`
             // weder Inhalt noch Fehler, wirft es `sourceUnreadable`. Das ist ein
@@ -415,8 +451,9 @@ public struct LibraryImporter: Sendable {
             //    eine temporaere Datei, dann umbenennen. Ein Abbruch oder Absturz
             //    hinterlaesst so nie eine halb kopierte Datei in der Bibliothek.
             do {
-                try fm.createDirectory(at: target.deletingLastPathComponent(),
-                                       withIntermediateDirectories: true)
+                try fm.createDirectory(
+                    at: target.deletingLastPathComponent(),
+                    withIntermediateDirectories: true)
                 guard LibraryPath.isContained(target, in: library.root) else {
                     return .failed(.copyFailed, "Der Zielpfad liegt ausserhalb der Bibliothek.")
                 }
@@ -456,8 +493,9 @@ public struct LibraryImporter: Sendable {
             func record(_ url: URL) {
                 let name = url.deletingPathExtension().lastPathComponent
                 guard let dash = name.lastIndex(of: "-"),
-                      let number = Int(name[name.index(after: dash)...]), number >= 2,
-                      String(number) == name[name.index(after: dash)...] else { return }
+                    let number = Int(name[name.index(after: dash)...]), number >= 2,
+                    String(number) == name[name.index(after: dash)...]
+                else { return }
                 let key = Key(base: String(name[..<dash]), ext: url.pathExtension)
                 variants[key, default: [:]][number, default: []].append(url)
             }
@@ -476,8 +514,9 @@ public struct LibraryImporter: Sendable {
                 for entry in entries { directory.record(entry) }
                 directories[folder] = directory
             }
-            let key = Key(base: preferred.deletingPathExtension().lastPathComponent,
-                          ext: preferred.pathExtension)
+            let key = Key(
+                base: preferred.deletingPathExtension().lastPathComponent,
+                ext: preferred.pathExtension)
             return directory.variants[key] ?? [:]
         }
 
@@ -503,8 +542,10 @@ public struct LibraryImporter: Sendable {
     /// Der Inhaltsvergleich laeuft ueber die Dateigroesse als billigen Vorfilter
     /// und erst danach ueber MD5 — verschieden grosse Dateien koennen gar nicht
     /// gleich sein, und dann muss man sie auch nicht einlesen.
-    private func resolveDestination(_ preferred: URL, sourceData: Data,
-                                    destinations: DestinationIndex) -> Destination {
+    private func resolveDestination(
+        _ preferred: URL, sourceData: Data,
+        destinations: DestinationIndex
+    ) -> Destination {
         let fm = library.fileManager
         let sourceHash = MD5.hexString(of: sourceData)
         if isSameContent(preferred, size: sourceData.count, hash: sourceHash) { return .duplicate }
@@ -522,8 +563,12 @@ public struct LibraryImporter: Sendable {
         }
         if !fm.fileExists(atPath: preferred.path) { return .use(preferred) }
         var suffix = 2
-        while variants[suffix] != nil || fm.fileExists(atPath: directory
-            .appendingPathComponent("\(base)-\(suffix)").appendingPathExtension(ext).path) {
+        while variants[suffix] != nil
+            || fm.fileExists(
+                atPath:
+                    directory
+                    .appendingPathComponent("\(base)-\(suffix)").appendingPathExtension(ext).path)
+        {
             suffix += 1
         }
         return .use(directory.appendingPathComponent("\(base)-\(suffix)").appendingPathExtension(ext))
@@ -559,15 +604,16 @@ public struct LibraryImporter: Sendable {
     ///   eine leere Platzhalterdatei liefern.
     private func materializedData(at url: URL) async throws -> Data {
         #if canImport(Darwin)
-        let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
-        if let values = try? url.resourceValues(forKeys: keys),
-           values.isUbiquitousItem == true,
-           values.ubiquitousItemDownloadingStatus != .current {
-            try? library.fileManager.startDownloadingUbiquitousItem(at: url)
-            guard try await waitForDownload(url) else {
-                throw PlaceholderNotMaterializedError()
+            let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
+            if let values = try? url.resourceValues(forKeys: keys),
+                values.isUbiquitousItem == true,
+                values.ubiquitousItemDownloadingStatus != .current
+            {
+                try? library.fileManager.startDownloadingUbiquitousItem(at: url)
+                guard try await waitForDownload(url) else {
+                    throw PlaceholderNotMaterializedError()
+                }
             }
-        }
         #endif
         return try coordinatedRead(url)
     }
@@ -578,54 +624,55 @@ public struct LibraryImporter: Sendable {
     private struct PlaceholderNotMaterializedError: Error {}
 
     #if canImport(Darwin)
-    /// Wartet, bis der File Provider die Datei lokal bereitgestellt hat.
-    ///
-    /// - Returns: `true`, sobald der Downloadstatus `.current` meldet;
-    ///   `false` nach Ablauf von `timeout` Sekunden. Die drei Ausgaenge
-    ///   (bereit / Timeout / Abbruch) sind bewusst unterscheidbar — frueher
-    ///   kehrte die Funktion in allen drei Faellen gleich zurueck, und der
-    ///   anschliessende Lesevorgang lief auch gegen nie gelieferte Inhalte.
-    /// - Throws: `CancellationError` bei Task-Abbruch.
-    private func waitForDownload(_ url: URL, timeout: TimeInterval = 15) async throws -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            try Task.checkCancellation()
-            if let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
-               values.ubiquitousItemDownloadingStatus == .current {
-                return true
+        /// Wartet, bis der File Provider die Datei lokal bereitgestellt hat.
+        ///
+        /// - Returns: `true`, sobald der Downloadstatus `.current` meldet;
+        ///   `false` nach Ablauf von `timeout` Sekunden. Die drei Ausgaenge
+        ///   (bereit / Timeout / Abbruch) sind bewusst unterscheidbar — frueher
+        ///   kehrte die Funktion in allen drei Faellen gleich zurueck, und der
+        ///   anschliessende Lesevorgang lief auch gegen nie gelieferte Inhalte.
+        /// - Throws: `CancellationError` bei Task-Abbruch.
+        private func waitForDownload(_ url: URL, timeout: TimeInterval = 15) async throws -> Bool {
+            let deadline = Date().addingTimeInterval(timeout)
+            while Date() < deadline {
+                try Task.checkCancellation()
+                if let values = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
+                    values.ubiquitousItemDownloadingStatus == .current
+                {
+                    return true
+                }
+                // 100 ms Pause: haeufig genug fuer fluessige Fortschrittsanzeige,
+                // selten genug, um nicht sinnlos CPU zu verbrennen.
+                try? await Task.sleep(nanoseconds: 100_000_000)
             }
-            // 100 ms Pause: haeufig genug fuer fluessige Fortschrittsanzeige,
-            // selten genug, um nicht sinnlos CPU zu verbrennen.
-            try? await Task.sleep(nanoseconds: 100_000_000)
+            return false
         }
-        return false
-    }
     #endif
 
     /// Liest die Datei koordiniert (auf Apple-Plattformen) bzw. direkt (Linux,
     /// wo es weder File Provider noch `NSFileCoordinator` gibt).
     private func coordinatedRead(_ url: URL) throws -> Data {
         #if canImport(Darwin)
-        var coordinatorError: NSError?
-        var readResult: Result<Data, Error>?
-        NSFileCoordinator(filePresenter: nil).coordinate(
-            readingItemAt: url,
-            options: [.withoutChanges],
-            error: &coordinatorError
-        ) { readableURL in
-            readResult = Result { try Data(contentsOf: readableURL) }
-        }
-        if let coordinatorError { throw coordinatorError }
-        switch readResult {
-        case .success(let data):
-            return data
-        case .failure(let error):
-            throw error
-        case nil:
-            throw LibraryImportError.sourceUnreadable(url.lastPathComponent)
-        }
+            var coordinatorError: NSError?
+            var readResult: Result<Data, Error>?
+            NSFileCoordinator(filePresenter: nil).coordinate(
+                readingItemAt: url,
+                options: [.withoutChanges],
+                error: &coordinatorError
+            ) { readableURL in
+                readResult = Result { try Data(contentsOf: readableURL) }
+            }
+            if let coordinatorError { throw coordinatorError }
+            switch readResult {
+            case .success(let data):
+                return data
+            case .failure(let error):
+                throw error
+            case nil:
+                throw LibraryImportError.sourceUnreadable(url.lastPathComponent)
+            }
         #else
-        return try Data(contentsOf: url)
+            return try Data(contentsOf: url)
         #endif
     }
 
@@ -640,15 +687,15 @@ public struct LibraryImporter: Sendable {
     /// Systems.
     private func beginSecurityScope(_ url: URL) -> Bool {
         #if canImport(Darwin)
-        return url.startAccessingSecurityScopedResource()
+            return url.startAccessingSecurityScopedResource()
         #else
-        return false
+            return false
         #endif
     }
 
     private func endSecurityScope(_ url: URL, _ started: Bool) {
         #if canImport(Darwin)
-        if started { url.stopAccessingSecurityScopedResource() }
+            if started { url.stopAccessingSecurityScopedResource() }
         #endif
     }
 }

@@ -12,16 +12,25 @@ struct MetadataSearchTools: View {
     var body: some View {
         Menu {
             ForEach(saved.document.searches) { search in
-                Button(search.name) { query = search.query; favoritesOnly = search.favoritesOnly }
+                Button(search.name) {
+                    query = search.query
+                    favoritesOnly = search.favoritesOnly
+                }
             }
             Divider()
             Button("Suchhilfe", systemImage: "questionmark.circle") { showHelp = true }
-            Button("Suche sichern") { name = ""; editorRequest = SavedSearchEditorRequest(editingID: nil) }
-                .disabled(saved.isReadOnly || !saved.isLoaded || LibrarySearchQuery(query).error != nil)
+            Button("Suche sichern") {
+                name = ""
+                editorRequest = SavedSearchEditorRequest(editingID: nil)
+            }
+            .disabled(saved.isReadOnly || !saved.isLoaded || LibrarySearchQuery(query).error != nil)
             Menu("Verwalten") {
                 ForEach(saved.document.searches) { search in
                     Menu(search.name) {
-                        Button("Umbenennen") { name = search.name; editorRequest = SavedSearchEditorRequest(editingID: search.id) }
+                        Button("Umbenennen") {
+                            name = search.name
+                            editorRequest = SavedSearchEditorRequest(editingID: search.id)
+                        }
                         Button("Löschen", role: .destructive) { saved.remove(search.id) }
                     }
                 }
@@ -42,8 +51,11 @@ struct MetadataSearchTools: View {
                         ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { editorRequest = nil } }
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Sichern") {
-                                if let editingID = request.editingID { saved.rename(editingID, to: name) }
-                                else { saved.save(name: name, query: query, favoritesOnly: favoritesOnly) }
+                                if let editingID = request.editingID {
+                                    saved.rename(editingID, to: name)
+                                } else {
+                                    saved.save(name: name, query: query, favoritesOnly: favoritesOnly)
+                                }
                                 editorRequest = nil
                             }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
@@ -62,9 +74,18 @@ struct MetadataSearchTools: View {
                         Text("Mehrere Begriffe gelten zusammen. Leerzeichen in Werten: author:\"Rob Hubbard\"")
                     }
                     Section("Beispiele") {
-                        Button("3SID") { query = "chips:3"; showHelp = false }
-                        Button("Kurze Titel") { query = "max:3:00"; showHelp = false }
-                        Button("Unbekannte Dauer") { query = "duration:unknown"; showHelp = false }
+                        Button("3SID") {
+                            query = "chips:3"
+                            showHelp = false
+                        }
+                        Button("Kurze Titel") {
+                            query = "max:3:00"
+                            showHelp = false
+                        }
+                        Button("Unbekannte Dauer") {
+                            query = "duration:unknown"
+                            showHelp = false
+                        }
                     }
                 }
                 .navigationTitle("Suchhilfe")
@@ -82,7 +103,9 @@ struct MetadataSearchStatus: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let error = LibrarySearchQuery(query).error { Label(error, systemImage: "exclamationmark.triangle") }
-            if metadata.isIndexing { Text("Metadaten: \(metadata.indexedCount)/\(metadata.totalCount)").foregroundStyle(.secondary) }
+            if metadata.isIndexing {
+                Text("Metadaten: \(metadata.indexedCount)/\(metadata.totalCount)").foregroundStyle(.secondary)
+            }
             if metadata.storageError != nil { Text("Metadatencache konnte nicht gesichert werden.") }
             if let error = saved.error {
                 Text(error)

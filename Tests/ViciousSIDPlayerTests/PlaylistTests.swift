@@ -36,11 +36,12 @@ final class PlaylistTests: XCTestCase {
     }
 
     private func entry(_ relativePath: String) -> MusicLibraryEntry {
-        MusicLibraryEntry(relativePath: relativePath,
-                          displayName: (relativePath as NSString).lastPathComponent
-                              .replacingOccurrences(of: ".sid", with: ""),
-                          fileSize: 128,
-                          modificationDate: Date(timeIntervalSince1970: 0))
+        MusicLibraryEntry(
+            relativePath: relativePath,
+            displayName: (relativePath as NSString).lastPathComponent
+                .replacingOccurrences(of: ".sid", with: ""),
+            fileSize: 128,
+            modificationDate: Date(timeIntervalSince1970: 0))
     }
 
     // MARK: - Titel-Identitaet
@@ -53,8 +54,9 @@ final class PlaylistTests: XCTestCase {
         let outside = URL(fileURLWithPath: "/Users/test/Downloads/Fremd.sid")
         let external = PlaylistTrackID.make(for: outside, root: root)
         XCTAssertEqual(external, "/Users/test/Downloads/Fremd.sid")
-        XCTAssertTrue(PlaylistTrackID.isExternal(external),
-                      "Ein absoluter Pfad muss als Fremdtitel erkennbar bleiben")
+        XCTAssertTrue(
+            PlaylistTrackID.isExternal(external),
+            "Ein absoluter Pfad muss als Fremdtitel erkennbar bleiben")
     }
 
     func testTrackIDWithoutLibraryIsAlwaysAbsolute() {
@@ -71,12 +73,14 @@ final class PlaylistTests: XCTestCase {
 
     func testMigrationIsIdempotentAndLeavesForeignPathsAlone() {
         let alreadyRelative = "Hubbard/Sanxion.sid"
-        XCTAssertEqual(PlaylistTrackID.migrate(alreadyRelative, root: root), alreadyRelative,
-                       "Ein zweiter Durchlauf darf nichts mehr veraendern")
+        XCTAssertEqual(
+            PlaylistTrackID.migrate(alreadyRelative, root: root), alreadyRelative,
+            "Ein zweiter Durchlauf darf nichts mehr veraendern")
 
         let foreign = "/Users/test/Downloads/Fremd.sid"
-        XCTAssertEqual(PlaylistTrackID.migrate(foreign, root: root), foreign,
-                       "Ausserhalb der Wurzel bleibt der absolute Pfad die Identitaet")
+        XCTAssertEqual(
+            PlaylistTrackID.migrate(foreign, root: root), foreign,
+            "Ausserhalb der Wurzel bleibt der absolute Pfad die Identitaet")
     }
 
     // MARK: - Aufnahme und Duplikate
@@ -90,10 +94,12 @@ final class PlaylistTests: XCTestCase {
         playlist.append([inRoot("Hubbard/Cybernoid.sid"), inRoot("Aleksi/Cybernoid.sid")], root: root)
 
         XCTAssertEqual(playlist.count, 2)
-        XCTAssertEqual(playlist.tracks.map(\.id).sorted(),
-                       ["Aleksi/Cybernoid.sid", "Hubbard/Cybernoid.sid"])
-        XCTAssertEqual(Set(playlist.tracks.map(\.name)), ["Cybernoid"],
-                       "Der Anzeigename bleibt der Dateiname; unterschieden wird ueber den Ordner")
+        XCTAssertEqual(
+            playlist.tracks.map(\.id).sorted(),
+            ["Aleksi/Cybernoid.sid", "Hubbard/Cybernoid.sid"])
+        XCTAssertEqual(
+            Set(playlist.tracks.map(\.name)), ["Cybernoid"],
+            "Der Anzeigename bleibt der Dateiname; unterschieden wird ueber den Ordner")
     }
 
     func testTheSameFileIsNeverAddedTwice() {
@@ -103,8 +109,9 @@ final class PlaylistTests: XCTestCase {
 
         XCTAssertEqual(playlist.count, 1)
         XCTAssertTrue(second.addedIDs.isEmpty)
-        XCTAssertEqual(second.firstIndex, 0,
-                       "Wer eine bereits geladene Datei erneut hereinzieht, will sie hoeren")
+        XCTAssertEqual(
+            second.firstIndex, 0,
+            "Wer eine bereits geladene Datei erneut hereinzieht, will sie hoeren")
     }
 
     func testAdditionsReportTheFirstEntryOfTheBatch() {
@@ -124,9 +131,10 @@ final class PlaylistTests: XCTestCase {
         playlist.append([dropped], root: root)
         playlist.setLibrary([entry("Sanxion.sid"), entry("Commando.sid")], root: root)
 
-        XCTAssertEqual(playlist.tracks.map(\.id),
-                       ["Commando.sid", "Sanxion.sid", "/Users/test/Downloads/Fremd.sid"],
-                       "Bibliothek vorn, hereingezogene Titel bleiben hinten stehen")
+        XCTAssertEqual(
+            playlist.tracks.map(\.id),
+            ["Commando.sid", "Sanxion.sid", "/Users/test/Downloads/Fremd.sid"],
+            "Bibliothek vorn, hereingezogene Titel bleiben hinten stehen")
     }
 
     func testLibraryReloadReplacesTheOldLibraryPart() {
@@ -134,21 +142,26 @@ final class PlaylistTests: XCTestCase {
         playlist.setLibrary([entry("Alt.sid")], root: root)
         playlist.setLibrary([entry("Neu.sid")], root: root)
 
-        XCTAssertEqual(playlist.tracks.map(\.id), ["Neu.sid"],
-                       "Eine geloeschte Datei darf nach dem Abgleich nicht stehenbleiben")
+        XCTAssertEqual(
+            playlist.tracks.map(\.id), ["Neu.sid"],
+            "Eine geloeschte Datei darf nach dem Abgleich nicht stehenbleiben")
     }
 
     // Der Index sortiert stur nach Zeichen, damit er reproduzierbar bleibt; die
     // Anzeige sortiert natuerlich, wie der Finder.
     func testLibraryTracksAreSortedNaturallyByFolderThenName() {
         var playlist = Playlist()
-        playlist.setLibrary([entry("Track10.sid"), entry("Track2.sid"),
-                             entry("Hubbard/Zeta.sid"), entry("Aleksi/alpha.sid")],
-                            root: root)
+        playlist.setLibrary(
+            [
+                entry("Track10.sid"), entry("Track2.sid"),
+                entry("Hubbard/Zeta.sid"), entry("Aleksi/alpha.sid"),
+            ],
+            root: root)
 
-        XCTAssertEqual(playlist.tracks.map(\.id),
-                       ["Track2.sid", "Track10.sid", "Aleksi/alpha.sid", "Hubbard/Zeta.sid"],
-                       "Wurzel zuerst, dann Ordner alphabetisch; Zahlen der Groesse nach")
+        XCTAssertEqual(
+            playlist.tracks.map(\.id),
+            ["Track2.sid", "Track10.sid", "Aleksi/alpha.sid", "Hubbard/Zeta.sid"],
+            "Wurzel zuerst, dann Ordner alphabetisch; Zahlen der Groesse nach")
     }
 
     // MARK: - Hintergrund-Abgleich: laufender Titel bleibt der laufende Titel
@@ -163,10 +176,13 @@ final class PlaylistTests: XCTestCase {
 
         // Der Scan findet einen Ordner, der alphabetisch VOR dem laufenden Titel
         // steht: Sanxion rutscht von Position 0 auf Position 1.
-        let newIndex = playlist.setLibrary([entry("Hubbard/Sanxion.sid"),
-                                            entry("Galway/Rambo.sid")],
-                                           root: root,
-                                           keepingTrackAt: 0)
+        let newIndex = playlist.setLibrary(
+            [
+                entry("Hubbard/Sanxion.sid"),
+                entry("Galway/Rambo.sid"),
+            ],
+            root: root,
+            keepingTrackAt: 0)
 
         XCTAssertEqual(playlist.tracks.map(\.id), ["Galway/Rambo.sid", "Hubbard/Sanxion.sid"])
         XCTAssertEqual(newIndex, 1, "Der laufende Titel wird ueber seine ID wiedergefunden, nicht ueber die Position")
@@ -178,9 +194,10 @@ final class PlaylistTests: XCTestCase {
         let playing = playlist.index(forID: "Sanxion.sid")!
 
         // Zwischen zwei Scans hat der Nutzer die Datei geloescht.
-        let newIndex = playlist.setLibrary([entry("Commando.sid")],
-                                           root: root,
-                                           keepingTrackAt: playing)
+        let newIndex = playlist.setLibrary(
+            [entry("Commando.sid")],
+            root: root,
+            keepingTrackAt: playing)
 
         XCTAssertEqual(newIndex, -1, "Ein verschwundener Titel darf nicht auf einen fremden Eintrag zeigen")
     }
@@ -202,9 +219,10 @@ final class PlaylistTests: XCTestCase {
         let playing = playlist.index(forID: dropped.path)!
         XCTAssertEqual(playing, 0)
 
-        let newIndex = playlist.setLibrary([entry("Sanxion.sid"), entry("Commando.sid")],
-                                           root: root,
-                                           keepingTrackAt: playing)
+        let newIndex = playlist.setLibrary(
+            [entry("Sanxion.sid"), entry("Commando.sid")],
+            root: root,
+            keepingTrackAt: playing)
 
         XCTAssertEqual(newIndex, 2, "Hereingezogene Titel ruecken hinter die Bibliothek")
         XCTAssertEqual(playlist.track(at: newIndex)?.id, dropped.path)
@@ -233,9 +251,10 @@ final class PlaylistTests: XCTestCase {
     }
 
     func testMenuWindowNeverExceedsItsLimit() {
-        XCTAssertEqual(PlaylistMenuWindow.indices(count: 50_001, anchor: 25_000).count,
-                       PlaylistMenuWindow.defaultLimit,
-                       "Bei einer HVSC-Sammlung darf das Menue nicht 50.000 Eintraege bauen")
+        XCTAssertEqual(
+            PlaylistMenuWindow.indices(count: 50_001, anchor: 25_000).count,
+            PlaylistMenuWindow.defaultLimit,
+            "Bei einer HVSC-Sammlung darf das Menue nicht 50.000 Eintraege bauen")
     }
 
     func testMenuOfAnEmptyPlaylistIsEmpty() {
@@ -250,31 +269,40 @@ final class PlaylistTests: XCTestCase {
         let favorites = PlaylistFavorites()
 
         XCTAssertEqual(visibleIDs(playlist, search: "sanx", favorites: favorites), ["Hubbard/Sanxion.sid"])
-        XCTAssertEqual(visibleIDs(playlist, search: "GALWAY", favorites: favorites), ["Galway/Rambo.sid"],
-                       "Der Ordnername gehoert zur Suche und die Gross-/Kleinschreibung nicht")
-        XCTAssertEqual(visibleIDs(playlist, search: "   ", favorites: favorites).count, 2,
-                       "Nur Leerraum ist keine Suche")
+        XCTAssertEqual(
+            visibleIDs(playlist, search: "GALWAY", favorites: favorites), ["Galway/Rambo.sid"],
+            "Der Ordnername gehoert zur Suche und die Gross-/Kleinschreibung nicht")
+        XCTAssertEqual(
+            visibleIDs(playlist, search: "   ", favorites: favorites).count, 2,
+            "Nur Leerraum ist keine Suche")
     }
 
     func testFavoritesOnlyFilterCombinesWithSearch() {
         var playlist = Playlist()
-        playlist.setLibrary([entry("Hubbard/Sanxion.sid"),
-                             entry("Hubbard/Commando.sid"),
-                             entry("Galway/Rambo.sid")], root: root)
+        playlist.setLibrary(
+            [
+                entry("Hubbard/Sanxion.sid"),
+                entry("Hubbard/Commando.sid"),
+                entry("Galway/Rambo.sid"),
+            ], root: root)
         var favorites = PlaylistFavorites()
         favorites.toggle("Hubbard/Sanxion.sid")
         favorites.toggle("Galway/Rambo.sid")
 
-        XCTAssertEqual(visibleIDs(playlist, search: "", favoritesOnly: true, favorites: favorites),
-                       ["Galway/Rambo.sid", "Hubbard/Sanxion.sid"])
-        XCTAssertEqual(visibleIDs(playlist, search: "hubbard", favoritesOnly: true, favorites: favorites),
-                       ["Hubbard/Sanxion.sid"])
+        XCTAssertEqual(
+            visibleIDs(playlist, search: "", favoritesOnly: true, favorites: favorites),
+            ["Galway/Rambo.sid", "Hubbard/Sanxion.sid"])
+        XCTAssertEqual(
+            visibleIDs(playlist, search: "hubbard", favoritesOnly: true, favorites: favorites),
+            ["Hubbard/Sanxion.sid"])
     }
 
-    private func visibleIDs(_ playlist: Playlist,
-                            search: String,
-                            favoritesOnly: Bool = false,
-                            favorites: PlaylistFavorites) -> [String] {
+    private func visibleIDs(
+        _ playlist: Playlist,
+        search: String,
+        favoritesOnly: Bool = false,
+        favorites: PlaylistFavorites
+    ) -> [String] {
         playlist.visibleIndices(searchText: search, favoritesOnly: favoritesOnly, favorites: favorites)
             .map { playlist.tracks[$0].id }
     }
@@ -282,12 +310,15 @@ final class PlaylistTests: XCTestCase {
     // MARK: - Favoriten
 
     func testFavoritesLoadedFromOldAbsolutePathsSurviveTheRebuild() {
-        let stored = [inRoot("Hubbard/Sanxion.sid").path,
-                      "/Users/test/Downloads/Fremd.sid"]
+        let stored = [
+            inRoot("Hubbard/Sanxion.sid").path,
+            "/Users/test/Downloads/Fremd.sid",
+        ]
         let favorites = PlaylistFavorites(storedValues: stored, root: root)
 
-        XCTAssertTrue(favorites.contains("Hubbard/Sanxion.sid"),
-                      "Der alte absolute Favorit muss den Titel weiterhin treffen")
+        XCTAssertTrue(
+            favorites.contains("Hubbard/Sanxion.sid"),
+            "Der alte absolute Favorit muss den Titel weiterhin treffen")
         XCTAssertTrue(favorites.contains("/Users/test/Downloads/Fremd.sid"))
     }
 
@@ -297,8 +328,9 @@ final class PlaylistTests: XCTestCase {
         XCTAssertTrue(favorites.toggle("A.sid"))
         XCTAssertFalse(favorites.toggle("B.sid"))
 
-        XCTAssertEqual(favorites.storageValue, ["A.sid"],
-                       "Gespeichert wird sortiert, damit die Einstellungen stabil bleiben")
+        XCTAssertEqual(
+            favorites.storageValue, ["A.sid"],
+            "Gespeichert wird sortiert, damit die Einstellungen stabil bleiben")
     }
 
     // MARK: - Naechster und vorheriger Titel
@@ -309,8 +341,9 @@ final class PlaylistTests: XCTestCase {
 
         XCTAssertEqual(playlist.nextIndex(after: 0, shuffle: false), 1)
         XCTAssertEqual(playlist.nextIndex(after: 2, shuffle: false), 0)
-        XCTAssertEqual(playlist.nextIndex(after: -1, shuffle: false), 0,
-                       "Ohne gewaehlten Titel beginnt die Wiedergabe vorn")
+        XCTAssertEqual(
+            playlist.nextIndex(after: -1, shuffle: false), 0,
+            "Ohne gewaehlten Titel beginnt die Wiedergabe vorn")
     }
 
     func testSingleTrackNeverAdvances() {
@@ -339,8 +372,9 @@ final class PlaylistTests: XCTestCase {
 
         XCTAssertEqual(playlist.previousIndex(before: 0), 2)
         XCTAssertEqual(playlist.previousIndex(before: 2), 1)
-        XCTAssertEqual(playlist.previousIndex(before: -1), 2,
-                       "Ohne gewaehlten Titel fuehrt \"zurueck\" ans Ende der Liste")
+        XCTAssertEqual(
+            playlist.previousIndex(before: -1), 2,
+            "Ohne gewaehlten Titel fuehrt \"zurueck\" ans Ende der Liste")
     }
 
     // MARK: - Scan eines beliebigen Ordners
@@ -349,20 +383,23 @@ final class PlaylistTests: XCTestCase {
     // der Bibliothek, aber ohne Bibliothek und ohne Indexdatei.
     func testScanFolderWorksWithoutALibraryAndLeavesNoTraces() throws {
         let dropped = base.appendingPathComponent("Fremdordner")
-        try fm.createDirectory(at: dropped.appendingPathComponent("Unterordner"),
-                               withIntermediateDirectories: true)
+        try fm.createDirectory(
+            at: dropped.appendingPathComponent("Unterordner"),
+            withIntermediateDirectories: true)
         try Data([0x01]).write(to: dropped.appendingPathComponent("Eins.sid"))
         try Data([0x01]).write(to: dropped.appendingPathComponent("Unterordner/Zwei.SID"))
         try Data([0x01]).write(to: dropped.appendingPathComponent("liesmich.txt"))
 
         let entries = try MusicLibrary.scanFolder(dropped, fileManager: fm)
 
-        XCTAssertEqual(entries.map(\.relativePath), ["Eins.sid", "Unterordner/Zwei.SID"],
-                       "Rekursiv, Grossschreibung egal, Fremddateien draussen")
+        XCTAssertEqual(
+            entries.map(\.relativePath), ["Eins.sid", "Unterordner/Zwei.SID"],
+            "Rekursiv, Grossschreibung egal, Fremddateien draussen")
         XCTAssertEqual(entries[1].url(relativeTo: dropped).lastPathComponent, "Zwei.SID")
-        XCTAssertEqual(try fm.contentsOfDirectory(atPath: dropped.path).sorted(),
-                       ["Eins.sid", "Unterordner", "liesmich.txt"],
-                       "Der Scan darf im fremden Ordner nichts anlegen")
+        XCTAssertEqual(
+            try fm.contentsOfDirectory(atPath: dropped.path).sorted(),
+            ["Eins.sid", "Unterordner", "liesmich.txt"],
+            "Der Scan darf im fremden Ordner nichts anlegen")
     }
 
     // MARK: - Index je Wurzel
@@ -379,22 +416,26 @@ final class PlaylistTests: XCTestCase {
         try fm.createDirectory(at: rootB, withIntermediateDirectories: true)
         try Data([0x01]).write(to: rootA.appendingPathComponent("NurInA.sid"))
 
-        let libraryA = MusicLibrary(root: rootA, supportDirectory: support, fileManager: fm,
-                                    indexFileName: MusicLibrary.indexFileName(forRoot: rootA))
+        let libraryA = MusicLibrary(
+            root: rootA, supportDirectory: support, fileManager: fm,
+            indexFileName: MusicLibrary.indexFileName(forRoot: rootA))
         try libraryA.refresh()
         XCTAssertEqual(libraryA.entries.map(\.relativePath), ["NurInA.sid"])
 
         // Dieselbe Ablage, andere Wurzel: der Index von A darf hier nicht
         // auftauchen — auch nicht vor dem ersten Abgleich.
-        let libraryB = MusicLibrary(root: rootB, supportDirectory: support, fileManager: fm,
-                                    indexFileName: MusicLibrary.indexFileName(forRoot: rootB))
-        XCTAssertTrue(libraryB.isEmpty,
-                      "Ein fremder Index darf nicht als Inhalt der neuen Wurzel erscheinen")
+        let libraryB = MusicLibrary(
+            root: rootB, supportDirectory: support, fileManager: fm,
+            indexFileName: MusicLibrary.indexFileName(forRoot: rootB))
+        XCTAssertTrue(
+            libraryB.isEmpty,
+            "Ein fremder Index darf nicht als Inhalt der neuen Wurzel erscheinen")
         XCTAssertNotEqual(libraryA.indexFileURL, libraryB.indexFileURL)
 
         // Und der Stand von A ueberlebt das Hin- und Herschalten.
-        let backToA = MusicLibrary(root: rootA, supportDirectory: support, fileManager: fm,
-                                   indexFileName: MusicLibrary.indexFileName(forRoot: rootA))
+        let backToA = MusicLibrary(
+            root: rootA, supportDirectory: support, fileManager: fm,
+            indexFileName: MusicLibrary.indexFileName(forRoot: rootA))
         XCTAssertEqual(backToA.entries.map(\.relativePath), ["NurInA.sid"])
     }
 }

@@ -39,7 +39,8 @@ struct LibraryView: View {
     /// App meldet ihn in ihrer Info.plist als importierten Typ an); kennt ihn
     /// niemand, hilfsweise ueber die Dateiendung. Ohne diesen Rueckfallweg
     /// stuende im Auswahldialog irgendwann gar nichts mehr zur Auswahl.
-    private static let sidContentType: UTType = UTType(SidFileType.uti)
+    private static let sidContentType: UTType =
+        UTType(SidFileType.uti)
         ?? UTType(filenameExtension: SidFileType.fileExtension)
         ?? .data
 
@@ -50,9 +51,10 @@ struct LibraryView: View {
 
     /// Sichtbare Zeilen des Ordnerbaums.
     private var treeRows: [LibraryRowItem] {
-        LibraryTree.rows(of: model.folderTree,
-                         expanded: expandedFolders,
-                         trackIndex: trackIndex)
+        LibraryTree.rows(
+            of: model.folderTree,
+            expanded: expandedFolders,
+            trackIndex: trackIndex)
     }
 
     var body: some View {
@@ -77,12 +79,18 @@ struct LibraryView: View {
                         model.lastImportReport = nil
                     }
                 }
+                if let reason = model.libraryRefreshError, model.importProgress == nil {
+                    LibraryRefreshErrorBanner(reason: reason, onRetry: model.refreshLibrary)
+                }
 
                 if page == .library {
                     searchBar
                     content
                 } else if page == .history {
-                    ListeningHistoryView { model.searchText = "heard:never"; page = .library }
+                    ListeningHistoryView {
+                        model.searchText = "heard:never"
+                        page = .library
+                    }
                 } else {
                     ListeningView(controller: model.listening, page: page)
                 }
@@ -93,7 +101,8 @@ struct LibraryView: View {
             .sheet(isPresented: $showListeningName) {
                 ListeningNameSheet(name: $listeningName) {
                     _ = model.saveListeningList(name: listeningName, entries: entriesToSave)
-                    showListeningName = false; page = .lists
+                    showListeningName = false
+                    page = .lists
                 }
             }
             .sheet(isPresented: $showCollectionTransfer, onDismiss: { model.collectionTransfer.reset() }) {
@@ -124,7 +133,9 @@ struct LibraryView: View {
                         .onSubmit { searchIsFocused = false }
                         .accessibilityIdentifier("library-search")
                     if !model.searchText.isEmpty {
-                        Button { model.searchText = "" } label: {
+                        Button {
+                            model.searchText = ""
+                        } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                                 .frame(width: 44, height: 44)
                         }.accessibilityLabel("Suche leeren")
@@ -132,7 +143,8 @@ struct LibraryView: View {
                 }
                 .padding(.horizontal, 10).frame(minHeight: 44)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
-                MetadataSearchTools(saved: model.savedSearches,
+                MetadataSearchTools(
+                    saved: model.savedSearches,
                     query: $model.searchText, favoritesOnly: $model.favoritesOnly)
             }
             MetadataSearchStatus(metadata: model.metadataIndex, saved: model.savedSearches, query: model.searchText)
@@ -182,9 +194,14 @@ struct LibraryView: View {
                         toggleFolder(row.id)
                     }
                     .contextMenu {
-                        Button("Ordner abspielen") { model.startListeningScope(.folder(row.id), name: row.name); page = .queue }
-                        Button("Ordner als Hörfolge sichern") { prepareListeningList(scope: .folder(row.id), name: row.name) }
-                            .disabled(model.listening.isReadOnly)
+                        Button("Ordner abspielen") {
+                            model.startListeningScope(.folder(row.id), name: row.name)
+                            page = .queue
+                        }
+                        Button("Ordner als Hörfolge sichern") {
+                            prepareListeningList(scope: .folder(row.id), name: row.name)
+                        }
+                        .disabled(model.listening.isReadOnly)
                     }
                 case .track(let row):
                     trackRow(row, showsFolderPath: false)
@@ -209,12 +226,14 @@ struct LibraryView: View {
     private func trackRow(_ row: LibraryTrackRow, showsFolderPath: Bool) -> some View {
         let trackID = row.track.id
         let isFavorite = model.isFavorite(trackID)
-        return TrackRowView(row: row,
-                            isCurrent: model.currentTrackID == trackID,
-                            isFavorite: isFavorite,
-                            showsFolderPath: showsFolderPath,
-                            metadata: model.metadataIndex.records[trackID]?.metadata,
-                            duration: model.metadataIndex.records[trackID]?.metadata.flatMap(model.knownLibraryDuration)) {
+        return TrackRowView(
+            row: row,
+            isCurrent: model.currentTrackID == trackID,
+            isFavorite: isFavorite,
+            showsFolderPath: showsFolderPath,
+            metadata: model.metadataIndex.records[trackID]?.metadata,
+            duration: model.metadataIndex.records[trackID]?.metadata.flatMap(model.knownLibraryDuration)
+        ) {
             searchIsFocused = false
             model.select(trackID: trackID)
         }
@@ -227,7 +246,9 @@ struct LibraryView: View {
                 }
             }.disabled(model.listening.isReadOnly)
             Button("Neue Hörfolge mit diesem Titel") {
-                entriesToSave = [ListeningEntry(trackID: trackID)]; listeningName = row.track.name; showListeningName = true
+                entriesToSave = [ListeningEntry(trackID: trackID)]
+                listeningName = row.track.name
+                showListeningName = true
             }.disabled(model.listening.isReadOnly)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -245,7 +266,9 @@ struct LibraryView: View {
     }
 
     private func prepareListeningList(scope: ListeningScope, name: String) {
-        entriesToSave = model.listeningEntries(scope: scope); listeningName = name; showListeningName = true
+        entriesToSave = model.listeningEntries(scope: scope)
+        listeningName = name
+        showListeningName = true
     }
 
     // MARK: - Werkzeugleiste
@@ -254,15 +277,30 @@ struct LibraryView: View {
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Menu {
-                Button("Gesamte Bibliothek abspielen") { model.startListeningScope(.library, name: String(localized: "Bibliothek")); page = .queue }
-                Button("Sichtbare Auswahl abspielen") {
-                    model.startListeningScope(.visible(searchText: model.searchText, favoritesOnly: model.favoritesOnly), name: String(localized: "Auswahl")); page = .queue
+                Button("Gesamte Bibliothek abspielen") {
+                    model.startListeningScope(.library, name: String(localized: "Bibliothek"))
+                    page = .queue
                 }
-                Button("Favoriten abspielen") { model.startListeningScope(.favorites, name: String(localized: "Favoriten")); page = .queue }
+                Button("Sichtbare Auswahl abspielen") {
+                    model.startListeningScope(
+                        .visible(searchText: model.searchText, favoritesOnly: model.favoritesOnly),
+                        name: String(localized: "Auswahl"))
+                    page = .queue
+                }
+                Button("Favoriten abspielen") {
+                    model.startListeningScope(.favorites, name: String(localized: "Favoriten"))
+                    page = .queue
+                }
                 Divider()
-                Button("Sichtbare Auswahl sichern") { prepareListeningList(scope: .visible(searchText: model.searchText, favoritesOnly: model.favoritesOnly), name: String(localized: "Auswahl")) }
-                    .disabled(model.listening.isReadOnly)
-            } label: { Label("Auswahl", systemImage: "music.note.list") }
+                Button("Sichtbare Auswahl sichern") {
+                    prepareListeningList(
+                        scope: .visible(searchText: model.searchText, favoritesOnly: model.favoritesOnly),
+                        name: String(localized: "Auswahl"))
+                }
+                .disabled(model.listening.isReadOnly)
+            } label: {
+                Label("Auswahl", systemImage: "music.note.list")
+            }
             .disabled(model.tracks.isEmpty || !model.listening.isLoaded)
             .accessibilityIdentifier("listening-selection-menu")
         }
@@ -291,7 +329,10 @@ struct LibraryView: View {
 
                 Divider()
 
-                Button { model.collectionTransfer.reset(); showCollectionTransfer = true } label: {
+                Button {
+                    model.collectionTransfer.reset()
+                    showCollectionTransfer = true
+                } label: {
                     Label("Persönliche Sammlungsdaten …", systemImage: "arrow.left.arrow.right")
                 }.accessibilityIdentifier("collection-open")
 

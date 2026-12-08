@@ -89,9 +89,11 @@ public enum LibraryOutline {
     ///     bekommt keine eigene Zeile.
     ///   - depth: Einruecktiefe der direkten Kinder.
     ///   - expanded: Pfade der aufgeklappten Ordner.
-    public static func rows(of folder: MusicLibraryFolder,
-                            depth: Int = 0,
-                            expanded: Set<String>) -> [LibraryOutlineItem] {
+    public static func rows(
+        of folder: MusicLibraryFolder,
+        depth: Int = 0,
+        expanded: Set<String>
+    ) -> [LibraryOutlineItem] {
         var result: [LibraryOutlineItem] = []
 
         // Ordner zuerst, dann die Titel dieses Ordners — sonst verschwaenden
@@ -101,16 +103,21 @@ public enum LibraryOutline {
         }
         for subfolder in subfolders {
             let isExpanded = expanded.contains(subfolder.path)
-            result.append(.folder(LibraryOutlineFolder(path: subfolder.path,
-                                                       name: subfolder.name,
-                                                       depth: depth,
-                                                       trackCount: subfolder.totalEntryCount,
-                                                       isExpanded: isExpanded)))
+            result.append(
+                .folder(
+                    LibraryOutlineFolder(
+                        path: subfolder.path,
+                        name: subfolder.name,
+                        depth: depth,
+                        trackCount: subfolder.totalEntryCount,
+                        isExpanded: isExpanded)))
             // Zugeklappte Ordner werden gar nicht erst betreten.
             if isExpanded {
-                result.append(contentsOf: rows(of: subfolder,
-                                               depth: depth + 1,
-                                               expanded: expanded))
+                result.append(
+                    contentsOf: rows(
+                        of: subfolder,
+                        depth: depth + 1,
+                        expanded: expanded))
             }
         }
 
@@ -118,9 +125,12 @@ public enum LibraryOutline {
             $0.displayName.localizedStandardCompare($1.displayName) == .orderedAscending
         }
         for entry in entries {
-            result.append(.track(LibraryOutlineTrack(relativePath: entry.relativePath,
-                                                     name: entry.displayName,
-                                                     depth: depth)))
+            result.append(
+                .track(
+                    LibraryOutlineTrack(
+                        relativePath: entry.relativePath,
+                        name: entry.displayName,
+                        depth: depth)))
         }
         return result
     }

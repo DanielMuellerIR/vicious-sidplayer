@@ -5,8 +5,10 @@ public enum ListeningReferenceResolution: Equatable, Sendable {
 }
 
 public enum ListeningReferenceResolver {
-    public static func resolve(_ reference: ListeningPersonalReference, libraryID: String,
-                               contents: [String: String]) -> ListeningReferenceResolution {
+    public static func resolve(
+        _ reference: ListeningPersonalReference, libraryID: String,
+        contents: [String: String]
+    ) -> ListeningReferenceResolution {
         if reference.libraryID == libraryID, contents[reference.trackID] == reference.md5 {
             return .found(reference.trackID)
         }

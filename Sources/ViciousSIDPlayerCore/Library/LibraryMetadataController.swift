@@ -1,6 +1,6 @@
 import Foundation
 #if canImport(Combine)
-import Combine
+    import Combine
 #endif
 
 @MainActor
@@ -23,18 +23,26 @@ public final class LibraryMetadataController: ObservableObject {
     public init() {}
 
     public func refresh(library: MusicLibrary) {
-        task?.cancel(); generation &+= 1
+        task?.cancel()
+        generation &+= 1
         let current = generation, entries = library.entries
         if root != library.root {
-            libraryRecords = [:]; publishRecords(); root = library.root
-            cache = LibraryMetadataCache(root: library.root, supportDirectory: library.supportDirectory, indexFileName: library.indexFileName)
+            libraryRecords = [:]
+            publishRecords()
+            root = library.root
+            cache = LibraryMetadataCache(
+                root: library.root, supportDirectory: library.supportDirectory, indexFileName: library.indexFileName)
         }
         guard let cache else { return }
-        isIndexing = true; indexedCount = 0; totalCount = entries.count
+        isIndexing = true
+        indexedCount = 0
+        totalCount = entries.count
         task = Task { [weak self] in
             let cached = await cache.cachedRecords(for: entries)
             guard let self, !Task.isCancelled, self.generation == current else { return }
-            self.libraryRecords = cached; self.publishRecords(); self.indexedCount = cached.count
+            self.libraryRecords = cached
+            self.publishRecords()
+            self.indexedCount = cached.count
             do {
                 let result = try await cache.refresh(entries: entries) { [weak self] count in
                     Task { @MainActor in
@@ -43,41 +51,65 @@ public final class LibraryMetadataController: ObservableObject {
                     }
                 }
                 guard !Task.isCancelled, self.generation == current else { return }
-                self.libraryRecords = result; self.publishRecords(); self.storageError = await cache.storageError
-                self.indexedCount = entries.count; self.isIndexing = false; self.task = nil
+                self.libraryRecords = result
+                self.publishRecords()
+                self.storageError = await cache.storageError
+                self.indexedCount = entries.count
+                self.isIndexing = false
+                self.task = nil
             } catch {
                 guard self.generation == current else { return }
-                self.isIndexing = false; self.task = nil
+                self.isIndexing = false
+                self.task = nil
             }
         }
     }
 
     public func cancel(clear: Bool = false) {
-        task?.cancel(); task = nil; generation &+= 1; isIndexing = false
-        openedTask?.cancel(); openedTask = nil; openedGeneration &+= 1
-        if clear { libraryRecords = [:]; openedRecords = [:]; publishRecords(); indexedCount = 0; totalCount = 0 }
+        task?.cancel()
+        task = nil
+        generation &+= 1
+        isIndexing = false
+        openedTask?.cancel()
+        openedTask = nil
+        openedGeneration &+= 1
+        if clear {
+            libraryRecords = [:]
+            openedRecords = [:]
+            publishRecords()
+            indexedCount = 0
+            totalCount = 0
+        }
     }
 
     public func suspend() async {
         let running = task, opened = openedTask
         cancel()
-        await running?.value; await opened?.value
+        await running?.value
+        await opened?.value
     }
 
     public func refreshOpenedFiles(_ tracks: [PlaylistTrack]) {
-        openedTask?.cancel(); openedGeneration &+= 1
+        openedTask?.cancel()
+        openedGeneration &+= 1
         let current = openedGeneration, previous = openedRecords
         openedTask = Task.detached(priority: .utility) { [weak self] in
             var next: [String: LibraryMetadataRecord] = [:]
             for track in tracks {
                 if Task.isCancelled { return }
                 guard let values = try? track.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
-                      let size = values.fileSize, let date = values.contentModificationDate else { continue }
-                if let record = previous[track.id], record.fileSize == size, record.modificationDate == date, !record.unavailable { next[track.id] = record }
-                else {
+                    let size = values.fileSize, let date = values.contentModificationDate
+                else { continue }
+                if let record = previous[track.id], record.fileSize == size, record.modificationDate == date,
+                    !record.unavailable
+                {
+                    next[track.id] = record
+                } else {
                     let data = try? Data(contentsOf: track.url)
-                    next[track.id] = LibraryMetadataRecord(fileSize: size, modificationDate: date,
-                        metadata: data.flatMap { try? LibraryMetadata(data: $0) }, unavailable: data == nil, name: track.name, folderPath: track.folderPath)
+                    next[track.id] = LibraryMetadataRecord(
+                        fileSize: size, modificationDate: date,
+                        metadata: data.flatMap { try? LibraryMetadata(data: $0) }, unavailable: data == nil,
+                        name: track.name, folderPath: track.folderPath)
                 }
             }
             guard !Task.isCancelled else { return }
@@ -87,11 +119,16 @@ public final class LibraryMetadataController: ObservableObject {
 
     private func acceptOpenedFiles(_ value: [String: LibraryMetadataRecord], generation: Int) {
         guard generation == openedGeneration else { return }
-        openedRecords = value; publishRecords(); openedTask = nil
+        openedRecords = value
+        publishRecords()
+        openedTask = nil
     }
     private func publishRecords() {
         let merged = libraryRecords.merging(openedRecords, uniquingKeysWith: { first, _ in first })
-        if records != merged { records = merged; revision &+= 1 }
+        if records != merged {
+            records = merged
+            revision &+= 1
+        }
     }
 }
 
@@ -111,16 +148,27 @@ public final class SavedLibrarySearchController: ObservableObject {
         self.fileURL = fileURL
         Task { [weak self] in
             guard let self else { return }
-            guard let fileURL else { isReadOnly = true; error = NSLocalizedString("Speicherort für Suchansichten nicht verfügbar.", comment: ""); isLoaded = true; return }
+            guard let fileURL else {
+                isReadOnly = true
+                error = CoreLocalization.string("Speicherort für Suchansichten nicht verfügbar.")
+                isLoaded = true
+                return
+            }
             let loaded = await Task.detached(priority: .utility) {
                 Result { () throws -> SavedLibrarySearchDocument in
-                    guard FileManager.default.fileExists(atPath: fileURL.path) else { return SavedLibrarySearchDocument() }
-                    return try JSONDecoder().decode(SavedLibrarySearchDocument.self, from: Data(contentsOf: fileURL)).validated()
+                    guard FileManager.default.fileExists(atPath: fileURL.path) else {
+                        return SavedLibrarySearchDocument()
+                    }
+                    return try JSONDecoder().decode(SavedLibrarySearchDocument.self, from: Data(contentsOf: fileURL))
+                        .validated()
                 }
             }.value
             switch loaded {
             case .success(let document): self.document = document
-            case .failure: isReadOnly = true; error = NSLocalizedString("Gespeicherte Suchansichten sind nicht lesbar. Die vorhandene Datei bleibt erhalten.", comment: "")
+            case .failure:
+                isReadOnly = true
+                error = CoreLocalization.string(
+                    "Gespeicherte Suchansichten sind nicht lesbar. Die vorhandene Datei bleibt erhalten.")
             }
             isLoaded = true
         }
@@ -134,32 +182,46 @@ public final class SavedLibrarySearchController: ObservableObject {
     }
     public func rename(_ id: UUID, to name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard isLoaded, !isReadOnly, !name.isEmpty, let index = document.searches.firstIndex(where: { $0.id == id }) else { return }
-        document.searches[index].name = name; persist()
+        guard isLoaded, !isReadOnly, !name.isEmpty, let index = document.searches.firstIndex(where: { $0.id == id })
+        else { return }
+        document.searches[index].name = name
+        persist()
     }
     public func remove(_ id: UUID) {
         guard isLoaded, !isReadOnly else { return }
-        document.searches.removeAll { $0.id == id }; persist()
+        document.searches.removeAll { $0.id == id }
+        persist()
     }
-    public func retrySave() { guard isLoaded, !isReadOnly else { return }; persist() }
+    public func retrySave() {
+        guard isLoaded, !isReadOnly else { return }
+        persist()
+    }
     public func flush() { writer.sync {} }
     private func persist() {
         guard let fileURL else { return }
-        let snapshot = document; revision += 1; let current = revision
+        let snapshot = document
+        revision += 1
+        let current = revision
         writer.async { [weak self] in
             let result = Result {
                 let data = try JSONEncoder().encode(snapshot.validated())
-                try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.createDirectory(
+                    at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: fileURL, options: .atomic)
             }
             Task { @MainActor in
                 guard let self, self.revision == current else { return }
-                self.error = result.failure.map { _ in NSLocalizedString("Suchansichten konnten nicht gesichert werden.", comment: "") }
+                self.error = result.failure.map { _ in
+                    CoreLocalization.string("Suchansichten konnten nicht gesichert werden.")
+                }
             }
         }
     }
 }
 
 private extension Result {
-    var failure: Failure? { if case .failure(let error) = self { return error }; return nil }
+    var failure: Failure? {
+        if case .failure(let error) = self { return error }
+        return nil
+    }
 }

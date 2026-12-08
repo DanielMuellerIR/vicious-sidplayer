@@ -5,9 +5,16 @@ enum PersonalDataFileError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .readOnly: return NSLocalizedString("Die persönlichen Daten sind schreibgeschützt. Vorhandene Daten bleiben erhalten.", comment: "")
-        case .externalChange: return NSLocalizedString("Die persönlichen Daten wurden außerhalb der App geändert. Vorhandene Daten bleiben erhalten; bitte neu laden.", comment: "")
-        case .capacityExceeded: return NSLocalizedString("Die persönlichen Daten überschreiten die zulässige Dateigröße. Vorhandene Daten bleiben erhalten.", comment: "")
+        case .readOnly:
+            return CoreLocalization.string(
+                "Die persönlichen Daten sind schreibgeschützt. Vorhandene Daten bleiben erhalten.")
+        case .externalChange:
+            return CoreLocalization.string(
+                "Die persönlichen Daten wurden außerhalb der App geändert. Vorhandene Daten bleiben erhalten; bitte neu laden."
+            )
+        case .capacityExceeded:
+            return CoreLocalization.string(
+                "Die persönlichen Daten überschreiten die zulässige Dateigröße. Vorhandene Daten bleiben erhalten.")
         }
     }
 }
@@ -25,16 +32,20 @@ final class PersonalDataFile: @unchecked Sendable {
     init(url: URL) { self.url = url }
 
     func load<Value>(_ decode: (Data?) throws -> Value) throws -> Value {
-        lock.lock(); defer { lock.unlock() }
-        loaded = true; writable = false
+        lock.lock()
+        defer { lock.unlock() }
+        loaded = true
+        writable = false
         let data = try readData()
         let value = try decode(data)
-        previousData = data; writable = true
+        previousData = data
+        writable = true
         return value
     }
 
     func write(_ data: Data) throws {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         guard data.count <= Self.maximumBytes else { throw PersonalDataFileError.capacityExceeded }
         let current = try readData()
         if !loaded {
@@ -54,7 +65,8 @@ final class PersonalDataFile: @unchecked Sendable {
     }
 
     func snapshot() throws -> Data? {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         guard loaded, writable else { throw PersonalDataFileError.readOnly }
         guard try readData() == previousData else {
             writable = false
@@ -65,8 +77,9 @@ final class PersonalDataFile: @unchecked Sendable {
 
     private func readData() throws -> Data? {
         let attributes: [FileAttributeKey: Any]
-        do { attributes = try FileManager.default.attributesOfItem(atPath: url.path) }
-        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+        do { attributes = try FileManager.default.attributesOfItem(atPath: url.path) } catch let error as CocoaError
+            where error.code == .fileReadNoSuchFile
+        { return nil }
         guard let size = attributes[.size] as? NSNumber, size.int64Value <= Int64(Self.maximumBytes) else {
             throw PersonalDataFileError.capacityExceeded
         }

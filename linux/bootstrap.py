@@ -16,20 +16,30 @@ def portable_crypto(destination, cache):
     # Qt nutzt abi3, CFFI dagegen eine Erweiterung je Python-Minorversion.
     # Der auf Python 3.12 gebaute Download muss auch auf 3.10–3.15 laufen.
     def wheel(package, package_version, filename):
-        metadata = json.load(urllib.request.urlopen(
-            f"https://pypi.org/pypi/{package}/{package_version}/json", timeout=30))
+        metadata = json.load(
+            urllib.request.urlopen(
+                f"https://pypi.org/pypi/{package}/{package_version}/json", timeout=30
+            )
+        )
         item = next(item for item in metadata["urls"] if item["filename"] == filename)
         cached = cache / filename
-        if not cached.exists() or hashlib.sha256(cached.read_bytes()).hexdigest() != item["digests"]["sha256"]:
+        if (
+            not cached.exists()
+            or hashlib.sha256(cached.read_bytes()).hexdigest() != item["digests"]["sha256"]
+        ):
             content = urllib.request.urlopen(item["url"], timeout=60).read()
             if hashlib.sha256(content).hexdigest() != item["digests"]["sha256"]:
                 raise RuntimeError("Prüfsumme der Update-Laufzeit stimmt nicht.")
             cached.write_bytes(content)
         return zipfile.ZipFile(io.BytesIO(cached.read_bytes()))
 
-    with wheel("cryptography", "50.0.2", "cryptography-50.0.2-cp39-abi3-manylinux_2_34_x86_64.whl") as archive:
+    with wheel(
+        "cryptography", "50.0.2", "cryptography-50.0.2-cp39-abi3-manylinux_2_34_x86_64.whl"
+    ) as archive:
         for name in archive.namelist():
-            if name.startswith(("cryptography/", "cryptography-50.0.2.dist-info/")) and not name.endswith("/"):
+            if name.startswith(
+                ("cryptography/", "cryptography-50.0.2.dist-info/")
+            ) and not name.endswith("/"):
                 parts = Path(name).parts
                 if ".." in parts:
                     raise RuntimeError("Ungültiger Laufzeitpfad.")
@@ -40,23 +50,22 @@ def portable_crypto(destination, cache):
         abi = f"cp3{minor}"
         name = f"cffi-2.1.1-{abi}-{abi}-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
         with wheel("cffi", "2.1.1", name) as archive:
-            extension = next(name for name in archive.namelist()
-                             if name.startswith(f"_cffi_backend.cpython-3{minor}-")
-                             and "/" not in name and name.endswith(".so"))
+            extension = next(
+                name
+                for name in archive.namelist()
+                if name.startswith(f"_cffi_backend.cpython-3{minor}-")
+                and "/" not in name
+                and name.endswith(".so")
+            )
             (destination / extension).write_bytes(archive.read(extension))
 
 
 def install(destination):
     destination = Path(destination).resolve()
     destination.mkdir(parents=True, exist_ok=True)
-    cache = (
-        Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
-        / "vicious-sid-player"
-    )
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "vicious-sid-player"
     cache.mkdir(parents=True, exist_ok=True)
-    metadata = json.load(
-        urllib.request.urlopen("https://pypi.org/pypi/pip/26.3/json", timeout=30)
-    )
+    metadata = json.load(urllib.request.urlopen("https://pypi.org/pypi/pip/26.3/json", timeout=30))
     wheel = next(item for item in metadata["urls"] if item["filename"].endswith(".whl"))
     target = cache / wheel["filename"]
     if (

@@ -70,6 +70,45 @@ releases can be installed from the player. Update checks contact GitHub Pages;
 confirmed package downloads contact GitHub Releases. No music or library content
 is sent. macOS retains its separate Sparkle updater.
 
+## Media keys
+
+The running desktop app exposes Play/Pause, Play, Pause, Stop and Next/Previous
+through [MPRIS](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html)
+on the user's session D-Bus. The desktop routes media keys
+to this interface under X11 or Wayland; the window can be minimized or hidden.
+Play/Pause starts the first library tune if none is selected. Pause preserves
+the emulation position; Stop resets it. Repeated Play or Pause does not toggle.
+Volume and mute keys keep controlling the system output; MPRIS Volume controls
+the player's own volume.
+
+On KDE Plasma, select Vicious SID Player in the media widget if several players
+are running. On Cinnamon, check the sound/media shortcuts in Keyboard settings.
+The keyboard binding must send a media command such as Media Play/Pause.
+Avoid assigning an additional `playerctl play-pause` shortcut to a key that the
+desktop already handles: double delivery can cancel out a toggle. Media keys
+do not launch a fully closed app.
+
+To diagnose delivery, run these commands from a terminal in the same graphical
+session as the player:
+
+```sh
+gdbus call --session --dest org.mpris.MediaPlayer2.vicioussid \
+  --object-path /org/mpris/MediaPlayer2 \
+  --method org.freedesktop.DBus.Properties.GetAll org.mpris.MediaPlayer2.Player
+gdbus call --session --dest org.mpris.MediaPlayer2.vicioussid \
+  --object-path /org/mpris/MediaPlayer2 \
+  --method org.mpris.MediaPlayer2.Player.PlayPause
+# Optional, with playerctl installed:
+playerctl --player=vicioussid play-pause
+```
+
+If direct control works but the key does not, check the keyboard binding and
+the desktop's selected player. An SSH shell or a private `dbus-run-session`
+may use a different bus. Additional app instances with separate data directories
+use `org.mpris.MediaPlayer2.vicioussid.instance<PID>` if the stable name is taken.
+Registration failures are reported on stderr; playback can continue without
+desktop media controls.
+
 ## Interface parity
 
 The macOS SwiftUI application supplies the reference layout, spacing, colors,
@@ -122,6 +161,12 @@ For `desktop_regressions.py`, route audio to a dedicated test sink and set
 commands, A/B looping, WAV samples and channel count, collection transfer,
 folder drops, persistence, and cancellation of a library scan.
 Use a separate audio sink so the test does not affect normal playback.
+
+`media_controls.py` takes the built app directory as its only argument. On an
+isolated D-Bus/Xvfb session and a dedicated audio sink, it checks actual transport
+commands, position preservation, rapid commands, minimized/hidden windows,
+typed state signals, library capabilities and registration cleanup. Physical
+media-key delivery under KDE/Cinnamon needs a separate desktop check.
 
 The tests generate their own short 6502 programs. No SID music is bundled.
 Qt/PySide license and source information is in [THIRD_PARTY.md](THIRD_PARTY.md).

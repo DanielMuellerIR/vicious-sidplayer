@@ -35,15 +35,20 @@ public struct LibraryMetadata: Codable, Equatable, Sendable {
     }
 
     /// Dauer von Subtune 1. Das Fallback ist keine bekannte Musiklaenge.
-    public func firstSubtuneDuration(database: SonglengthDB?, cache: SongLengthCache?, clockMode: SidClockMode = .auto, personalDuration: Double? = nil) -> Double? {
-        SongLengthSelection.knownDuration(databaseLengths: database?.lengths(forMD5: md5), subtune: 0,
-            computed: cache?.length(md5: md5, subtune: 0, clockMode: clockMode), personalDuration: personalDuration, embeddedLengths: embeddedSongLengths)
+    public func firstSubtuneDuration(
+        database: SonglengthDB?, cache: SongLengthCache?, clockMode: SidClockMode = .auto,
+        personalDuration: Double? = nil
+    ) -> Double? {
+        SongLengthSelection.knownDuration(
+            databaseLengths: database?.lengths(forMD5: md5), subtune: 0,
+            computed: cache?.length(md5: md5, subtune: 0, clockMode: clockMode), personalDuration: personalDuration,
+            embeddedLengths: embeddedSongLengths)
     }
 
     public var modelDescription: String {
         chipModels.map { model in
             switch model {
-            case .unknown: return NSLocalizedString("Modell unbekannt", comment: "")
+            case .unknown: return CoreLocalization.string("Modell unbekannt")
             case .mos6581: return "6581"
             case .mos8580: return "8580"
             case .either: return "6581/8580"
@@ -52,7 +57,7 @@ public struct LibraryMetadata: Codable, Equatable, Sendable {
     }
 
     public static func durationDescription(_ seconds: Double?) -> String {
-        guard let seconds, seconds.isFinite, seconds >= 0 else { return NSLocalizedString("Dauer unbekannt", comment: "") }
+        guard let seconds, seconds.isFinite, seconds >= 0 else { return CoreLocalization.string("Dauer unbekannt") }
         guard seconds < Double(Int.max) else { return String(format: "%.3g s", seconds) }
         return "\(Int(seconds) / 60):" + String(format: "%02d", Int(seconds) % 60)
     }
@@ -65,10 +70,16 @@ public struct LibraryMetadataRecord: Codable, Equatable, Sendable {
     public let unavailable: Bool
     let normalizedName: String
     let normalizedFolderPath: String
-    public init(fileSize: Int, modificationDate: Date, metadata: LibraryMetadata?, unavailable: Bool = false,
-                name: String = "", folderPath: String = "") {
-        self.fileSize = fileSize; self.modificationDate = modificationDate; self.metadata = metadata; self.unavailable = unavailable
-        normalizedName = LibrarySearchText.normalize(name); normalizedFolderPath = LibrarySearchText.normalize(folderPath)
+    public init(
+        fileSize: Int, modificationDate: Date, metadata: LibraryMetadata?, unavailable: Bool = false,
+        name: String = "", folderPath: String = ""
+    ) {
+        self.fileSize = fileSize
+        self.modificationDate = modificationDate
+        self.metadata = metadata
+        self.unavailable = unavailable
+        normalizedName = LibrarySearchText.normalize(name)
+        normalizedFolderPath = LibrarySearchText.normalize(folderPath)
     }
     public func matches(_ entry: MusicLibraryEntry) -> Bool {
         fileSize == entry.fileSize && modificationDate == entry.modificationDate
@@ -98,17 +109,24 @@ public actor LibraryMetadataCache {
 
     public func cachedRecords(for entries: [MusicLibraryEntry]) -> [String: LibraryMetadataRecord] {
         if records == nil {
-            let document = (try? Data(contentsOf: fileURL)).flatMap { try? JSONDecoder().decode(Document.self, from: $0) }
+            let document = (try? Data(contentsOf: fileURL)).flatMap {
+                try? JSONDecoder().decode(Document.self, from: $0)
+            }
             records = document?.version == 2 ? document?.records : [:]
         }
         let source = records ?? [:]
-        return Dictionary(entries.compactMap { entry in
-            guard isValid(entry), let record = source[entry.id], record.matches(entry), !record.unavailable else { return nil }
-            return (entry.id, record)
-        }, uniquingKeysWith: { first, _ in first })
+        return Dictionary(
+            entries.compactMap { entry in
+                guard isValid(entry), let record = source[entry.id], record.matches(entry), !record.unavailable else {
+                    return nil
+                }
+                return (entry.id, record)
+            }, uniquingKeysWith: { first, _ in first })
     }
 
-    public func refresh(entries: [MusicLibraryEntry], progress: @Sendable (Int) -> Void = { _ in }) throws -> [String: LibraryMetadataRecord] {
+    public func refresh(entries: [MusicLibraryEntry], progress: @Sendable (Int) -> Void = { _ in }) throws -> [String:
+        LibraryMetadataRecord]
+    {
         var next = cachedRecords(for: entries)
         for (index, entry) in entries.enumerated() {
             try Task.checkCancellation()
@@ -118,9 +136,13 @@ public actor LibraryMetadataCache {
                 guard LibraryPath.relativePath(of: url, underRootComponents: rootComponents) != nil else { continue }
                 let data = try? Data(contentsOf: url)
                 if let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
-                   values.fileSize != entry.fileSize || values.contentModificationDate != entry.modificationDate { continue }
+                    values.fileSize != entry.fileSize || values.contentModificationDate != entry.modificationDate
+                {
+                    continue
+                }
                 let metadata = data.flatMap { try? LibraryMetadata(data: $0) }
-                next[entry.id] = LibraryMetadataRecord(fileSize: entry.fileSize, modificationDate: entry.modificationDate, metadata: metadata,
+                next[entry.id] = LibraryMetadataRecord(
+                    fileSize: entry.fileSize, modificationDate: entry.modificationDate, metadata: metadata,
                     unavailable: data == nil, name: entry.displayName, folderPath: entry.folderPath)
             }
             if index.isMultiple(of: 512) { progress(index + 1) }
@@ -130,11 +152,14 @@ public actor LibraryMetadataCache {
             records = next
             do {
                 let data = try JSONEncoder().encode(Document(records: next))
-                try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.createDirectory(
+                    at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: fileURL, options: .atomic)
-                storageError = nil; needsSave = false
+                storageError = nil
+                needsSave = false
             } catch {
-                storageError = error.localizedDescription; needsSave = true
+                storageError = error.localizedDescription
+                needsSave = true
             }
         }
         progress(entries.count)
@@ -143,7 +168,8 @@ public actor LibraryMetadataCache {
 
     private func isValid(_ entry: MusicLibraryEntry) -> Bool {
         let path = entry.relativePath
-        return !path.isEmpty && !path.hasPrefix("/") && !path.contains("\0") && path.lowercased().hasSuffix("." + SidFileType.fileExtension)
+        return !path.isEmpty && !path.hasPrefix("/") && !path.contains("\0")
+            && path.lowercased().hasSuffix("." + SidFileType.fileExtension)
             && !path.split(separator: "/").contains(where: { $0 == "." || $0 == ".." })
             && entry.fileSize >= 0 && entry.modificationDate.timeIntervalSinceReferenceDate.isFinite
     }

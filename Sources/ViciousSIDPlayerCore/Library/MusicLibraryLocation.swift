@@ -36,9 +36,9 @@ public enum MusicLibraryLocation {
     /// duerfte nicht aus der Ansicht verschwinden.
     public static var excludedFolderNames: Set<String> {
         #if os(iOS)
-        [inboxFolderName]
+            [inboxFolderName]
         #else
-        []
+            []
         #endif
     }
 
@@ -50,14 +50,14 @@ public enum MusicLibraryLocation {
     ///   Vorgabewert, den der Nutzer in den Einstellungen ueberschreiben kann.
     public static func root(fm: FileManager = .default) -> URL? {
         #if os(iOS)
-        guard let documents = fm.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        return ensureDirectory(documents, fm: fm)
+            guard let documents = fm.urls(for: .documentDirectory, in: .userDomainMask).first else {
+                return nil
+            }
+            return ensureDirectory(documents, fm: fm)
         #else
-        let home = fm.homeDirectoryForCurrentUser
-        let folder = home.appendingPathComponent(AutoplayFolder.defaultRelativePath, isDirectory: true)
-        return ensureDirectory(folder, fm: fm)
+            let home = fm.homeDirectoryForCurrentUser
+            let folder = home.appendingPathComponent(AutoplayFolder.defaultRelativePath, isDirectory: true)
+            return ensureDirectory(folder, fm: fm)
         #endif
     }
 
@@ -65,26 +65,28 @@ public enum MusicLibraryLocation {
     /// Wird angelegt, falls er noch nicht existiert.
     public static func support(fm: FileManager = .default) -> URL? {
         #if os(iOS)
-        // Im App-Container ist "Application Support" schon exklusiv unser
-        // Bereich; ein weiterer Unterordner mit Produktnamen waere reine
-        // Verschachtelung. Der Ordner selbst existiert nach der Installation
-        // aber noch nicht — anlegen muss man ihn trotzdem.
-        guard let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            return nil
-        }
-        return ensureDirectory(base, fm: fm)
+            // Im App-Container ist "Application Support" schon exklusiv unser
+            // Bereich; ein weiterer Unterordner mit Produktnamen waere reine
+            // Verschachtelung. Der Ordner selbst existiert nach der Installation
+            // aber noch nicht — anlegen muss man ihn trotzdem.
+            guard let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+                return nil
+            }
+            return ensureDirectory(base, fm: fm)
         #else
-        // Auf dem Mac teilen sich alle Programme "Application Support",
-        // deshalb der eigene Unterordner.
-        //
-        // Der Notnagel unten ist fuer Linux gedacht: dort liefert Foundation
-        // je nach Umgebung gar kein "Application Support". Ohne ihn landete
-        // der Songlaengen-Cache im temporaeren Verzeichnis und waere nach
-        // jedem Neustart weg. Der Pfad ist derselbe, den der Cache vor der
-        // iOS-Portierung schon benutzt hat.
-        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
-        return ensureDirectory(base.appendingPathComponent(supportFolderName, isDirectory: true), fm: fm)
+            // Auf dem Mac teilen sich alle Programme "Application Support",
+            // deshalb der eigene Unterordner.
+            //
+            // Der Notnagel unten ist fuer Linux gedacht: dort liefert Foundation
+            // je nach Umgebung gar kein "Application Support". Ohne ihn landete
+            // der Songlaengen-Cache im temporaeren Verzeichnis und waere nach
+            // jedem Neustart weg. Der Pfad ist derselbe, den der Cache vor der
+            // iOS-Portierung schon benutzt hat.
+            let base =
+                fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+                ?? fm.homeDirectoryForCurrentUser.appendingPathComponent(
+                    "Library/Application Support", isDirectory: true)
+            return ensureDirectory(base.appendingPathComponent(supportFolderName, isDirectory: true), fm: fm)
         #endif
     }
 

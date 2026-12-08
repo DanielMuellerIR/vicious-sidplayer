@@ -101,9 +101,13 @@ class Scope(QWidget):
         if self.selected_chip >= len(chips):
             self.selected_chip = 0
         signature = (
-            self.selected_chip, self.mode, tuple(s.get("mixMuted", [])),
-            tuple(s.get("solos", [])), s.get("filter", True),
-            tuple(self.window.colors["traces"]), self.window.colors["secondary"],
+            self.selected_chip,
+            self.mode,
+            tuple(s.get("mixMuted", [])),
+            tuple(s.get("solos", [])),
+            s.get("filter", True),
+            tuple(self.window.colors["traces"]),
+            self.window.colors["secondary"],
         )
         if signature != self.control_signature:
             self.control_signature = signature
@@ -112,8 +116,10 @@ class Scope(QWidget):
                 muted = s.get("mixMuted", [False] * 9)[channel]
                 solo = channel in s.get("solos", [])
                 self.mutes[v].setIcon(
-                    icon("mute" if muted else "sound",
-                         "#ff453a" if muted else self.window.colors["traces"][v])
+                    icon(
+                        "mute" if muted else "sound",
+                        "#ff453a" if muted else self.window.colors["traces"][v],
+                    )
                 )
                 self.solos[v].setIcon(
                     icon("solo", "#ff9f0a" if solo else self.window.colors["secondary"])
@@ -128,10 +134,19 @@ class Scope(QWidget):
         self.sync_activity()
         # Der lokale Zeichentakt läuft unabhängig von Pipe-Antworten.
         # Unveränderte pausierte oder abgeschaltete Ansichten bleiben ruhig.
-        paint_state = (s.get("state"), chips, signature, self.quality,
-                       s.get("effectiveMuted"), s.get("clockLabel"))
-        if (self.isVisible() and not self.frame_timer.isActive()
-                and paint_state != getattr(self, "paint_state", None)):
+        paint_state = (
+            s.get("state"),
+            chips,
+            signature,
+            self.quality,
+            s.get("effectiveMuted"),
+            s.get("clockLabel"),
+        )
+        if (
+            self.isVisible()
+            and not self.frame_timer.isActive()
+            and paint_state != getattr(self, "paint_state", None)
+        ):
             self.update()
         self.paint_state = paint_state
 
@@ -163,8 +178,11 @@ class Scope(QWidget):
         if self.quality == "off":
             p.setPen(QColor(c["secondary"]))
             p.setFont(QFont("Liberation Sans", 10))
-            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter,
-                       "Oszilloskop ausgeschaltet\nEinstellungen → Oszilloskop")
+            p.drawText(
+                self.rect(),
+                Qt.AlignmentFlag.AlignCenter,
+                "Oszilloskop ausgeschaltet\nEinstellungen → Oszilloskop",
+            )
             return
         if s.get("state") == "Playing":
             self.phase_time = time.monotonic()
@@ -190,7 +208,7 @@ class Scope(QWidget):
             phase = (frequency * self.phase_time * 0.02) % 1 if frequency > 0 else 0
             points = []
             self.noise.seed(v + int(self.phase_time * (15 if self.quality == "eco" else 60)))
-            for x in (range(0, w + 1, 2) if amplitude and waveform else (0, w)):
+            for x in range(0, w + 1, 2) if amplitude and waveform else (0, w):
                 f = (x / wavelength - phase) % 1
                 if waveform & 0x80:
                     value = self.noise.uniform(-1, 1)
@@ -312,9 +330,7 @@ class Scope(QWidget):
         for i, row in enumerate(chip.get("registers", [])):
             y = 62 + i * 18
             p.setPen(QColor(c["secondary"]))
-            p.drawText(
-                QPointF(10, y), f"${chip.get('address', 0xD400) + row['offset']:04X}"
-            )
+            p.drawText(QPointF(10, y), f"${chip.get('address', 0xD400) + row['offset']:04X}")
             p.setPen(QColor(c["text"]))
             p.drawText(QPointF(70, y), row["label"])
             p.setFont(QFont("Liberation Mono", 9, QFont.Weight.Bold))

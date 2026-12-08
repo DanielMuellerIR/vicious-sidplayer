@@ -1,3 +1,13 @@
+Vicious SID Player 1.9.63 explains library refresh failures on iOS and reuses the updated index after successful imports. The web player gives the latest file selection priority and keeps folder read warnings when a browser fallback finds nothing. Quick Look uses the filename when a SID header has no title and stops the previous preview before switching files.
+
+Vicious SID Player 1.9.62 keeps the iOS import report visible when refreshing the library index fails and offers a retry. The web player keeps readable tracks from folder drops and identifies paths it could not read.
+
+Vicious SID Player 1.9.58 preserves rapid Linux desktop Play/Pause commands before the first track snapshot and enables Next/Previous for listening queues containing multiple subtunes of the same SID file.
+
+Vicious SID Player 1.9.57 fixes Linux desktop media controls. MPRIS state signals use the required D-Bus types and report available actions after library changes. Play/Pause can start the first library tune without a prior selection; rapid commands use the audio engine's current state. Pause preserves position, Stop resets it, and controls remain available with a minimized or hidden window.
+
+See [media keys](linux/README.md#media-keys).
+
 Vicious SID Player 1.9.56 fixes Linux desktop startup with Shuffle and a saved queue. The queue starts a fresh shuffled cycle at position zero, even if the same tune is selected again. Explicit queue subtunes remain intact; without Shuffle, queue order, subtune and session position are restored as before.
 
 Vicious SID Player 1.9.55 adds signed GitHub updates to the Linux desktop app. Automatic checks can be disabled in Settings; Help → Check for updates checks immediately. Download and installation require confirmation, preserve the running session and take effect on the next launch. Version 1.9.52 needs one manual upgrade to gain this feature. The release also includes the smoother oscilloscope and resource modes from 1.9.54 and the playback fixes from 1.9.53.

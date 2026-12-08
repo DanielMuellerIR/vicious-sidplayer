@@ -37,8 +37,10 @@ public enum PlaylistTrackID {
     ///   (dann ist jede Datei ein Fremdtitel).
     public static func make(for url: URL, root: URL?) -> String {
         if let root,
-           let relative = LibraryPath.relativePath(of: url,
-                                                   underRootComponents: LibraryPath.normalizedComponents(root)) {
+            let relative = LibraryPath.relativePath(
+                of: url,
+                underRootComponents: LibraryPath.normalizedComponents(root))
+        {
             return relative
         }
         return url.standardizedFileURL.path
@@ -73,8 +75,8 @@ public enum PlaylistTrackID {
 ///
 /// Hintergrund: Der Titelwaehler oben im Mac-Player war ein `Picker` ueber die
 /// GANZE Liste. Auf macOS wird daraus ein Menue mit einem Eintrag je Titel —
-/// bei einer HVSC-Sammlung also 50.000 Menueeintraege. Gemessen am 2026-08-23
-/// kostete das rund 100 KB je Titel (5,2 GB bei 50.001 Titeln) und liess die
+/// bei einer HVSC-Sammlung also etwa 50.000 Menüeinträge. Das kostete im
+/// Test rund 100 KB je Titel (5,2 GB bei 50.001 Titeln) und ließ die
 /// App beim Start abstuerzen. Deshalb zeigt das Menue ab einer Obergrenze nur
 /// noch einen Ausschnitt rund um den laufenden Titel; gesucht wird in der
 /// Titelliste der Seitenleiste.
@@ -92,9 +94,11 @@ public enum PlaylistMenuWindow {
     /// - Returns: bei kurzen Listen alle Positionen, sonst ein Fenster von
     ///   `limit` Positionen, das den laufenden Titel moeglichst mittig enthaelt
     ///   und die Listengrenzen nie ueberschreitet.
-    public static func indices(count: Int,
-                               anchor: Int,
-                               limit: Int = defaultLimit) -> [Int] {
+    public static func indices(
+        count: Int,
+        anchor: Int,
+        limit: Int = defaultLimit
+    ) -> [Int] {
         guard count > 0, limit > 0 else { return [] }
         guard count > limit else { return Array(0..<count) }
 
@@ -148,19 +152,21 @@ public struct PlaylistTrack: Identifiable, Hashable, Sendable {
         } else {
             folder = id.split(separator: "/").dropLast().joined(separator: "/")
         }
-        self.init(id: id,
-                  name: url.deletingPathExtension().lastPathComponent,
-                  folderPath: folder,
-                  url: url.standardizedFileURL)
+        self.init(
+            id: id,
+            name: url.deletingPathExtension().lastPathComponent,
+            folderPath: folder,
+            url: url.standardizedFileURL)
     }
 
     /// Eintrag aus einem Bibliotheks-Index. Die absolute URL entsteht erst hier,
     /// aus der aktuellen Wurzel.
     public init(entry: MusicLibraryEntry, root: URL) {
-        self.init(id: entry.relativePath,
-                  name: entry.displayName,
-                  folderPath: entry.folderPath,
-                  url: entry.url(relativeTo: root))
+        self.init(
+            id: entry.relativePath,
+            name: entry.displayName,
+            folderPath: entry.folderPath,
+            url: entry.url(relativeTo: root))
     }
 }
 
@@ -295,7 +301,8 @@ public struct Playlist: Equatable, Sendable {
     /// gespeicherter Index reproduzierbar sein muss; wie die Liste dem Nutzer
     /// praesentiert wird, entscheidet erst diese Stelle.
     public mutating func setLibrary(_ entries: [MusicLibraryEntry], root: URL) {
-        let libraryTracks = entries
+        let libraryTracks =
+            entries
             .map { PlaylistTrack(entry: $0, root: root) }
             .sorted(by: Playlist.isOrderedBefore)
         let external = tracks.filter(\.isExternal)
@@ -314,9 +321,11 @@ public struct Playlist: Equatable, Sendable {
     /// - Returns: seine Position danach, oder -1, wenn vorher keiner lief oder
     ///   der Titel nicht mehr in der Liste steht (aus der Bibliothek geloescht).
     @discardableResult
-    public mutating func setLibrary(_ entries: [MusicLibraryEntry],
-                                    root: URL,
-                                    keepingTrackAt currentIndex: Int) -> Int {
+    public mutating func setLibrary(
+        _ entries: [MusicLibraryEntry],
+        root: URL,
+        keepingTrackAt currentIndex: Int
+    ) -> Int {
         let keptID = track(at: currentIndex)?.id
         setLibrary(entries, root: root)
         guard let keptID else { return -1 }
@@ -361,15 +370,18 @@ public struct Playlist: Equatable, Sendable {
     /// Absichtlich Indizes und keine Titel: Auswahl, Auto-Next und
     /// Zufallswiedergabe der Mac-App rechnen mit Positionen in der VOLLEN Liste.
     /// Der Filter aendert nur, was zu sehen ist, nicht, was gespielt wird.
-    public func visibleIndices(searchText: String,
-                               favoritesOnly: Bool,
-                               favorites: PlaylistFavorites) -> [Int] {
+    public func visibleIndices(
+        searchText: String,
+        favoritesOnly: Bool,
+        favorites: PlaylistFavorites
+    ) -> [Int] {
         tracks.indices.filter { index in
             let track = tracks[index]
             if favoritesOnly && !favorites.contains(track.id) { return false }
-            return PlaylistSearch.matches(name: track.name,
-                                          folderPath: track.folderPath,
-                                          needle: searchText)
+            return PlaylistSearch.matches(
+                name: track.name,
+                folderPath: track.folderPath,
+                needle: searchText)
         }
     }
 
@@ -382,9 +394,11 @@ public struct Playlist: Equatable, Sendable {
     ///   - shuffle: bei Zufallswiedergabe ein anderer als der laufende.
     ///   - randomIndex: Zufallsquelle, fuer Tests austauschbar. Bekommt die
     ///     Anzahl der Titel und liefert eine Position darin.
-    public func nextIndex(after current: Int,
-                          shuffle: Bool,
-                          randomIndex: (Int) -> Int = { Int.random(in: 0..<$0) }) -> Int {
+    public func nextIndex(
+        after current: Int,
+        shuffle: Bool,
+        randomIndex: (Int) -> Int = { Int.random(in: 0..<$0) }
+    ) -> Int {
         guard count > 1 else { return current }
         if shuffle {
             var candidate = randomIndex(count)

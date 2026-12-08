@@ -67,9 +67,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-shell-") as directory:
         base / "bin/vicious-sid-desktop-engine",
         ["--support-dir", str(temporary / "InlineSupport"), "--root", str(root)],
     )
-    window = PlayerWindow(
-        engine, base / "resources", (base / "VERSION").read_text().strip()
-    )
+    window = PlayerWindow(engine, base / "resources", (base / "VERSION").read_text().strip())
     window.show()
     errors = []
     engine.failed.connect(errors.append)
@@ -143,6 +141,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-shell-") as directory:
                     stderr=engine.stderr.decode(errors="replace"),
                 ),
                 ensure_ascii=False,
+                default=dict,
             ),
             flush=True,
         )
@@ -171,16 +170,11 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-shell-") as directory:
         )
 
         def child_engine():
-            children = (
-                Path(f"/proc/{process.pid}/task/{process.pid}/children")
-                .read_text()
-                .split()
-            )
+            children = Path(f"/proc/{process.pid}/task/{process.pid}/children").read_text().split()
             return [
                 pid
                 for pid in children
-                if b"vicious-sid-desktop-engine"
-                in Path(f"/proc/{pid}/cmdline").read_bytes()
+                if b"vicious-sid-desktop-engine" in Path(f"/proc/{pid}/cmdline").read_bytes()
             ]
 
         before = child_engine()

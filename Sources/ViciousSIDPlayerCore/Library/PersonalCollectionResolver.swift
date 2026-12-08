@@ -6,7 +6,10 @@ public struct PersonalCollectionCatalogTrack: Equatable, Sendable {
     public let subtuneCount: Int?
     public let unavailable: Bool
     public init(path: String, md5: String?, subtuneCount: Int? = nil, unavailable: Bool = false) {
-        self.path = path; self.md5 = md5?.lowercased(); self.subtuneCount = subtuneCount; self.unavailable = unavailable
+        self.path = path
+        self.md5 = md5?.lowercased()
+        self.subtuneCount = subtuneCount
+        self.unavailable = unavailable
     }
 }
 
@@ -15,7 +18,10 @@ public enum PersonalCollectionResolution: Equatable, Hashable, Sendable {
     case unavailableSubtune(String, Int)
     case unavailable(String)
     public var confirmedPath: String? {
-        switch self { case .exact(let path), .moved(let path): return path; default: return nil }
+        switch self {
+        case .exact(let path), .moved(let path): return path
+        default: return nil
+        }
     }
 }
 
@@ -25,11 +31,16 @@ public struct PersonalCollectionResolver: Sendable {
 
     public init(tracks: [PersonalCollectionCatalogTrack]) throws {
         guard Set(tracks.map(\.path)).count == tracks.count,
-              tracks.allSatisfy({ PersonalCollectionReference.validPath($0.path)
-                  && ($0.md5.map(PersonalCollectionReference.validMD5) ?? true)
-                  && ($0.subtuneCount.map { (1...256).contains($0) } ?? true) }) else { throw PersonalCollectionError.invalidData }
+            tracks.allSatisfy({
+                PersonalCollectionReference.validPath($0.path)
+                    && ($0.md5.map(PersonalCollectionReference.validMD5) ?? true)
+                    && ($0.subtuneCount.map { (1...256).contains($0) } ?? true)
+            })
+        else { throw PersonalCollectionError.invalidData }
         self.tracks = Dictionary(uniqueKeysWithValues: tracks.map { ($0.path, $0) })
-        self.pathsByMD5 = Dictionary(grouping: tracks.filter { $0.md5 != nil }, by: { $0.md5! }).mapValues { $0.map(\.path).sorted() }
+        self.pathsByMD5 = Dictionary(grouping: tracks.filter { $0.md5 != nil }, by: { $0.md5! }).mapValues {
+            $0.map(\.path).sorted()
+        }
     }
     public func label(forMD5 md5: String) -> String { pathsByMD5[md5]?.first ?? md5 }
 
@@ -44,7 +55,9 @@ public struct PersonalCollectionResolver: Sendable {
             return atPath == nil ? .missing : .unverified(reference.path)
         }
         func confirmed(_ path: String, moved: Bool) -> PersonalCollectionResolution {
-            if let sub = reference.subtune, let count = tracks[path]?.subtuneCount, sub >= count { return .unavailableSubtune(path, count) }
+            if let sub = reference.subtune, let count = tracks[path]?.subtuneCount, sub >= count {
+                return .unavailableSubtune(path, count)
+            }
             return moved ? .moved(path) : .exact(path)
         }
         if atPath?.md5 == md5 { return confirmed(reference.path, moved: false) }

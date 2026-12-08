@@ -54,8 +54,9 @@ final class RemoteCommandTests: XCTestCase {
         XCTAssertNil(parse("vicioussid://seek?seconds=-5"))
         XCTAssertNil(parse("vicioussid://seek?seconds=abc"))
         XCTAssertNil(parse("vicioussid://seek?seconds=inf"))
-        XCTAssertNil(parse("vicioussid://seek?seconds=999999999"),
-                     "Laenger als ein Tag ist kein Musikstueck")
+        XCTAssertNil(
+            parse("vicioussid://seek?seconds=999999999"),
+            "Laenger als ein Tag ist kein Musikstueck")
     }
 
     func testSubtuneIsZeroBasedAndBounded() {
@@ -69,15 +70,18 @@ final class RemoteCommandTests: XCTestCase {
     // MARK: - Titelauswahl: die sicherheitsrelevante Stelle
 
     func testTrackTakesAPathInsideTheLibrary() {
-        XCTAssertEqual(parse("vicioussid://track?path=Hubbard_Rob/Commando.sid"),
-                       .track(id: "Hubbard_Rob/Commando.sid"))
-        XCTAssertEqual(parse("vicioussid://track?path=Commando.sid"),
-                       .track(id: "Commando.sid"))
+        XCTAssertEqual(
+            parse("vicioussid://track?path=Hubbard_Rob/Commando.sid"),
+            .track(id: "Hubbard_Rob/Commando.sid"))
+        XCTAssertEqual(
+            parse("vicioussid://track?path=Commando.sid"),
+            .track(id: "Commando.sid"))
     }
 
     func testTrackWithPercentEncodingIsDecoded() {
-        XCTAssertEqual(parse("vicioussid://track?path=Martin%20Galway/Wizball.sid"),
-                       .track(id: "Martin Galway/Wizball.sid"))
+        XCTAssertEqual(
+            parse("vicioussid://track?path=Martin%20Galway/Wizball.sid"),
+            .track(id: "Martin Galway/Wizball.sid"))
     }
 
     // Der Kern der Absicherung: Aus dem Autoplay-Ordner darf keine URL
@@ -94,8 +98,9 @@ final class RemoteCommandTests: XCTestCase {
     func testTrackRejectsAnythingThatIsNotASIDFile() {
         XCTAssertNil(parse("vicioussid://track?path=Dokumente/steuer.pdf"))
         XCTAssertNil(parse("vicioussid://track?path=Ordner/"))
-        XCTAssertEqual(parse("vicioussid://track?path=Gross.SID"), .track(id: "Gross.SID"),
-                       "Sammlungen aus dem Netz mischen .sid und .SID")
+        XCTAssertEqual(
+            parse("vicioussid://track?path=Gross.SID"), .track(id: "Gross.SID"),
+            "Sammlungen aus dem Netz mischen .sid und .SID")
     }
 
     // Doppelte Angaben: der erste Wert gilt, still den zweiten zu nehmen waere
@@ -111,22 +116,26 @@ final class RemoteCommandTests: XCTestCase {
     // Befehl wurde damals verworfen, und `vicioussid://track?path=...` waehlte
     // nichts aus, obwohl die Datei im Autoplay-Ordner lag.
     func testTrackInDerListeWirdSofortGewaehlt() {
-        XCTAssertEqual(RemoteCommand.resolveTrack(index: 7, isScanningLibrary: false),
-                       .select(index: 7))
-        XCTAssertEqual(RemoteCommand.resolveTrack(index: 7, isScanningLibrary: true),
-                       .select(index: 7),
-                       "Ein gefundener Titel wartet nicht auf den Scan")
+        XCTAssertEqual(
+            RemoteCommand.resolveTrack(index: 7, isScanningLibrary: false),
+            .select(index: 7))
+        XCTAssertEqual(
+            RemoteCommand.resolveTrack(index: 7, isScanningLibrary: true),
+            .select(index: 7),
+            "Ein gefundener Titel wartet nicht auf den Scan")
     }
 
     func testTrackWartetWaehrendDesBibliotheksScans() {
-        XCTAssertEqual(RemoteCommand.resolveTrack(index: nil, isScanningLibrary: true),
-                       .deferUntilScanFinished)
+        XCTAssertEqual(
+            RemoteCommand.resolveTrack(index: nil, isScanningLibrary: true),
+            .deferUntilScanFinished)
     }
 
     func testTrackOhneLaufendenScanBleibtUnbekannt() {
-        XCTAssertEqual(RemoteCommand.resolveTrack(index: nil, isScanningLibrary: false),
-                       .unknown,
-                       "Ohne laufenden Scan gibt es nichts, worauf zu warten waere")
+        XCTAssertEqual(
+            RemoteCommand.resolveTrack(index: nil, isScanningLibrary: false),
+            .unknown,
+            "Ohne laufenden Scan gibt es nichts, worauf zu warten waere")
     }
 
     // Review-Fund 2026-09-12: Beim Kaltstart lud die App zuerst Titel 0. Dessen
@@ -134,24 +143,32 @@ final class RemoteCommandTests: XCTestCase {
     // wirkungslos verpuffen. Die Entscheidung hier sorgt dafuer, dass der
     // gewuenschte Titel selbst den Kaltstart uebernimmt und abgespielt wird.
     func testAufgeschobenerTrackGewinntBeimKaltstartUndSpielt() {
-        XCTAssertEqual(RemoteCommand.resolveDeferredTrack(index: 7,
-                                                          startPlaybackWhenDone: true,
-                                                          isPlaying: false),
-                       .select(index: 7, autoplay: true))
+        XCTAssertEqual(
+            RemoteCommand.resolveDeferredTrack(
+                index: 7,
+                startPlaybackWhenDone: true,
+                isPlaying: false),
+            .select(index: 7, autoplay: true))
     }
 
     func testAufgeschobenerTrackBehaeltDenWiedergabezustand() {
-        XCTAssertEqual(RemoteCommand.resolveDeferredTrack(index: 7,
-                                                          startPlaybackWhenDone: false,
-                                                          isPlaying: true),
-                       .select(index: 7, autoplay: true))
-        XCTAssertEqual(RemoteCommand.resolveDeferredTrack(index: 7,
-                                                          startPlaybackWhenDone: false,
-                                                          isPlaying: false),
-                       .select(index: 7, autoplay: false))
-        XCTAssertEqual(RemoteCommand.resolveDeferredTrack(index: nil,
-                                                          startPlaybackWhenDone: true,
-                                                          isPlaying: false),
-                       .unknown)
+        XCTAssertEqual(
+            RemoteCommand.resolveDeferredTrack(
+                index: 7,
+                startPlaybackWhenDone: false,
+                isPlaying: true),
+            .select(index: 7, autoplay: true))
+        XCTAssertEqual(
+            RemoteCommand.resolveDeferredTrack(
+                index: 7,
+                startPlaybackWhenDone: false,
+                isPlaying: false),
+            .select(index: 7, autoplay: false))
+        XCTAssertEqual(
+            RemoteCommand.resolveDeferredTrack(
+                index: nil,
+                startPlaybackWhenDone: true,
+                isPlaying: false),
+            .unknown)
     }
 }

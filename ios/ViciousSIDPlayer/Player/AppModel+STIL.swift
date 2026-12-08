@@ -33,7 +33,7 @@ extension AppModel {
     /// Der Kopiervorgang lief frueher als losgelassener `Task.detached`. Zwei
     /// kurz aufeinanderfolgende Auswahlen schrieben beide dasselbe Ziel, und
     /// zuletzt gewann der LANGSAMERE — die App arbeitete danach mit einer
-    /// anderen Datei als der zuletzt gewaehlten (Review-Fund 2026-08-25).
+    /// anderen Datei als der zuletzt gewaehlten.
     /// Jetzt gilt: Der neue Auftrag bricht den alten ab, wartet dessen Ende ab
     /// (damit die Schreibvorgaenge nicht ueberholen) und nur die juengste
     /// Generation darf Status setzen und laden.
@@ -92,16 +92,16 @@ extension AppModel {
         services.stilLoadTask = nil
 
         guard let fileURL = stilFileURL,
-              fileManager.fileExists(atPath: fileURL.path) else {
+            fileManager.fileExists(atPath: fileURL.path)
+        else {
             stilDB = nil
             setSTILStatus(AppModel.missingSTILStatus)
             return
         }
 
-        services.stilLoadTask = Task { [self] in
-            let database = await Task.detached(priority: .utility) { () -> STILDatabase? in
-                try? STILDatabase.loadCancellable(url: fileURL)
-            }.value
+        services.stilLoadTask = Task(priority: .utility) { [self] in
+            async let loading = try? STILDatabase.loadCancellable(url: fileURL)
+            let database = await loading
 
             guard !Task.isCancelled else { return }
             services.stilLoadTask = nil
@@ -123,11 +123,7 @@ extension AppModel {
     /// Pfadende. In der HVSC heissen dutzende Dateien gleich; lieber keine
     /// Anmerkung als die eines fremden Titels.
     var currentSTILInfo: STILInfo? {
-        guard let stilDB, let id = currentTrackID else { return nil }
-        guard let path = stilDB.resolvedPath(forFileURL: nil,
-                                             hvscRoot: nil,
-                                             relativePath: id) else { return nil }
-        let info = stilDB.info(forHVSCPath: path, subtune: coordinator.currentSubtune)
-        return info.isEmpty ? nil : info
+        guard let id = currentTrackID else { return nil }
+        return stilDB?.info(forFileURL: nil, hvscRoot: nil, relativePath: id, subtune: coordinator.currentSubtune)
     }
 }

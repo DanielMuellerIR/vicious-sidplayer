@@ -113,6 +113,26 @@ struct ImportReportBanner: View {
     }
 }
 
+struct LibraryRefreshErrorBanner: View {
+    let reason: String
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Bibliotheksabgleich fehlgeschlagen", systemImage: "exclamationmark.triangle")
+                .font(.footnote.weight(.semibold))
+            Text(verbatim: reason)
+                .font(.caption)
+            Button("Erneut abgleichen", action: onRetry)
+                .font(.footnote)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.thinMaterial)
+    }
+}
+
 /// Der leere Zustand: erklaert beide Importwege.
 ///
 /// Das ist kein Beiwerk. Der Weg ueber den Finder ist fuer eine grosse Sammlung
@@ -141,7 +161,9 @@ struct EmptyLibraryView: View {
                 importPathBox(
                     number: "1",
                     title: "Direkt in der App",
-                    explanation: Text("Einen Ordner wählen — die App geht rekursiv hindurch, kopiert alles Spielbare und behält die Unterordner bei. Die Quelle kann iCloud, Nextcloud oder „Auf meinem iPhone“ sein. Einzelne Dateien gehen auch."),
+                    explanation: Text(
+                        "Einen Ordner wählen — die App geht rekursiv hindurch, kopiert alles Spielbare und behält die Unterordner bei. Die Quelle kann iCloud, Nextcloud oder „Auf meinem iPhone“ sein. Einzelne Dateien gehen auch."
+                    ),
                     actions: {
                         VStack(spacing: 8) {
                             Button(action: onImportFolder) {
@@ -162,7 +184,9 @@ struct EmptyLibraryView: View {
                 importPathBox(
                     number: "2",
                     title: "Über den Finder am Mac",
-                    explanation: Text("iPhone ans Kabel, im Finder das Gerät auswählen, Reiter „Dateien“, dort „Vicious SID“ aufklappen. In dieses Feld lassen sich ganze Ordner per Drag & Drop ziehen. Für große Sammlungen ist das der schnellste Weg. Dieselbe Ablage erscheint auf dem iPhone in der Dateien-App unter „Auf meinem iPhone“."),
+                    explanation: Text(
+                        "iPhone ans Kabel, im Finder das Gerät auswählen, Reiter „Dateien“, dort „Vicious SID“ aufklappen. In dieses Feld lassen sich ganze Ordner per Drag & Drop ziehen. Für große Sammlungen ist das der schnellste Weg. Dieselbe Ablage erscheint auf dem iPhone in der Dateien-App unter „Auf meinem iPhone“."
+                    ),
                     actions: { EmptyView() }
                 )
 
@@ -176,10 +200,12 @@ struct EmptyLibraryView: View {
     }
 
     /// Ein erklaerender Kasten je Importweg.
-    private func importPathBox<Actions: View>(number: String,
-                                              title: LocalizedStringKey,
-                                              explanation: Text,
-                                              @ViewBuilder actions: () -> Actions) -> some View {
+    private func importPathBox<Actions: View>(
+        number: String,
+        title: LocalizedStringKey,
+        explanation: Text,
+        @ViewBuilder actions: () -> Actions
+    ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text(verbatim: number)

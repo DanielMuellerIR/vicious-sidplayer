@@ -88,7 +88,9 @@ struct ListeningSidebarView: View {
                     .disabled(controller.isReadOnly)
             }
             if controller.lists.isEmpty {
-                emptyState("Noch keine Hörfolgen", detail: "Speichere eine Auswahl aus der Bibliothek oder lege mit + eine Liste an.")
+                emptyState(
+                    "Noch keine Hörfolgen",
+                    detail: "Speichere eine Auswahl aus der Bibliothek oder lege mit + eine Liste an.")
             } else {
                 Picker("Hörfolge", selection: $selectedListID) {
                     Text("Liste auswählen").tag(nil as UUID?)
@@ -115,13 +117,21 @@ struct ListeningSidebarView: View {
                     .accessibilityIdentifier("play-list")
                 Spacer(minLength: 0)
                 if list.kind == .regular {
-                    Button { onRenameList(list) } label: { Image(systemName: "pencil") }
-                        .help("Hörfolge umbenennen")
-                        .disabled(controller.isReadOnly)
-                }
-                Button { showDelete = true } label: { Image(systemName: "trash") }
-                    .help("Hörfolge löschen")
+                    Button {
+                        onRenameList(list)
+                    } label: {
+                        Image(systemName: "pencil")
+                    }
+                    .help("Hörfolge umbenennen")
                     .disabled(controller.isReadOnly)
+                }
+                Button {
+                    showDelete = true
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .help("Hörfolge löschen")
+                .disabled(controller.isReadOnly)
             }
             .controlSize(.small)
             if !sameLibrary {
@@ -139,29 +149,35 @@ struct ListeningSidebarView: View {
                 .foregroundColor(secondaryColor)
                 .fixedSize(horizontal: false, vertical: true)
             if list.entries.isEmpty {
-                emptyState("Diese Liste ist leer", detail: "Füge den laufenden Subtune hinzu oder verwende das Kontextmenü eines Bibliothekstitels.")
+                emptyState(
+                    "Diese Liste ist leer",
+                    detail: "Füge den laufenden Subtune hinzu oder verwende das Kontextmenü eines Bibliothekstitels.")
             } else {
                 ScrollView {
                     LazyVStack(spacing: 3) {
                         ForEach(list.entries) { entry in
-                            entryRow(entry, current: false,
-                                     isFirst: list.entries.first?.id == entry.id,
-                                     isLast: list.entries.last?.id == entry.id,
-                                     canEdit: !controller.isReadOnly,
-                                     onPlay: { onPlayList(list, entry.id) },
-                                     onMove: { controller.moveListEntry(entry.id, in: list.id, by: $0) },
-                                     onRemove: { controller.removeListEntry(entry.id, from: list.id) })
-                                .disabled(!sameLibrary)
-                                .contextMenu {
-                                    Button("Als Nächstes") { controller.enqueueNext(entry) }
-                                        .disabled(controller.queue == nil || !sameLibrary)
-                                    if list.kind == .regular {
-                                        Button("Alle Subtunes") { controller.setSubtune(nil, entryID: entry.id, listID: list.id) }
-                                            .disabled(controller.isReadOnly)
-                                        Button("Subtune auswählen …") { onEditSubtune(list, entry) }
-                                            .disabled(controller.isReadOnly || !sameLibrary)
+                            entryRow(
+                                entry, current: false,
+                                isFirst: list.entries.first?.id == entry.id,
+                                isLast: list.entries.last?.id == entry.id,
+                                canEdit: !controller.isReadOnly,
+                                onPlay: { onPlayList(list, entry.id) },
+                                onMove: { controller.moveListEntry(entry.id, in: list.id, by: $0) },
+                                onRemove: { controller.removeListEntry(entry.id, from: list.id) }
+                            )
+                            .disabled(!sameLibrary)
+                            .contextMenu {
+                                Button("Als Nächstes") { controller.enqueueNext(entry) }
+                                    .disabled(controller.queue == nil || !sameLibrary)
+                                if list.kind == .regular {
+                                    Button("Alle Subtunes") {
+                                        controller.setSubtune(nil, entryID: entry.id, listID: list.id)
                                     }
+                                    .disabled(controller.isReadOnly)
+                                    Button("Subtune auswählen …") { onEditSubtune(list, entry) }
+                                        .disabled(controller.isReadOnly || !sameLibrary)
                                 }
+                            }
                         }
                     }
                     .padding(.vertical, 3)
@@ -175,9 +191,11 @@ struct ListeningSidebarView: View {
             Text("WARTESCHLANGE").font(.system(size: 11, weight: .semibold))
             if let queue = controller.queue, !queue.items.isEmpty {
                 Text(queue.name).font(.headline).lineLimit(2)
-                Text("\((queue.currentIndex ?? 0) + 1) / \(queue.items.count) · \(queue.shuffled ? "Zufall" : "Reihenfolge")")
-                    .font(.caption)
-                    .foregroundColor(secondaryColor)
+                Text(
+                    "\((queue.currentIndex ?? 0) + 1) / \(queue.items.count) · \(queue.shuffled ? "Zufall" : "Reihenfolge")"
+                )
+                .font(.caption)
+                .foregroundColor(secondaryColor)
                 HStack {
                     Button("Als Liste sichern", action: onSaveQueue)
                         .disabled(controller.isReadOnly)
@@ -190,19 +208,22 @@ struct ListeningSidebarView: View {
                 ScrollView {
                     LazyVStack(spacing: 3) {
                         ForEach(queue.items) { entry in
-                            entryRow(entry, current: entry.id == queue.currentID,
-                                     isFirst: queue.items.first?.id == entry.id,
-                                     isLast: queue.items.last?.id == entry.id,
-                                     canEdit: true,
-                                     onPlay: { onPlayQueueEntry(entry.id) },
-                                     onMove: { controller.moveQueueEntry(entry.id, by: $0) },
-                                     onRemove: { controller.removeQueueEntry(entry.id) })
+                            entryRow(
+                                entry, current: entry.id == queue.currentID,
+                                isFirst: queue.items.first?.id == entry.id,
+                                isLast: queue.items.last?.id == entry.id,
+                                canEdit: true,
+                                onPlay: { onPlayQueueEntry(entry.id) },
+                                onMove: { controller.moveQueueEntry(entry.id, by: $0) },
+                                onRemove: { controller.removeQueueEntry(entry.id) })
                         }
                     }
                     .padding(.vertical, 3)
                 }
             } else {
-                emptyState("Noch keine Hörfolge", detail: "Starte eine Auswahl in der Bibliothek oder eine gespeicherte Liste.")
+                emptyState(
+                    "Noch keine Hörfolge", detail: "Starte eine Auswahl in der Bibliothek oder eine gespeicherte Liste."
+                )
             }
         }
     }
@@ -217,9 +238,11 @@ struct ListeningSidebarView: View {
         .padding(.vertical, 8)
     }
 
-    private func entryRow(_ entry: ListeningEntry, current: Bool, isFirst: Bool, isLast: Bool,
-                          canEdit: Bool, onPlay: @escaping () -> Void,
-                          onMove: @escaping (Int) -> Void, onRemove: @escaping () -> Void) -> some View {
+    private func entryRow(
+        _ entry: ListeningEntry, current: Bool, isFirst: Bool, isLast: Bool,
+        canEdit: Bool, onPlay: @escaping () -> Void,
+        onMove: @escaping (Int) -> Void, onRemove: @escaping () -> Void
+    ) -> some View {
         HStack(spacing: 3) {
             Button(action: onPlay) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -237,15 +260,20 @@ struct ListeningSidebarView: View {
             }
             .buttonStyle(.plain)
             .help(entry.trackID + " · " + entry.detail)
-            .accessibilityLabel(entry.title + ", " + entry.detail
-                + (controller.availableTrackIDs.contains(entry.trackID) ? "" : ", Nicht in Bibliothek"))
+            .accessibilityLabel(
+                entry.title + ", " + entry.detail
+                    + (controller.availableTrackIDs.contains(entry.trackID) ? "" : ", Nicht in Bibliothek")
+            )
             .accessibilityIdentifier("listening-entry-\(entry.id.uuidString)")
             rowButton("chevron.up", help: "Nach oben", disabled: isFirst || !canEdit) { onMove(-1) }
                 .accessibilityIdentifier("listening-up-\(entry.id.uuidString)")
             rowButton("chevron.down", help: "Nach unten", disabled: isLast || !canEdit) { onMove(1) }
                 .accessibilityIdentifier("listening-down-\(entry.id.uuidString)")
-            rowButton("minus.circle", help: current ? "Laufender Eintrag" : "Eintrag entfernen", disabled: current || !canEdit, action: onRemove)
-                .accessibilityIdentifier("listening-remove-\(entry.id.uuidString)")
+            rowButton(
+                "minus.circle", help: current ? "Laufender Eintrag" : "Eintrag entfernen",
+                disabled: current || !canEdit, action: onRemove
+            )
+            .accessibilityIdentifier("listening-remove-\(entry.id.uuidString)")
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 6)
@@ -253,8 +281,10 @@ struct ListeningSidebarView: View {
         .cornerRadius(5)
     }
 
-    private func rowButton(_ symbol: String, help: String, disabled: Bool,
-                           action: @escaping () -> Void) -> some View {
+    private func rowButton(
+        _ symbol: String, help: String, disabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) { Image(systemName: symbol).font(.system(size: 10)).frame(width: 22, height: 24) }
             .buttonStyle(.plain)
             .help(help)

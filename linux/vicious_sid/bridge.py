@@ -1,9 +1,15 @@
 import json
+from typing import NoReturn
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
+from .snapshot import Snapshot, merge_snapshot
+
+
+def invalid_constant(value: str) -> NoReturn:
+    raise ValueError(value)
 
 
 class Engine(QObject):
-    stateChanged = Signal(dict)
+    stateChanged = Signal(object)
     libraryChanged = Signal(dict)
     ready = Signal(dict)
     failed = Signal(str)
@@ -13,7 +19,7 @@ class Engine(QObject):
         self.process = QProcess(self)
         self.buffer = bytearray()
         self.stderr = bytearray()
-        self.state = {}
+        self.state: Snapshot = {}
         self.closing = False
         self.include_visuals = True
         self.pending_poll = False
@@ -21,11 +27,7 @@ class Engine(QObject):
         self.process.readyReadStandardOutput.connect(self.read)
         self.process.readyReadStandardError.connect(self.read_error)
         self.process.errorOccurred.connect(
-            lambda error: (
-                self.failed.emit(self.process.errorString())
-                if not self.closing
-                else None
-            )
+            lambda error: self.failed.emit(self.process.errorString()) if not self.closing else None
         )
         self.process.finished.connect(self.finished)
         self.timer = QTimer(self)
@@ -42,7 +44,7 @@ class Engine(QObject):
 
     def send(self, op, **values):
         command = (
-            json.dumps(dict(op=op, **values), ensure_ascii=False, allow_nan=False)
+            json.dumps(dict(op=op, **values), ensure_ascii=False, allow_nan=False, default=dict)
             + "\n"
         ).encode()
         if self.process.state() == QProcess.ProcessState.Running:
@@ -60,25 +62,24 @@ class Engine(QObject):
         while b"\n" in self.buffer:
             line, _, self.buffer = self.buffer.partition(b"\n")
             try:
-                message = json.loads(line)
+                message = json.loads(line, parse_constant=invalid_constant)
+                if not isinstance(message, dict):
+                    raise ValueError("Engine-Ereignis ist kein Objekt.")
             except (ValueError, UnicodeError):
-                self.failed.emit(
-                    "Die Audio-Engine hat eine ungültige Antwort geliefert."
-                )
+                self.pending_poll = False
+                self.failed.emit("Die Audio-Engine hat eine ungültige Antwort geliefert.")
                 continue
             event = message.get("event")
             if event == "state":
                 self.pending_poll = False
-                self.state.update(message)
-                export = self.state.get("export", {})
-                export["items"] = self.state.get("exportItems", [])
-                export["selected"] = self.state.get("exportSelected", [])
-                self.stateChanged.emit(self.state.copy())
+                self.state = merge_snapshot(self.state, message)
+                self.stateChanged.emit(self.state)
             elif event == "library":
                 self.libraryChanged.emit(message)
             elif event == "ready":
                 self.ready.emit(message)
             elif event == "error":
+                self.pending_poll = False
                 self.failed.emit(message.get("message", "Unbekannter Fehler"))
 
     def read_error(self):
@@ -88,8 +89,8 @@ class Engine(QObject):
     def finished(self, code, status):
         self.timer.stop()
         if not self.closing:
-            self.state["state"] = "Stopped"
-            self.stateChanged.emit(self.state.copy())
+            self.state = merge_snapshot(self.state, {"state": "Stopped"})
+            self.stateChanged.emit(self.state)
             detail = self.stderr.decode(errors="replace").strip()
             self.failed.emit(f"Die Audio-Engine wurde beendet ({code}). {detail}")
 

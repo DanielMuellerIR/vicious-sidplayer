@@ -22,14 +22,20 @@ struct PersonalCollectionView: View {
 
     var body: some View {
         #if os(iOS)
-        configuredPresentation.onChange(of: mode) { _, _ in resetMode() }
+            configuredPresentation.onChange(of: mode) { _, _ in resetMode() }
         #else
-        configuredPresentation.onChange(of: mode) { _ in resetMode() }
+            configuredPresentation.onChange(of: mode) { _ in resetMode() }
         #endif
     }
     private func resetMode() {
-        controller.reset(); conflictPage = 0; issuePage = 0; expandedConflicts = []; exportSaved = false
-        auditPage = 0; auditKind = nil; exportName = "Sammlungsdaten.vicious-collection"
+        controller.reset()
+        conflictPage = 0
+        issuePage = 0
+        expandedConflicts = []
+        exportSaved = false
+        auditPage = 0
+        auditKind = nil
+        exportName = "Sammlungsdaten.vicious-collection"
     }
     private var configuredPresentation: some View {
         presentation
@@ -42,8 +48,10 @@ struct PersonalCollectionView: View {
                 case .failure(let error): if (error as? CocoaError)?.code != .userCancelled { controller.report(error) }
                 }
             }
-            .fileExporter(isPresented: $showExporter, document: exportFile, contentType: .json,
-                          defaultFilename: exportName) { result in
+            .fileExporter(
+                isPresented: $showExporter, document: exportFile, contentType: .json,
+                defaultFilename: exportName
+            ) { result in
                 switch result {
                 case .success: exportSaved = true
                 case .failure(let error): if (error as? CocoaError)?.code != .userCancelled { controller.report(error) }
@@ -53,20 +61,23 @@ struct PersonalCollectionView: View {
 
     @ViewBuilder private var presentation: some View {
         #if os(iOS)
-        NavigationStack {
-            content
-                .background(Color(uiColor: .systemGroupedBackground))
-                .navigationTitle("Sammlungsdaten").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { closeButton } }
-        }
+            NavigationStack {
+                content
+                    .background(Color(uiColor: .systemGroupedBackground))
+                    .navigationTitle("Sammlungsdaten").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { closeButton } }
+            }
         #else
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Persönliche Sammlungsdaten").font(.title2.weight(.semibold)).padding(20)
-            Divider()
-            content
-            Divider()
-            HStack { Spacer(); closeButton.keyboardShortcut(.cancelAction) }.padding(16)
-        }.frame(minWidth: 680, idealWidth: 740, maxWidth: 900, minHeight: 600, idealHeight: 720, maxHeight: 900)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Persönliche Sammlungsdaten").font(.title2.weight(.semibold)).padding(20)
+                Divider()
+                content
+                Divider()
+                HStack {
+                    Spacer()
+                    closeButton.keyboardShortcut(.cancelAction)
+                }.padding(16)
+            }.frame(minWidth: 680, idealWidth: 740, maxWidth: 900, minHeight: 600, idealHeight: 720, maxHeight: 900)
         #endif
     }
     private var closeButton: some View {
@@ -77,20 +88,32 @@ struct PersonalCollectionView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text("Favoriten, Hörlisten, Lesezeichen, Notizen und Endzeiten in eine andere Sammlung übernehmen. Musikdateien werden nicht mitkopiert.")
-                    .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "Favoriten, Hörlisten, Lesezeichen, Notizen und Endzeiten in eine andere Sammlung übernehmen. Musikdateien werden nicht mitkopiert."
+                )
+                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Picker("Aktion", selection: $mode) {
-                    Text("Exportieren").tag(0); Text("Importieren").tag(1); Text("Prüfen").tag(2)
+                    Text("Exportieren").tag(0)
+                    Text("Importieren").tag(1)
+                    Text("Prüfen").tag(2)
                 }.pickerStyle(.segmented).accessibilityIdentifier("collection-mode")
                     .disabled(controller.isBusy || controller.isApplying || controller.requiresRestart)
                 if let error = controller.error {
-                    Label(error, systemImage: "exclamationmark.triangle").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    Label(error, systemImage: "exclamationmark.triangle").font(.subheadline).fixedSize(
+                        horizontal: false, vertical: true)
                 }
-                if let completion = controller.completion { Label(completion, systemImage: "checkmark.circle").font(.subheadline) }
-                if exportSaved { Label("Die Exportdatei wurde gesichert.", systemImage: "checkmark.circle").font(.subheadline) }
+                if let completion = controller.completion {
+                    Label(completion, systemImage: "checkmark.circle").font(.subheadline)
+                }
+                if exportSaved {
+                    Label("Die Exportdatei wurde gesichert.", systemImage: "checkmark.circle").font(.subheadline)
+                }
                 if controller.isBusy && !controller.isAuditing {
-                    ProgressView(controller.isApplying ? "Daten werden übernommen …" : "Sammlung und Dateiidentitäten werden geprüft …")
-                        .font(.subheadline)
+                    ProgressView(
+                        controller.isApplying
+                            ? "Daten werden übernommen …" : "Sammlung und Dateiidentitäten werden geprüft …"
+                    )
+                    .font(.subheadline)
                 }
                 if mode == 2 { auditContent }
                 if mode == 1 {
@@ -100,11 +123,15 @@ struct PersonalCollectionView: View {
                     if let document = controller.importedDocument {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Quelle: \(document.name)").font(.headline)
-                            Text(document.createdAt, format: .dateTime.year().month().day().hour().minute()).font(.caption).foregroundStyle(.secondary)
+                            Text(document.createdAt, format: .dateTime.year().month().day().hour().minute()).font(
+                                .caption
+                            ).foregroundStyle(.secondary)
                         }
                     } else if controller.completion == nil {
-                        Text("Eine vorhandene Exportdatei auswählen. Die Vorschau verändert noch keine persönlichen Daten.")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                        Text(
+                            "Eine vorhandene Exportdatei auswählen. Die Vorschau verändert noch keine persönlichen Daten."
+                        )
+                        .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 if mode == 0 || mode == 1 && controller.importedDocument != nil {
@@ -116,53 +143,93 @@ struct PersonalCollectionView: View {
     }
     private var auditContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Dateien prüfen und persönliche Verweise wiederfinden. Musikdateien werden weder verändert noch gelöscht. Die laufende Hörfolge bleibt erhalten.")
-                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(
+                "Dateien prüfen und persönliche Verweise wiederfinden. Musikdateien werden weder verändert noch gelöscht. Die laufende Hörfolge bleibt erhalten."
+            )
+            .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if controller.isAuditing {
                 ProgressView(value: Double(controller.auditProgress), total: Double(max(1, controller.auditTotal)))
                 Text("Geprüft: \(controller.auditProgress) von \(controller.auditTotal)")
                 Button("Prüfung abbrechen") { controller.cancelAudit() }
                     .auditActionStyle().accessibilityIdentifier("audit-cancel")
             } else {
-                Button(controller.auditReport == nil ? NSLocalizedString("Sammlung prüfen", comment: "") : NSLocalizedString("Erneut prüfen", comment: "")) {
-                    auditPage = 0; controller.startAudit()
-                }.auditActionStyle().disabled(controller.isBusy || controller.requiresRestart).accessibilityIdentifier("audit-start")
+                Button(
+                    controller.auditReport == nil
+                        ? CoreLocalization.string("Sammlung prüfen") : CoreLocalization.string("Erneut prüfen")
+                ) {
+                    auditPage = 0
+                    controller.startAudit()
+                }.auditActionStyle().disabled(controller.isBusy || controller.requiresRestart).accessibilityIdentifier(
+                    "audit-start")
             }
-            if controller.auditCancelled { Text("Die Prüfung wurde abgebrochen. Persönliche Daten und Musikdateien bleiben unverändert.") }
+            if controller.auditCancelled {
+                Text("Die Prüfung wurde abgebrochen. Persönliche Daten und Musikdateien bleiben unverändert.")
+            }
             if let report = controller.auditReport {
-                Text("\(report.fileCount) Dateien geprüft, \(report.validCount) lesbare SID-Titel, \(report.issues.count) Hinweise")
-                    .font(.headline).accessibilityIdentifier("audit-summary")
-                if !report.hasSTIL { Text("STIL ist nicht geladen. Fehlende STIL-Zuordnungen wurden nicht geprüft.").font(.caption) }
-                if !report.hasLengths { Text("Songlengths.md5 ist nicht geladen. Persönliche und berechnete Längen werden berücksichtigt.").font(.caption) }
-                if let warning = report.inventoryWarning { Label(warning, systemImage: "exclamationmark.triangle").font(.caption) }
-                Picker("Hinweise", selection: Binding(get: { auditKind }, set: { auditKind = $0; auditPage = 0 })) {
+                Text(
+                    "\(report.fileCount) Dateien geprüft, \(report.validCount) lesbare SID-Titel, \(report.issues.count) Hinweise"
+                )
+                .font(.headline).accessibilityIdentifier("audit-summary")
+                if !report.hasSTIL {
+                    Text("STIL ist nicht geladen. Fehlende STIL-Zuordnungen wurden nicht geprüft.").font(.caption)
+                }
+                if !report.hasLengths {
+                    Text("Songlengths.md5 ist nicht geladen. Persönliche und berechnete Längen werden berücksichtigt.")
+                        .font(.caption)
+                }
+                if let warning = report.inventoryWarning {
+                    Label(warning, systemImage: "exclamationmark.triangle").font(.caption)
+                }
+                Picker(
+                    "Hinweise",
+                    selection: Binding(
+                        get: { auditKind },
+                        set: {
+                            auditKind = $0
+                            auditPage = 0
+                        })
+                ) {
                     Text("Alle Hinweise").tag(nil as CollectionAuditKind?)
                     ForEach(CollectionAuditKind.allCases) { kind in
-                        Text(verbatim: "\(kind.title) (\(report.issues.filter { $0.kind == kind }.count))").tag(Optional(kind))
+                        Text(verbatim: "\(kind.title) (\(report.issues.filter { $0.kind == kind }.count))").tag(
+                            Optional(kind))
                     }
                 }.accessibilityIdentifier("audit-filter")
                 auditRows(report)
                 Button("Prüfbericht sichern …") {
                     do {
                         exportFile = CollectionTransferFile(bytes: try CollectionAudit.exportReport(report))
-                        exportName = "Sammlungsprüfung.vicious-audit"; showExporter = true
+                        exportName = "Sammlungsprüfung.vicious-audit"
+                        showExporter = true
                     } catch { controller.report(error) }
                 }.auditActionStyle().disabled(controller.isBusy).accessibilityIdentifier("audit-export")
                 if !report.repairs.isEmpty {
                     GroupBox("Vorschau der Zuordnungen") {
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("Nur ausdrücklich gewählte, eindeutige Dateiidentitäten werden übernommen. Favoriten und Listen ohne bekannte Prüfsumme können nicht sicher wiedergefunden werden.")
-                                .font(.caption).fixedSize(horizontal: false, vertical: true)
+                            Text(
+                                "Nur ausdrücklich gewählte, eindeutige Dateiidentitäten werden übernommen. Favoriten und Listen ohne bekannte Prüfsumme können nicht sicher wiedergefunden werden."
+                            )
+                            .font(.caption).fixedSize(horizontal: false, vertical: true)
                             Text("Ausgewählte Zuordnungen: \(controller.auditSelection.count)")
-                            if !controller.availableAreas.isSuperset(of: [.favorites, .lists, .bookmarks, .notes, .history]) {
-                                Text("Persönliche Daten sind schreibgeschützt oder noch nicht geladen. Die Zuordnung kann nicht übernommen werden.")
-                                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            if !controller.availableAreas.isSuperset(of: [
+                                .favorites, .lists, .bookmarks, .notes, .history,
+                            ]) {
+                                Text(
+                                    "Persönliche Daten sind schreibgeschützt oder noch nicht geladen. Die Zuordnung kann nicht übernommen werden."
+                                )
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                             }
-                            Button("Ausgewählte Verweise aktualisieren") { Task { await controller.applyAuditRepairs() } }
-                                .auditActionStyle()
-                                .disabled(controller.isBusy || controller.requiresRestart || controller.auditSelection.isEmpty
-                                    || !controller.availableAreas.isSuperset(of: [.favorites, .lists, .bookmarks, .notes, .history]))
-                                .accessibilityIdentifier("audit-apply")
+                            Button("Ausgewählte Verweise aktualisieren") {
+                                Task { await controller.applyAuditRepairs() }
+                            }
+                            .auditActionStyle()
+                            .disabled(
+                                controller.isBusy || controller.requiresRestart || controller.auditSelection.isEmpty
+                                    || !controller.availableAreas.isSuperset(of: [
+                                        .favorites, .lists, .bookmarks, .notes, .history,
+                                    ])
+                            )
+                            .accessibilityIdentifier("audit-apply")
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -180,15 +247,24 @@ struct PersonalCollectionView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: issue.kind.title).font(.headline)
                         ForEach(Array(issue.paths.prefix(3).enumerated()), id: \.offset) { _, path in
-                            Text(verbatim: path).font(.subheadline).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            Text(verbatim: path).font(.subheadline).textSelection(.enabled).fixedSize(
+                                horizontal: false, vertical: true)
                         }
-                        if issue.paths.count > 3 { Text("Weitere Pfade im Prüfbericht: \(issue.paths.count - 3)").font(.caption) }
+                        if issue.paths.count > 3 {
+                            Text("Weitere Pfade im Prüfbericht: \(issue.paths.count - 3)").font(.caption)
+                        }
                         if let subtune = issue.reference?.subtune { Text("Subtune \(subtune + 1)").font(.caption) }
-                        Text(verbatim: issue.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: issue.detail).font(.caption).foregroundStyle(.secondary).fixedSize(
+                            horizontal: false, vertical: true)
                         if issue.canRepair {
-                            Toggle("Diese Zuordnung übernehmen", isOn: Binding(get: { controller.auditSelection.contains(issue.id) }, set: {
-                                controller.selectAuditRepair(issue.id, enabled: $0)
-                            })).disabled(controller.isBusy || controller.requiresRestart)
+                            Toggle(
+                                "Diese Zuordnung übernehmen",
+                                isOn: Binding(
+                                    get: { controller.auditSelection.contains(issue.id) },
+                                    set: {
+                                        controller.selectAuditRepair(issue.id, enabled: $0)
+                                    })
+                            ).disabled(controller.isBusy || controller.requiresRestart)
                                 .accessibilityIdentifier("audit-repair-\(issue.id)")
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -196,7 +272,8 @@ struct PersonalCollectionView: View {
             }
             HStack {
                 Button("Zurück") { auditPage = max(0, auditPage - 1) }.auditActionStyle().disabled(offset == 0)
-                Text(verbatim: "\(values.isEmpty ? 0 : offset + 1)–\(offset + page.count) / \(values.count)").font(.caption)
+                Text(verbatim: "\(values.isEmpty ? 0 : offset + 1)–\(offset + page.count) / \(values.count)").font(
+                    .caption)
                 Button("Weiter") { auditPage += 1 }.auditActionStyle().disabled(offset + page.count >= values.count)
             }
         }
@@ -206,31 +283,48 @@ struct PersonalCollectionView: View {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(PersonalCollectionArea.allCases) { area in
                     VStack(alignment: .leading, spacing: 3) {
-                        Toggle(isOn: Binding(get: { controller.areas.contains(area) }, set: { enabled in
-                            Task { await controller.select(area, enabled: enabled) }
-                        })) {
+                        Toggle(
+                            isOn: Binding(
+                                get: { controller.areas.contains(area) },
+                                set: { enabled in
+                                    Task { await controller.select(area, enabled: enabled) }
+                                })
+                        ) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(area.title)
-                                if controller.availableAreas.contains(area), let document = controller.importedDocument ?? controller.exportReport?.document {
+                                if controller.availableAreas.contains(area),
+                                    let document = controller.importedDocument ?? controller.exportReport?.document
+                                {
                                     if area == .history {
-                                        Text("\(countText(document.history?.events.count ?? 0, singular: "Wiedergabe", plural: "Wiedergaben")) · \(countText(document.history?.heardMD5s.count ?? 0, singular: "Gehört-Kennzeichnung", plural: "Gehört-Kennzeichnungen"))")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    } else { Text(countText(document.count(in: area), singular: "Eintrag", plural: "Einträge")).font(.caption).foregroundStyle(.secondary) }
+                                        Text(
+                                            "\(countText(document.history?.events.count ?? 0, singular: "Wiedergabe", plural: "Wiedergaben")) · \(countText(document.history?.heardMD5s.count ?? 0, singular: "Gehört-Kennzeichnung", plural: "Gehört-Kennzeichnungen"))"
+                                        )
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    } else {
+                                        Text(
+                                            countText(document.count(in: area), singular: "Eintrag", plural: "Einträge")
+                                        ).font(.caption).foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
                         .accessibilityIdentifier("collection-area-\(area.rawValue)")
-                        .disabled(controller.isBusy || controller.isApplying || controller.requiresRestart
-                            || !controller.availableAreas.contains(area)
-                            || (mode == 1 && controller.importedDocument?.count(in: area) == 0))
+                        .disabled(
+                            controller.isBusy || controller.isApplying || controller.requiresRestart
+                                || !controller.availableAreas.contains(area)
+                                || (mode == 1 && controller.importedDocument?.count(in: area) == 0))
                         if !controller.availableAreas.contains(area) {
-                            Text("Ablage schreibgeschützt oder noch nicht geladen").font(.caption).foregroundStyle(.secondary)
-                                .padding(.leading, 22).fixedSize(horizontal: false, vertical: true)
+                            Text("Ablage schreibgeschützt oder noch nicht geladen").font(.caption).foregroundStyle(
+                                .secondary
+                            )
+                            .padding(.leading, 22).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
-                Text("Hörverlauf ist standardmäßig aus. Seine Auswahl umfasst auch die gesamte, sammlungsübergreifende Gehört-Kennzeichnung.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "Hörverlauf ist standardmäßig aus. Seine Auswahl umfasst auch die gesamte, sammlungsübergreifende Gehört-Kennzeichnung."
+                )
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }.padding(8)
         }
     }
@@ -242,15 +336,23 @@ struct PersonalCollectionView: View {
             if let report = controller.exportReport, let data = controller.exportData {
                 Text("Der vorbereitete Export enthält \(data.count.formatted()) Bytes.").font(.subheadline)
                 if !report.unverifiedReferences.isEmpty {
-                    Label("\(countText(report.unverifiedReferences.count, singular: "Referenz hat", plural: "Referenzen haben")) keinen Inhaltsfingerabdruck. Ihre Zuordnung muss am Ziel bestätigt werden.", systemImage: "info.circle")
-                        .font(.caption).fixedSize(horizontal: false, vertical: true)
+                    Label(
+                        "\(countText(report.unverifiedReferences.count, singular: "Referenz hat", plural: "Referenzen haben")) keinen Inhaltsfingerabdruck. Ihre Zuordnung muss am Ziel bestätigt werden.",
+                        systemImage: "info.circle"
+                    )
+                    .font(.caption).fixedSize(horizontal: false, vertical: true)
                 }
                 if report.omittedEndTimeCount > 0 {
-                    Text("\(countText(report.omittedEndTimeCount, singular: "Endzeit", plural: "Endzeiten")) ohne Zuordnung zu dieser Sammlung \(report.omittedEndTimeCount == 1 ? "wird" : "werden") ausgelassen.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text(
+                        "\(countText(report.omittedEndTimeCount, singular: "Endzeit", plural: "Endzeiten")) ohne Zuordnung zu dieser Sammlung \(report.omittedEndTimeCount == 1 ? "wird" : "werden") ausgelassen."
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
                 }
-                Button("Datei sichern …") { exportFile = CollectionTransferFile(bytes: data); showExporter = true }
-                    .accessibilityIdentifier("collection-save-export")
+                Button("Datei sichern …") {
+                    exportFile = CollectionTransferFile(bytes: data)
+                    showExporter = true
+                }
+                .accessibilityIdentifier("collection-save-export")
             }
         }
     }
@@ -258,17 +360,30 @@ struct PersonalCollectionView: View {
         if let preview = controller.preview {
             GroupBox("Vorschau") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("\(countText(preview.additions, singular: "Ergänzung", plural: "Ergänzungen")) · \(countText(preview.updates, singular: "Aktualisierung", plural: "Aktualisierungen")) · \(preview.duplicates) unverändert")
-                    if preview.heardAddedCount > 0 { Text(countText(preview.heardAddedCount, singular: "zusätzliche Gehört-Kennzeichnung", plural: "zusätzliche Gehört-Kennzeichnungen")) }
-                    if !preview.hasChanges { Text("Diese Auswahl ist bereits vorhanden. Es ist keine Übernahme nötig.").foregroundStyle(.secondary) }
+                    Text(
+                        "\(countText(preview.additions, singular: "Ergänzung", plural: "Ergänzungen")) · \(countText(preview.updates, singular: "Aktualisierung", plural: "Aktualisierungen")) · \(preview.duplicates) unverändert"
+                    )
+                    if preview.heardAddedCount > 0 {
+                        Text(
+                            countText(
+                                preview.heardAddedCount, singular: "zusätzliche Gehört-Kennzeichnung",
+                                plural: "zusätzliche Gehört-Kennzeichnungen"))
+                    }
+                    if !preview.hasChanges {
+                        Text("Diese Auswahl ist bereits vorhanden. Es ist keine Übernahme nötig.").foregroundStyle(
+                            .secondary)
+                    }
                 }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).padding(8)
             }
             if !preview.conflicts.isEmpty { conflicts(preview.conflicts) }
             if !preview.unresolved.isEmpty { unresolved(preview.unresolved) }
             if preview.skippedPathEntries > 0 {
-                Toggle("\(countText(preview.skippedPathEntries, singular: "nicht zugeordneten Favoriten- oder Listeneintrag", plural: "nicht zugeordnete Favoriten- oder Listeneinträge")) auslassen", isOn: $controller.confirmedSkippedEntries)
-                    .font(.subheadline).accessibilityIdentifier("collection-confirm-skip")
-                    .disabled(controller.isBusy || controller.isApplying)
+                Toggle(
+                    "\(countText(preview.skippedPathEntries, singular: "nicht zugeordneten Favoriten- oder Listeneintrag", plural: "nicht zugeordnete Favoriten- oder Listeneinträge")) auslassen",
+                    isOn: $controller.confirmedSkippedEntries
+                )
+                .font(.subheadline).accessibilityIdentifier("collection-confirm-skip")
+                .disabled(controller.isBusy || controller.isApplying)
             }
             HStack(spacing: 16) {
                 Button("Vorschau neu laden") { Task { await controller.refreshPreview() } }
@@ -277,14 +392,18 @@ struct PersonalCollectionView: View {
                     .buttonStyle(.borderedProminent).disabled(!controller.canApply)
                     .accessibilityIdentifier("collection-apply")
             }
-            Text("Die Wiedergabe wird zur Übernahme kurz pausiert und anschließend gegebenenfalls fortgesetzt. Ein inzwischen abgelaufener Einschlaftimer bleibt beendet.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(
+                "Die Wiedergabe wird zur Übernahme kurz pausiert und anschließend gegebenenfalls fortgesetzt. Ein inzwischen abgelaufener Einschlaftimer bleibt beendet."
+            )
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
     private func conflicts(_ values: [PersonalCollectionConflict]) -> some View {
         GroupBox(countText(values.count, singular: "Konflikt", plural: "Konflikte")) {
             VStack(alignment: .leading, spacing: 16) {
-                ForEach(Array(values.dropFirst(boundedPage(conflictPage, count: values.count) * pageSize).prefix(pageSize))) { conflict in
+                ForEach(
+                    Array(values.dropFirst(boundedPage(conflictPage, count: values.count) * pageSize).prefix(pageSize))
+                ) { conflict in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(conflict.label).font(.headline).lineLimit(2)
                         Text("Vorhanden: \(conflict.existingValue)").font(.caption)
@@ -293,18 +412,27 @@ struct PersonalCollectionView: View {
                         Text("Import: \(conflict.importedValue)").font(.caption)
                             .lineLimit(expandedConflicts.contains(conflict.id) ? nil : 4).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
-                        Button(expandedConflicts.contains(conflict.id) ? "Werte einklappen" : "Vollständige Werte anzeigen") {
+                        Button(
+                            expandedConflicts.contains(conflict.id) ? "Werte einklappen" : "Vollständige Werte anzeigen"
+                        ) {
                             if !expandedConflicts.insert(conflict.id).inserted { expandedConflicts.remove(conflict.id) }
                         }
                         .font(.caption)
                         #if os(iOS)
-                        .frame(minHeight: 44)
+                            .frame(minHeight: 44)
                         #endif
                         .accessibilityIdentifier("collection-expand-\(conflict.id)")
-                        if let explanation = conflict.explanation { Text(explanation).font(.caption).foregroundStyle(.secondary) }
-                        Picker("Übernehmen", selection: Binding(get: { controller.choices[conflict.id] ?? .keepExisting }, set: { choice in
-                            Task { await controller.choose(choice, for: conflict.id) }
-                        })) {
+                        if let explanation = conflict.explanation {
+                            Text(explanation).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Picker(
+                            "Übernehmen",
+                            selection: Binding(
+                                get: { controller.choices[conflict.id] ?? .keepExisting },
+                                set: { choice in
+                                    Task { await controller.choose(choice, for: conflict.id) }
+                                })
+                        ) {
                             Text("Vorhandene behalten").tag(PersonalCollectionMergeChoice.keepExisting)
                             Text("Importierte übernehmen").tag(PersonalCollectionMergeChoice.useImported)
                         }
@@ -320,16 +448,28 @@ struct PersonalCollectionView: View {
     private func unresolved(_ values: [PersonalCollectionUnresolved]) -> some View {
         GroupBox("\(countText(values.count, singular: "Dateireferenz", plural: "Dateireferenzen")) zur Prüfung") {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Fehlende oder geänderte Lesezeichen und Notizen bleiben mit ihrem Inhaltsbeleg erhalten. Nicht zugeordnete Favoriten und Listeneinträge werden ausgelassen.")
-                    .font(.caption).foregroundStyle(.secondary)
-                ForEach(Array(values.enumerated().dropFirst(boundedPage(issuePage, count: values.count) * pageSize).prefix(pageSize)), id: \.offset) { _, issue in
+                Text(
+                    "Fehlende oder geänderte Lesezeichen und Notizen bleiben mit ihrem Inhaltsbeleg erhalten. Nicht zugeordnete Favoriten und Listeneinträge werden ausgelassen."
+                )
+                .font(.caption).foregroundStyle(.secondary)
+                ForEach(
+                    Array(
+                        values.enumerated().dropFirst(boundedPage(issuePage, count: values.count) * pageSize).prefix(
+                            pageSize)), id: \.offset
+                ) { _, issue in
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(issue.reference.path + (issue.reference.subtune.map { " · Subtune \($0 + 1)" } ?? "")).font(.subheadline).lineLimit(2)
+                        Text(issue.reference.path + (issue.reference.subtune.map { " · Subtune \($0 + 1)" } ?? ""))
+                            .font(.subheadline).lineLimit(2)
                         Text(resolutionLabel(issue.resolution)).font(.caption).foregroundStyle(.secondary)
                         if case .unverified = issue.resolution {
-                            Toggle("Diesem Pfad ohne Inhaltsbeleg vertrauen", isOn: Binding(get: { controller.acceptedPaths.contains(issue.reference) }, set: { enabled in
-                                Task { await controller.acceptPath(issue.reference, enabled: enabled) }
-                            })).font(.caption).disabled(controller.isBusy || controller.isApplying)
+                            Toggle(
+                                "Diesem Pfad ohne Inhaltsbeleg vertrauen",
+                                isOn: Binding(
+                                    get: { controller.acceptedPaths.contains(issue.reference) },
+                                    set: { enabled in
+                                        Task { await controller.acceptPath(issue.reference, enabled: enabled) }
+                                    })
+                            ).font(.caption).disabled(controller.isBusy || controller.isApplying)
                         }
                     }
                 }
@@ -337,7 +477,9 @@ struct PersonalCollectionView: View {
             }.padding(8)
         }
     }
-    private func countText(_ count: Int, singular: String, plural: String) -> String { "\(count) \(count == 1 ? singular : plural)" }
+    private func countText(_ count: Int, singular: String, plural: String) -> String {
+        "\(count) \(count == 1 ? singular : plural)"
+    }
     private func boundedPage(_ page: Int, count: Int) -> Int { min(max(0, page), max(0, (count - 1) / pageSize)) }
     private func pageBinding(_ page: Binding<Int>, count: Int) -> Binding<Int> {
         Binding(get: { boundedPage(page.wrappedValue, count: count) }, set: { page.wrappedValue = $0 })
@@ -369,26 +511,28 @@ struct PersonalCollectionView: View {
 private extension View {
     @ViewBuilder func auditActionStyle() -> some View {
         #if os(iOS)
-        buttonStyle(AuditActionButtonStyle())
+            buttonStyle(AuditActionButtonStyle())
         #else
-        self
+            self
         #endif
     }
 }
 
 #if os(iOS)
-private struct AuditActionButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .foregroundStyle(isEnabled ? Color.accentColor : Color.secondary)
-            .background(Color.accentColor.opacity(isEnabled ? (configuration.isPressed ? 0.2 : 0.1) : 0.04),
-                        in: RoundedRectangle(cornerRadius: 8))
-            .contentShape(Rectangle())
+    private struct AuditActionButtonStyle: ButtonStyle {
+        @Environment(\.isEnabled) private var isEnabled
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .foregroundStyle(isEnabled ? Color.accentColor : Color.secondary)
+                .background(
+                    Color.accentColor.opacity(isEnabled ? (configuration.isPressed ? 0.2 : 0.1) : 0.04),
+                    in: RoundedRectangle(cornerRadius: 8)
+                )
+                .contentShape(Rectangle())
+        }
     }
-}
 #endif
 
 private struct CollectionTransferFile: FileDocument {
@@ -399,5 +543,7 @@ private struct CollectionTransferFile: FileDocument {
         guard let bytes = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
         self.bytes = bytes
     }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: bytes) }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: bytes)
+    }
 }

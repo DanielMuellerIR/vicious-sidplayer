@@ -1,4 +1,5 @@
 import XCTest
+import ViciousSIDTestSupport
 import AVFoundation
 import ViciousSIDPlayerCore
 @testable import ViciousSIDPlayer
@@ -17,9 +18,14 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
     }
     override func tearDown() async throws {
         for model in models {
-            let estimate = model.lengthEstimateTask
-            model.coordinator.stop(); model.stopPlaybackLoop(); model.cancelLengthEstimate()
-            model.listening.flush(); model.savedSearches.flush(); model.playbackOptions.cancelSleepTimer(); model.playbackOptions.flush()
+            let estimate = model.lengthEstimation.runningTask
+            model.coordinator.stop()
+            model.stopPlaybackLoop()
+            model.cancelLengthEstimate()
+            model.listening.flush()
+            model.savedSearches.flush()
+            model.playbackOptions.cancelSleepTimer()
+            model.playbackOptions.flush()
             await model.metadataIndex.suspend()
             await estimate?.value
             _ = await model.history.flush()
@@ -28,13 +34,7 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
     private func fixture() -> Data {
-        var data = Data(repeating: 0, count: 0x7C)
-        data.replaceSubrange(0..<4, with: Array("PSID".utf8))
-        func word(_ offset: Int, _ value: Int) { data[offset] = UInt8(value >> 8); data[offset + 1] = UInt8(value & 255) }
-        word(4, 2); word(6, 0x7C); word(8, 0x1000); word(10, 0x1000); word(12, 0x1001); word(14, 3); word(16, 1)
-        data.replaceSubrange(0x16..<0x1A, with: Array("Tune".utf8))
-        data.append(contentsOf: [0x60, 0x60])
-        return data
+        SIDFixtureBuilder.psid(songs: 3, title: "Tune")
     }
     private func makeModel() async throws -> AppModel {
         let root = directory.appendingPathComponent("Documents"), support = directory.appendingPathComponent("Support")
@@ -42,12 +42,16 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
         try fixture().write(to: root.appendingPathComponent("Tune.sid"))
         let library = MusicLibrary(root: root, supportDirectory: support)
         _ = try library.refresh()
-        let model = AppModel(defaults: defaults, listeningFileURL: support.appendingPathComponent(ListeningLibraryStore.fileName))
+        let model = AppModel(
+            defaults: defaults, listeningFileURL: support.appendingPathComponent(ListeningLibraryStore.fileName))
         model.services = PlayerServices(library: library)
-        model.applyLibrary(tracks: library.entries.map { LibraryTrack(id: $0.id, name: $0.displayName, folderPath: $0.folderPath) }, folderTree: MusicLibrary.folderTree(for: library.entries))
+        model.applyLibrary(
+            tracks: library.entries.map { LibraryTrack(id: $0.id, name: $0.displayName, folderPath: $0.folderPath) },
+            folderTree: MusicLibrary.folderTree(for: library.entries))
         models.append(model)
         await model.history.ready()
-        for _ in 0..<100 where !model.listening.isLoaded || !model.playbackOptions.isLoaded || model.metadataIndex.isIndexing {
+        for _ in 0..<100
+        where !model.listening.isLoaded || !model.playbackOptions.isLoaded || model.metadataIndex.isIndexing {
             try await Task.sleep(for: .milliseconds(10))
         }
         return model
@@ -55,38 +59,51 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
 
     func testEmbeddedVersion5LengthsReachPlaybackAndExportWithoutStartingAnEstimate() async throws {
         let model = try await makeModel()
-        var data = fixture(); data[5] = 5; data[0x76] = 4; data[0x77] = 0x14
+        var data = fixture()
+        data[5] = 5
+        data[0x76] = 4
+        data[0x77] = 0x14
         data.append(contentsOf: [0, 2, 0, 0, 0, 3, 0x02, 0x50, 0, 0, 0, 0])
         try data.write(to: directory.appendingPathComponent("Documents/Tune.sid"))
         model.select(trackID: "Tune.sid")
         XCTAssertEqual(model.currentEmbeddedLengths, [2, 3.25, 0])
-        XCTAssertEqual(model.currentDuration, 2); XCTAssertNil(model.lengthEstimateTask)
+        XCTAssertEqual(model.currentDuration, 2)
+        XCTAssertNil(model.lengthEstimation.runningTask)
         model.setSubtune(1)
-        XCTAssertEqual(model.currentDuration, 3.25); XCTAssertNil(model.lengthEstimateTask)
+        XCTAssertEqual(model.currentDuration, 3.25)
+        XCTAssertNil(model.lengthEstimation.runningTask)
         let presentation = try XCTUnwrap(model.makeAudioExportPresentation())
         let sources = try XCTUnwrap(presentation.choices.first { $0.id == 0 }?.sources)
         let items = try await Task.detached {
             try AudioExportPlanner.prepare(sources: sources, durations: presentation.durations)
         }.value
-        XCTAssertEqual(items.first?.seconds, 3.25); XCTAssertEqual(items.first?.durationSource, .embedded)
+        XCTAssertEqual(items.first?.seconds, 3.25)
+        XCTAssertEqual(items.first?.durationSource, .embedded)
         model.currentTrackLengths = [5, 6, 7]
         XCTAssertEqual(model.currentDuration, 6)
-        try model.playbackOptions.setEndTime("1.5", target: .init(md5: try XCTUnwrap(model.currentMD5), subtune: 1, title: "Tune"))
+        try model.playbackOptions.setEndTime(
+            "1.5", target: .init(md5: try XCTUnwrap(model.currentMD5), subtune: 1, title: "Tune"))
         XCTAssertEqual(model.currentDuration, 1.5)
         XCTAssertFalse(model.coordinator.isPlaying)
     }
 
     func testUnsupportedVersion5ConfigurationKeepsThePreparedTrackAndQueue() async throws {
         let model = try await makeModel()
-        model.select(trackID: "Tune.sid"); model.setSubtune(1); model.seek(to: 0.4)
+        model.select(trackID: "Tune.sid")
+        model.setSubtune(1)
+        model.seek(to: 0.4)
         let queue = model.listening.queue, history = model.history.document
-        var data = fixture(); data[5] = 5; data[0x7A] = 4
+        var data = fixture()
+        data[5] = 5
+        data[0x7A] = 4
         try data.write(to: directory.appendingPathComponent("Documents/Unsupported.sid"))
         XCTAssertFalse(model.loadTrack(id: "Unsupported.sid", autoplay: false))
         XCTAssertTrue(try XCTUnwrap(model.errorMessage).contains("3"))
-        XCTAssertEqual(model.currentTrackID, "Tune.sid"); XCTAssertEqual(model.coordinator.currentSubtune, 1)
+        XCTAssertEqual(model.currentTrackID, "Tune.sid")
+        XCTAssertEqual(model.coordinator.currentSubtune, 1)
         XCTAssertEqual(model.coordinator.elapsedSeconds, 0.4)
-        XCTAssertEqual(model.listening.queue, queue); XCTAssertEqual(model.history.document, history)
+        XCTAssertEqual(model.listening.queue, queue)
+        XCTAssertEqual(model.history.document, history)
         XCTAssertFalse(model.coordinator.isPlaying)
     }
 
@@ -94,14 +111,18 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
         let model = try await makeModel()
         model.select(trackID: "Tune.sid")
         let coordinator = model.coordinator
-        coordinator.elapsedSeconds = 0.2; coordinator.setLoopStart()
-        coordinator.elapsedSeconds = 0.6; coordinator.setLoopEnd(); coordinator.setLoopEnabled(true)
+        coordinator.elapsedSeconds = 0.2
+        coordinator.setLoopStart()
+        coordinator.elapsedSeconds = 0.6
+        coordinator.setLoopEnd()
+        coordinator.setLoopEnabled(true)
         model.seek(to: 0.3)
         XCTAssertTrue(coordinator.playbackLoop.isEnabled)
         model.stopPlayback()
         XCTAssertFalse(coordinator.playbackLoop.isEnabled)
         XCTAssertEqual(coordinator.playbackLoop.range, 0.2...0.6)
-        coordinator.setLoopEnabled(true); model.seek(to: 2)
+        coordinator.setLoopEnabled(true)
+        model.seek(to: 2)
         XCTAssertFalse(coordinator.playbackLoop.isEnabled)
         XCTAssertEqual(coordinator.playbackLoop.range, 0.2...0.6)
         model.setSubtune(2)
@@ -110,9 +131,11 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
 
     func testCollectionAuditRepairsVerifiedBookmarkAfterPreviewWithoutStartingPreparedAudio() async throws {
         let model = try await makeModel()
-        model.select(trackID: "Tune.sid"); model.setSubtune(2)
+        model.select(trackID: "Tune.sid")
+        model.setSubtune(2)
         let digest = try XCTUnwrap(model.currentMD5)
-        let old = ListeningPersonalReference(libraryID: AppModel.listeningCollectionID, trackID: "Missing/Tune.sid", md5: digest, subtune: 2)
+        let old = ListeningPersonalReference(
+            libraryID: AppModel.listeningCollectionID, trackID: "Missing/Tune.sid", md5: digest, subtune: 2)
         model.history.saveBookmark(reference: old, title: "Keep mark", position: 1.25)
         let queue = model.listening.queue, position = model.coordinator.elapsedSeconds
         let transfer = model.collectionTransfer
@@ -127,27 +150,37 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
         XCTAssertNil(transfer.error)
         XCTAssertEqual(model.history.document.bookmarks[0].reference.trackID, "Tune.sid")
         XCTAssertEqual(model.history.document.bookmarks[0].position, 1.25)
-        XCTAssertEqual(model.currentTrackID, "Tune.sid"); XCTAssertFalse(model.coordinator.isPlaying)
-        XCTAssertEqual(model.coordinator.elapsedSeconds, position); XCTAssertEqual(model.listening.queue, queue)
+        XCTAssertEqual(model.currentTrackID, "Tune.sid")
+        XCTAssertFalse(model.coordinator.isPlaying)
+        XCTAssertEqual(model.coordinator.elapsedSeconds, position)
+        XCTAssertEqual(model.listening.queue, queue)
     }
 
     func testCollectionAuditCancellationPreservesPreparedTrackAndPersonalData() async throws {
-        let model = try await makeModel(); model.select(trackID: "Tune.sid")
+        let model = try await makeModel()
+        model.select(trackID: "Tune.sid")
         let before = model.history.document, queue = model.listening.queue
-        model.collectionTransfer.startAudit(); model.collectionTransfer.cancelAudit()
+        model.collectionTransfer.startAudit()
+        model.collectionTransfer.cancelAudit()
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertTrue(model.collectionTransfer.auditCancelled)
         XCTAssertNil(model.collectionTransfer.auditReport)
-        XCTAssertEqual(model.history.document, before); XCTAssertEqual(model.listening.queue, queue)
-        XCTAssertEqual(model.currentTrackID, "Tune.sid"); XCTAssertFalse(model.coordinator.isPlaying)
+        XCTAssertEqual(model.history.document, before)
+        XCTAssertEqual(model.listening.queue, queue)
+        XCTAssertEqual(model.currentTrackID, "Tune.sid")
+        XCTAssertFalse(model.coordinator.isPlaying)
     }
 
     func testExportPresentationKeepsPlaybackQueueHistoryAndLoopUntouched() async throws {
         let model = try await makeModel()
-        model.select(trackID: "Tune.sid"); model.setSubtune(2)
+        model.select(trackID: "Tune.sid")
+        model.setSubtune(2)
         let coordinator = model.coordinator
-        coordinator.elapsedSeconds = 0.2; coordinator.setLoopStart()
-        coordinator.elapsedSeconds = 0.6; coordinator.setLoopEnd(); coordinator.setLoopEnabled(true)
+        coordinator.elapsedSeconds = 0.2
+        coordinator.setLoopStart()
+        coordinator.elapsedSeconds = 0.6
+        coordinator.setLoopEnd()
+        coordinator.setLoopEnabled(true)
         let queue = model.listening.queue, history = model.history.document
         let presentation = try XCTUnwrap(model.makeAudioExportPresentation())
         let current = try XCTUnwrap(presentation.choices.first { $0.id == 0 })
@@ -164,7 +197,8 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
 
     func testExportDurationSnapshotUsesPersonalEndTimeAndFullFingerprint() async throws {
         let model = try await makeModel()
-        model.select(trackID: "Tune.sid"); model.setSubtune(2)
+        model.select(trackID: "Tune.sid")
+        model.setSubtune(2)
         let md5 = try XCTUnwrap(model.currentMD5)
         let target = PlaybackEndTimeTarget(md5: md5, subtune: 2, title: "Tune")
         try model.playbackOptions.setEndTime("0.4", target: target)
@@ -183,7 +217,8 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
 
     func testNativeCompressedBatchUsesThePresentationAndKeepsPlaybackUntouched() async throws {
         let model = try await makeModel()
-        model.select(trackID: "Tune.sid"); model.setSubtune(2)
+        model.select(trackID: "Tune.sid")
+        model.setSubtune(2)
         let presentation = try XCTUnwrap(model.makeAudioExportPresentation())
         let source = try XCTUnwrap(presentation.choices.first { $0.id == 1 }?.sources)
         let queue = model.listening.queue, history = model.history.document
@@ -192,34 +227,44 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
             let output = directory.appendingPathComponent(format.rawValue)
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             let items = try await Task.detached {
-                let prepared = try AudioExportPlanner.prepare(sources: source, durations: presentation.durations, format: format)
+                let prepared = try AudioExportPlanner.prepare(
+                    sources: source, durations: presentation.durations, format: format)
                 return try AudioExportPlanner.applyingDuration(0.1, to: prepared)
             }.value
             let result = await Task.detached {
-                await AudioBatchExporter.run(items: items, options: AudioExportOptions(format: format), directory: output)
+                await AudioBatchExporter.run(
+                    items: items, options: AudioExportOptions(format: format), directory: output)
             }.value
-            XCTAssertNil(result.error); XCTAssertFalse(result.wasCancelled); XCTAssertEqual(result.files.count, 3)
+            XCTAssertNil(result.error)
+            XCTAssertFalse(result.wasCancelled)
+            XCTAssertEqual(result.files.count, 3)
             for url in result.files {
                 XCTAssertEqual(url.pathExtension, format.rawValue)
                 let audio = try AVAudioFile(forReading: url)
                 XCTAssertEqual(audio.processingFormat.channelCount, 1)
-                if format == .flac { XCTAssertEqual(audio.length, 4410) }
-                else {
+                if format == .flac {
+                    XCTAssertEqual(audio.length, 4410)
+                } else {
                     let duration = try await AVURLAsset(url: url).load(.duration)
                     XCTAssertEqual(duration.seconds, 0.1, accuracy: 1.0 / 44100)
                 }
             }
         }
-        XCTAssertEqual(model.listening.queue, queue); XCTAssertEqual(model.history.document, history)
-        XCTAssertEqual(model.coordinator.currentSubtune, 2); XCTAssertFalse(model.coordinator.isPlaying)
+        XCTAssertEqual(model.listening.queue, queue)
+        XCTAssertEqual(model.history.document, history)
+        XCTAssertEqual(model.coordinator.currentSubtune, 2)
+        XCTAssertFalse(model.coordinator.isPlaying)
     }
 
     func testLoopPreventsNormalCompletionButSleepExpiryStopsIt() async throws {
         let model = try await makeModel()
         model.select(trackID: "Tune.sid")
         let coordinator = model.coordinator
-        coordinator.elapsedSeconds = 0; coordinator.setLoopStart()
-        coordinator.elapsedSeconds = 0.25; coordinator.setLoopEnd(); coordinator.setLoopEnabled(true)
+        coordinator.elapsedSeconds = 0
+        coordinator.setLoopStart()
+        coordinator.elapsedSeconds = 0.25
+        coordinator.setLoopEnd()
+        coordinator.setLoopEnabled(true)
         coordinator.isPlaying = true
         model.autoNext = true
         model.handleConfiguredPlaybackEnd(elapsed: 1000)
@@ -234,12 +279,68 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
         XCTAssertEqual(coordinator.playbackLoop.range, 0...0.25)
     }
 
+    func testAudioSessionRetriesCategoryAfterStartupAndAfterMediaServicesReset() throws {
+        let failure = NSError(domain: "AudioSessionTest", code: 1)
+        var canSetCategory = false
+        var categoryAttempts = 0
+        var activations = 0
+        let controller = AudioSessionController(
+            setPlaybackCategory: {
+                categoryAttempts += 1
+                if !canSetCategory { throw failure }
+            },
+            activateSession: {
+                activations += 1
+            })
+        controller.configure()
+        controller.configure()
+        XCTAssertEqual(categoryAttempts, 1)
+        XCTAssertThrowsError(try controller.activate())
+        XCTAssertEqual(activations, 0)
+        canSetCategory = true
+        try controller.activate()
+        try controller.activate()
+        XCTAssertEqual(categoryAttempts, 3)
+        XCTAssertEqual(activations, 2)
+
+        canSetCategory = false
+        var resetErrors: [NSError] = []
+        controller.mediaServicesResetHandler = { result in
+            if case .failure(let error) = result { resetErrors.append(error as NSError) }
+        }
+        NotificationCenter.default.post(
+            name: AVAudioSession.mediaServicesWereResetNotification,
+            object: AVAudioSession.sharedInstance())
+        XCTAssertEqual(resetErrors, [failure])
+        XCTAssertEqual(categoryAttempts, 4)
+        canSetCategory = true
+        try controller.activate()
+        XCTAssertEqual(categoryAttempts, 5)
+        XCTAssertEqual(activations, 3)
+    }
+
+    func testMediaServiceRebuildPreservesConfigurationErrorForPreparedTrack() async throws {
+        let model = try await makeModel()
+        model.select(trackID: "Tune.sid")
+        let failure = NSError(
+            domain: "AudioSessionTest", code: 1,
+            userInfo: [NSLocalizedDescriptionKey: "Test configuration failure"])
+        model.restoreAfterMediaServicesReset(configuration: .failure(failure))
+        XCTAssertEqual(model.currentTrackID, "Tune.sid")
+        XCTAssertFalse(model.coordinator.isPlaying)
+        XCTAssertTrue(model.errorMessage?.contains(failure.localizedDescription) == true)
+    }
+
     func testMediaServiceRebuildRestoresLoopOnlyForUnchangedMusic() async throws {
         let model = try await makeModel()
-        model.select(trackID: "Tune.sid"); model.setSubtune(2)
+        model.select(trackID: "Tune.sid")
+        model.setSubtune(2)
         let coordinator = model.coordinator
-        coordinator.elapsedSeconds = 0.2; coordinator.setLoopStart()
-        coordinator.elapsedSeconds = 0.6; coordinator.setLoopEnd(); coordinator.setLoopEnabled(true)
+        coordinator.elapsedSeconds = 0.2
+        coordinator.setLoopStart()
+        coordinator.elapsedSeconds = 0.6
+        coordinator.setLoopEnd()
+        coordinator.setLoopEnabled(true)
         coordinator.elapsedSeconds = 0.4
         model.rebuildAfterMediaServicesReset()
         XCTAssertEqual(coordinator.currentSubtune, 2)
@@ -248,7 +349,8 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
         XCTAssertTrue(coordinator.playbackLoop.isEnabled)
         XCTAssertFalse(coordinator.isPlaying)
 
-        model.volume = 0; model.togglePlayPause()
+        model.volume = 0
+        model.togglePlayPause()
         for _ in 0..<300 where coordinator.isPreparingSeek || coordinator.isPreparingLoop {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -256,13 +358,16 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
         XCTAssertTrue(coordinator.isPlaying)
         XCTAssertTrue(coordinator.playbackLoop.isEnabled)
         XCTAssertGreaterThanOrEqual(coordinator.elapsedSeconds, 0.2)
-        XCTAssertLessThan(coordinator.elapsedSeconds, 0.8, "Auch ein gepufferter Seek braucht anschließend seinen A-Zustand")
-        model.togglePlayPause(); XCTAssertTrue(coordinator.isPaused)
+        XCTAssertLessThan(
+            coordinator.elapsedSeconds, 0.8, "Auch ein gepufferter Seek braucht anschließend seinen A-Zustand")
+        model.togglePlayPause()
+        XCTAssertTrue(coordinator.isPaused)
         model.togglePlayPause()
         XCTAssertFalse(coordinator.isPreparingLoop, "Pause erhält den bereits vorbereiteten A-Zustand")
         model.stopPlayback()
 
-        var changed = fixture(); changed[0x16] = 0x58
+        var changed = fixture()
+        changed[0x16] = 0x58
         try changed.write(to: directory.appendingPathComponent("Documents/Tune.sid"))
         model.rebuildAfterMediaServicesReset()
         XCTAssertNil(coordinator.playbackLoop.range)
@@ -286,14 +391,16 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
         let model = try await makeModel()
         model.select(trackID: "Tune.sid")
         let fileReference = try XCTUnwrap(model.currentHistoryReference)
-        let reference = ListeningPersonalReference(libraryID: fileReference.libraryID, trackID: fileReference.trackID, md5: fileReference.md5, subtune: 2)
+        let reference = ListeningPersonalReference(
+            libraryID: fileReference.libraryID, trackID: fileReference.trackID, md5: fileReference.md5, subtune: 2)
         model.volume = 0
         model.playHistoryReference(reference, position: 42.5)
         XCTAssertEqual(model.coordinator.currentSubtune, 2)
         XCTAssertEqual(model.coordinator.elapsedSeconds, 42.5, accuracy: 0.01)
         XCTAssertTrue(model.coordinator.isPlaying)
         XCTAssertTrue(model.history.document.events.isEmpty)
-        model.coordinator.stop(); model.stopPlaybackLoop()
+        model.coordinator.stop()
+        model.stopPlaybackLoop()
         model.playHistoryReference(reference, position: 1200.1)
         XCTAssertNotNil(model.errorMessage)
         XCTAssertFalse(model.coordinator.isPlaying)

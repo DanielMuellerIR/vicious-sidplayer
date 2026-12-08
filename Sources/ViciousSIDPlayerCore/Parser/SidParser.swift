@@ -49,7 +49,8 @@ public enum SidParser {
         guard data.count >= headerSize else { throw ParserError.invalidSize }
         let dataOffset = Int(word(6))
         guard dataOffset >= headerSize, dataOffset <= data.count,
-              version != 5 || dataOffset == headerSize else { throw ParserError.invalidDataOffset }
+            version != 5 || dataOffset == headerSize
+        else { throw ParserError.invalidDataOffset }
         let flags = version >= 2 ? word(0x76) : 0
         if flags & 1 != 0 { throw ParserError.unsupportedMUS }
         if isRSID, word(8) != 0 || word(12) != 0 || data[18..<22].contains(where: { $0 != 0 }) {
@@ -89,7 +90,8 @@ public enum SidParser {
             embeddedLengths = try (0..<subtunes).map { index in
                 let offset = payloadEnd + index * 4
                 guard let minutesSeconds = bcd(word(offset)), let milliseconds = bcd(word(offset + 2)),
-                      minutesSeconds % 100 < 60, milliseconds < 1000 else { throw ParserError.invalidSongLengths }
+                    minutesSeconds % 100 < 60, milliseconds < 1000
+                else { throw ParserError.invalidSongLengths }
                 return Double(minutesSeconds / 100 * 60 + minutesSeconds % 100) + Double(milliseconds) / 1000
             }
         }
@@ -101,12 +103,15 @@ public enum SidParser {
             guard payloadEnd >= dataOffset + 2 else { throw ParserError.invalidDataOffset }
             loadAddr = UInt16(data[dataOffset]) | UInt16(data[dataOffset + 1]) << 8
             binaryOffset = dataOffset + 2
-        } else { binaryOffset = dataOffset }
+        } else {
+            binaryOffset = dataOffset
+        }
         guard payloadEnd > binaryOffset else { throw ParserError.emptyDataBlock }
         let initAddr = word(10) == 0 ? loadAddr : word(10)
         if isRSID {
             guard loadAddr >= 0x07E8, initAddr >= 0x07E8,
-                  initAddr < 0xA000 || (0xC000...0xCFFF).contains(initAddr) else { throw ParserError.invalidRSIDHeader }
+                initAddr < 0xA000 || (0xC000...0xCFFF).contains(initAddr)
+            else { throw ParserError.invalidRSIDHeader }
         }
         if isRSID || version == 5 {
             guard Int(initAddr) >= Int(loadAddr), Int(initAddr) < Int(loadAddr) + payloadEnd - binaryOffset else {
@@ -117,11 +122,14 @@ public enum SidParser {
             let byte = data[18 + (3 - index / 8)]
             return byte & (1 << (index % 8)) != 0
         }
-        let metadata = SidMetadata(title: fields[0].isEmpty ? "Unbekannter Titel" : fields[0],
-            author: fields[1].isEmpty ? "Unbekannter Komponist" : fields[1], info: fields[2],
+        let metadata = SidMetadata(
+            title: fields[0].isEmpty ? CoreLocalization.string("Unbekannter Titel") : fields[0],
+            author: fields[1].isEmpty ? CoreLocalization.string("Unbekannter Komponist") : fields[1], info: fields[2],
             subtunesCount: subtunes, prefModel: prefModel, hasTitle: !fields[0].isEmpty, hasAuthor: !fields[1].isEmpty)
-        return SidFileData(metadata: metadata, loadAddr: loadAddr, initAddr: initAddr, playAddr: word(12),
-            subtuneAmount: subtunes, prefModel: prefModel, secondSidAddress: addresses[1], thirdSidAddress: addresses[2],
+        return SidFileData(
+            metadata: metadata, loadAddr: loadAddr, initAddr: initAddr, playAddr: word(12),
+            subtuneAmount: subtunes, prefModel: prefModel, secondSidAddress: addresses[1],
+            thirdSidAddress: addresses[2],
             prefModel2: (3...4).contains(version) ? model(Int((flags >> 6) & 3)) : 0,
             prefModel3: version == 4 ? model(Int((flags >> 8) & 3)) : 0,
             clockPreference: SidClockPreference(rawValue: UInt8((flags >> 2) & 3))!, timermodes: timermodes,
@@ -156,7 +164,7 @@ public enum SidParser {
         0x20AC, 0xFFFD, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
         0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0xFFFD, 0x017D, 0xFFFD,
         0xFFFD, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-        0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0xFFFD, 0x017E, 0x0178
+        0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0xFFFD, 0x017E, 0x0178,
     ]
     private static func decodeWindows1252(_ bytes: some Sequence<UInt8>) -> String {
         // Foundation bietet nicht auf allen Zielplattformen dieselben alten
@@ -189,7 +197,8 @@ public enum SidParser {
             var next = result.last! + steps[layout][index % steps[layout].count]
             if next >= 0xD800 && next < 0xDE00 { next += 0x600 }
             guard next <= 0xDFE0 else { throw ParserError.invalidSIDConfiguration }
-            result.append(next); index += 1
+            result.append(next)
+            index += 1
         }
         while result.count < 3 { result.append(0) }
         return result
@@ -211,26 +220,38 @@ public enum SidParser {
 
         public var isUnsupported: Bool {
             switch self {
-            case .invalidVersion, .unsupportedMUS, .unsupportedBASIC, .unsupportedOPL, .unsupportedChipCount: return true
+            case .invalidVersion, .unsupportedMUS, .unsupportedBASIC, .unsupportedOPL, .unsupportedChipCount:
+                return true
             default: return false
             }
         }
         public var errorDescription: String? {
             switch self {
-            case .invalidSize: return NSLocalizedString("Der SID-Header ist unvollständig.", comment: "")
-            case .invalidMagic: return NSLocalizedString("Die Datei hat keine PSID- oder RSID-Kennung.", comment: "")
-            case .invalidVersion: return NSLocalizedString("Unterstützt werden PSID v1–v5 und RSID v2–v5.", comment: "")
-            case .invalidDataOffset: return NSLocalizedString("Der Datenoffset des SID-Headers ist ungültig.", comment: "")
-            case .emptyDataBlock: return NSLocalizedString("Die SID-Datei enthält kein C64-Programm.", comment: "")
-            case .invalidSongCount: return NSLocalizedString("SID v5 benötigt 1 bis 256 Subtunes.", comment: "")
-            case .invalidSongLengths: return NSLocalizedString("Die eingebetteten SID-Längen sind unvollständig oder ungültig.", comment: "")
-            case .invalidSIDConfiguration: return NSLocalizedString("Die SID-Adresskonfiguration ist ungültig.", comment: "")
-            case .invalidRSIDHeader: return NSLocalizedString("Der RSID-Header verletzt die Vorgaben für Ladeadresse, Startadresse, Play-Adresse oder Timer.", comment: "")
-            case .invalidInitAddress: return NSLocalizedString("Die SID-Startadresse liegt außerhalb des geladenen C64-Programms.", comment: "")
-            case .unsupportedMUS: return NSLocalizedString("MUS-Daten benötigen einen externen Player und werden nicht unterstützt.", comment: "")
-            case .unsupportedBASIC: return NSLocalizedString("RSID mit BASIC-Start benötigt ein C64-BASIC-ROM und wird nicht unterstützt.", comment: "")
-            case .unsupportedOPL: return NSLocalizedString("FM-OPL-Chips werden nicht unterstützt.", comment: "")
-            case .unsupportedChipCount(let count): return String(format: NSLocalizedString("Diese Datei benötigt %d SID-Chips; der Player unterstützt höchstens 3.", comment: ""), count)
+            case .invalidSize: return CoreLocalization.string("Der SID-Header ist unvollständig.")
+            case .invalidMagic: return CoreLocalization.string("Die Datei hat keine PSID- oder RSID-Kennung.")
+            case .invalidVersion: return CoreLocalization.string("Unterstützt werden PSID v1–v5 und RSID v2–v5.")
+            case .invalidDataOffset: return CoreLocalization.string("Der Datenoffset des SID-Headers ist ungültig.")
+            case .emptyDataBlock: return CoreLocalization.string("Die SID-Datei enthält kein C64-Programm.")
+            case .invalidSongCount: return CoreLocalization.string("SID v5 benötigt 1 bis 256 Subtunes.")
+            case .invalidSongLengths:
+                return CoreLocalization.string("Die eingebetteten SID-Längen sind unvollständig oder ungültig.")
+            case .invalidSIDConfiguration: return CoreLocalization.string("Die SID-Adresskonfiguration ist ungültig.")
+            case .invalidRSIDHeader:
+                return CoreLocalization.string(
+                    "Der RSID-Header verletzt die Vorgaben für Ladeadresse, Startadresse, Play-Adresse oder Timer.")
+            case .invalidInitAddress:
+                return CoreLocalization.string("Die SID-Startadresse liegt außerhalb des geladenen C64-Programms.")
+            case .unsupportedMUS:
+                return CoreLocalization.string(
+                    "MUS-Daten benötigen einen externen Player und werden nicht unterstützt.")
+            case .unsupportedBASIC:
+                return CoreLocalization.string(
+                    "RSID mit BASIC-Start benötigt ein C64-BASIC-ROM und wird nicht unterstützt.")
+            case .unsupportedOPL: return CoreLocalization.string("FM-OPL-Chips werden nicht unterstützt.")
+            case .unsupportedChipCount(let count):
+                return String(
+                    format: CoreLocalization.string(
+                        "Diese Datei benötigt %d SID-Chips; der Player unterstützt höchstens 3."), count)
             }
         }
     }

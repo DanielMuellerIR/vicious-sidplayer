@@ -32,13 +32,15 @@ struct SettingsView: View {
             // Knopf wie die erste: zwei Abfragen an derselben View koennen sich
             // gegenseitig verschlucken, wenn die erste gerade ausblendet.
             .alert("Bibliothek wirklich löschen?", isPresented: $showFinalResetPrompt) {
-                Button("Abbrechen", role: .cancel) { }
+                Button("Abbrechen", role: .cancel) {}
                 Button("Endgültig löschen", role: .destructive) {
                     model.resetLibrary(keepFavorites: keepFavorites)
                 }
             } message: {
                 if keepFavorites {
-                    Text("Letzte Nachfrage. Alle importierten Musikdateien werden vom Gerät gelöscht. Die Favoritenliste bleibt erhalten.")
+                    Text(
+                        "Letzte Nachfrage. Alle importierten Musikdateien werden vom Gerät gelöscht. Die Favoritenliste bleibt erhalten."
+                    )
                 } else {
                     Text("Letzte Nachfrage. Alle importierten Musikdateien und die Favoritenliste werden gelöscht.")
                 }
@@ -106,7 +108,9 @@ struct SettingsView: View {
         } header: {
             Text("Wiedergabe")
         } footer: {
-            Text("Beim nächsten Start dort weitermachen, wo du aufgehört hast — Titel, Subtune und Position. Bei eingeschalteter Zufallswiedergabe wird bewusst nicht wiederhergestellt.")
+            Text(
+                "Beim nächsten Start dort weitermachen, wo du aufgehört hast — Titel, Subtune und Position. Bei eingeschalteter Zufallswiedergabe wird bewusst nicht wiederhergestellt."
+            )
         }
     }
 
@@ -128,7 +132,9 @@ struct SettingsView: View {
         } header: {
             Text("Songlängen")
         } footer: {
-            Text("Die Datei Songlengths.md5 aus der High Voltage SID Collection liefert die echten Spieldauern für Positionsleiste und automatisches Weiterschalten. Ohne sie berechnet die App die Länge beim ersten Abspielen selbst, sofern das Stück in Stille endet.")
+            Text(
+                "Die Datei Songlengths.md5 aus der High Voltage SID Collection liefert die echten Spieldauern für Positionsleiste und automatisches Weiterschalten. Ohne sie berechnet die App die Länge beim ersten Abspielen selbst, sofern das Stück in Stille endet."
+            )
         }
     }
 
@@ -149,7 +155,9 @@ struct SettingsView: View {
         } header: {
             Text("Titel-Anmerkungen")
         } footer: {
-            Text("Die Datei STIL.txt aus der High Voltage SID Collection sammelt, was im SID-Dateikopf keinen Platz hat: welche Vorlage ein Stück covert, wer die Melodie geschrieben hat, Anmerkungen zu einzelnen Subtunes. Zugeordnet wird über den Ordnerweg des Titels — nur wenn er eindeutig ist, sonst bleibt die Anzeige leer.")
+            Text(
+                "Die Datei STIL.txt aus der High Voltage SID Collection sammelt, was im SID-Dateikopf keinen Platz hat: welche Vorlage ein Stück covert, wer die Melodie geschrieben hat, Anmerkungen zu einzelnen Subtunes. Zugeordnet wird über den Ordnerweg des Titels — nur wenn er eindeutig ist, sonst bleibt die Anzeige leer."
+            )
         }
     }
 
@@ -163,20 +171,26 @@ struct SettingsView: View {
             } label: {
                 Label("Bibliothek zurücksetzen …", systemImage: "trash")
             }
-            .confirmationDialog("Bibliothek zurücksetzen?",
-                                isPresented: $showResetPrompt,
-                                titleVisibility: .visible) {
-                Button("Abbrechen", role: .cancel) { }
+            .confirmationDialog(
+                "Bibliothek zurücksetzen?",
+                isPresented: $showResetPrompt,
+                titleVisibility: .visible
+            ) {
+                Button("Abbrechen", role: .cancel) {}
                 Button("Weiter", role: .destructive) {
                     showFinalResetPrompt = true
                 }
             } message: {
-                Text("Dabei werden alle importierten .sid-Dateien vom Gerät gelöscht, dazu der Bibliotheksindex und die berechneten Songlängen. Danach musst du deine Sammlung neu importieren.")
+                Text(
+                    "Dabei werden alle importierten .sid-Dateien vom Gerät gelöscht, dazu der Bibliotheksindex und die berechneten Songlängen. Danach musst du deine Sammlung neu importieren."
+                )
             }
         } header: {
             Text("Bibliothek")
         } footer: {
-            Text("Zum Zurücksetzen gibt es zwei Nachfragen — gelöschte Dateien lassen sich auf dem Gerät nicht wiederherstellen.")
+            Text(
+                "Zum Zurücksetzen gibt es zwei Nachfragen — gelöschte Dateien lassen sich auf dem Gerät nicht wiederherstellen."
+            )
         }
     }
 
@@ -189,9 +203,12 @@ struct SettingsView: View {
                     .monospacedDigit()
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("SID-Emulation auf Basis von jsSID 0.9.1 von Hermit (Mihály Horváth), veröffentlicht unter der WTFPL.")
+                Text(
+                    "SID-Emulation auf Basis von jsSID 0.9.1 von Hermit (Mihály Horváth), veröffentlicht unter der WTFPL."
+                )
                 Text("Vicious SID Player selbst steht ebenfalls unter der WTFPL.")
-                Text("Keine SID-Musik ist Teil der App. Alle Stücke stammen aus deiner eigenen Sammlung und bleiben es.")
+                Text(
+                    "Keine SID-Musik ist Teil der App. Alle Stücke stammen aus deiner eigenen Sammlung und bleiben es.")
             }
             .font(.footnote)
             .foregroundStyle(.secondary)

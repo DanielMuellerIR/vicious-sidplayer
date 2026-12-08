@@ -51,14 +51,21 @@ final class SongLengthResolverTests: XCTestCase {
     func testEmbeddedLengthPriorityAndZeroDoNotStartAnUnnecessaryEstimate() {
         cache.store(md5: md5, subtune: 0, seconds: 12)
         let resolver = makeResolver(), embedded = [55.125, 0.0]
-        XCTAssertEqual(resolver.plan(md5: md5, subtune: 0, databaseLengths: nil, fileURL: file,
-                                     embeddedLengths: embedded), .embeddedProvidesLength)
+        XCTAssertEqual(
+            resolver.plan(
+                md5: md5, subtune: 0, databaseLengths: nil, fileURL: file,
+                embeddedLengths: embedded), .embeddedProvidesLength)
         XCTAssertFalse(resolver.isEstimating)
-        XCTAssertEqual(resolver.durationResolution(md5: md5, subtune: 0, databaseLengths: nil,
-                                                  embeddedLengths: embedded), .init(seconds: 55.125, source: .embedded))
-        XCTAssertEqual(resolver.knownDuration(md5: md5, subtune: 0, databaseLengths: [88],
-                                             personalDuration: 99, embeddedLengths: embedded), 99)
-        XCTAssertEqual(resolver.knownDuration(md5: md5, subtune: 0, databaseLengths: [88], embeddedLengths: embedded), 88)
+        XCTAssertEqual(
+            resolver.durationResolution(
+                md5: md5, subtune: 0, databaseLengths: nil,
+                embeddedLengths: embedded), .init(seconds: 55.125, source: .embedded))
+        XCTAssertEqual(
+            resolver.knownDuration(
+                md5: md5, subtune: 0, databaseLengths: [88],
+                personalDuration: 99, embeddedLengths: embedded), 99)
+        XCTAssertEqual(
+            resolver.knownDuration(md5: md5, subtune: 0, databaseLengths: [88], embeddedLengths: embedded), 88)
         XCTAssertNil(resolver.knownDuration(md5: md5, subtune: 1, databaseLengths: nil, embeddedLengths: embedded))
         XCTAssertEqual(resolver.knownDuration(md5: md5, subtune: 0, databaseLengths: nil, embeddedLengths: [0]), 12)
     }
@@ -71,8 +78,9 @@ final class SongLengthResolverTests: XCTestCase {
         cache.store(md5: md5, subtune: 0, seconds: 99.0)
         let resolver = makeResolver()
 
-        let plan = resolver.plan(md5: md5, subtune: 0,
-                                 databaseLengths: [12.5, 34.0], fileURL: file)
+        let plan = resolver.plan(
+            md5: md5, subtune: 0,
+            databaseLengths: [12.5, 34.0], fileURL: file)
 
         XCTAssertEqual(plan, .databaseProvidesLength)
         XCTAssertFalse(resolver.isEstimating, "Bei DB-Treffer darf keine Rechnung laufen")
@@ -81,8 +89,9 @@ final class SongLengthResolverTests: XCTestCase {
     /// Die DB kennt die Datei, aber nicht diesen Subtune — dann greift die
     /// naechste Stufe. Genau hier lag der Grund fuer die `subtune < count`-Pruefung.
     func testDatabaseWithFewerEntriesThanSubtunesFallsThrough() {
-        let plan = makeResolver().plan(md5: md5, subtune: 3,
-                                       databaseLengths: [12.5, 34.0], fileURL: file)
+        let plan = makeResolver().plan(
+            md5: md5, subtune: 3,
+            databaseLengths: [12.5, 34.0], fileURL: file)
 
         guard case .estimate = plan else {
             return XCTFail("Fehlender DB-Eintrag fuer diesen Subtune muss zur Berechnung fuehren, war: \(plan)")
@@ -91,8 +100,9 @@ final class SongLengthResolverTests: XCTestCase {
 
     /// Ein negativer Subtune darf nicht in das Array greifen.
     func testNegativeSubtuneDoesNotIndexIntoDatabaseLengths() {
-        let plan = makeResolver().plan(md5: md5, subtune: -1,
-                                       databaseLengths: [12.5], fileURL: file)
+        let plan = makeResolver().plan(
+            md5: md5, subtune: -1,
+            databaseLengths: [12.5], fileURL: file)
 
         guard case .estimate = plan else {
             return XCTFail("Negativer Subtune darf keinen DB-Treffer ergeben, war: \(plan)")
@@ -104,8 +114,9 @@ final class SongLengthResolverTests: XCTestCase {
         cache.store(md5: md5, subtune: 1, seconds: 42.25)
         let resolver = makeResolver()
 
-        let plan = resolver.plan(md5: md5, subtune: 1,
-                                 databaseLengths: nil, fileURL: file)
+        let plan = resolver.plan(
+            md5: md5, subtune: 1,
+            databaseLengths: nil, fileURL: file)
 
         XCTAssertEqual(plan, .cached(42.25))
         XCTAssertFalse(resolver.isEstimating, "Ein Cache-Treffer darf keine Rechnung ausloesen")
@@ -116,8 +127,9 @@ final class SongLengthResolverTests: XCTestCase {
     func testCacheLookupIgnoresMD5Case() {
         cache.store(md5: md5.lowercased(), subtune: 0, seconds: 17.0)
 
-        let plan = makeResolver().plan(md5: md5.uppercased(), subtune: 0,
-                                       databaseLengths: nil, fileURL: file)
+        let plan = makeResolver().plan(
+            md5: md5.uppercased(), subtune: 0,
+            databaseLengths: nil, fileURL: file)
 
         XCTAssertEqual(plan, .cached(17.0))
     }
@@ -129,8 +141,9 @@ final class SongLengthResolverTests: XCTestCase {
         cache.store(md5: md5, subtune: 0, seconds: -1)
         let resolver = makeResolver()
 
-        let plan = resolver.plan(md5: md5, subtune: 0,
-                                 databaseLengths: nil, fileURL: file)
+        let plan = resolver.plan(
+            md5: md5, subtune: 0,
+            databaseLengths: nil, fileURL: file)
 
         XCTAssertEqual(plan, .noLengthKnown)
         XCTAssertFalse(resolver.isEstimating, "Ein Loop-Tune darf nicht erneut gerechnet werden")
@@ -140,8 +153,9 @@ final class SongLengthResolverTests: XCTestCase {
     func testEstimateIsRequestedWhenNothingIsKnown() {
         let resolver = makeResolver()
 
-        let plan = resolver.plan(md5: md5, subtune: 2,
-                                 databaseLengths: nil, fileURL: file)
+        let plan = resolver.plan(
+            md5: md5, subtune: 2,
+            databaseLengths: nil, fileURL: file)
 
         guard case .estimate(let ticket) = plan else {
             return XCTFail("Ohne jede Quelle muss gerechnet werden, war: \(plan)")
@@ -157,10 +171,14 @@ final class SongLengthResolverTests: XCTestCase {
     func testMissingInputsYieldNoLengthAndNoEstimate() {
         let resolver = makeResolver()
 
-        XCTAssertEqual(resolver.plan(md5: nil, subtune: 0,
-                                     databaseLengths: nil, fileURL: file), .trackNotReady)
-        XCTAssertEqual(resolver.plan(md5: md5, subtune: 0,
-                                     databaseLengths: nil, fileURL: nil), .trackNotReady)
+        XCTAssertEqual(
+            resolver.plan(
+                md5: nil, subtune: 0,
+                databaseLengths: nil, fileURL: file), .trackNotReady)
+        XCTAssertEqual(
+            resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: nil), .trackNotReady)
         XCTAssertFalse(resolver.isEstimating)
     }
 
@@ -172,37 +190,51 @@ final class SongLengthResolverTests: XCTestCase {
     /// ausdruecklich unangetastet gelassen.
     func testIncompleteInputsDoNotCancelARunningEstimate() {
         let resolver = makeResolver()
-        guard case .estimate(let ticket) = resolver.plan(md5: md5, subtune: 0,
-                                                         databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let ticket) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("Aufruf muss rechnen")
         }
 
-        XCTAssertEqual(resolver.plan(md5: nil, subtune: 0,
-                                     databaseLengths: nil, fileURL: nil), .trackNotReady)
+        XCTAssertEqual(
+            resolver.plan(
+                md5: nil, subtune: 0,
+                databaseLengths: nil, fileURL: nil), .trackNotReady)
 
         XCTAssertTrue(resolver.isEstimating, "Die laufende Rechnung muss den Zwischenzustand ueberleben")
-        XCTAssertEqual(resolver.accept(64.0, ticket: ticket,
-                                       currentMD5: md5, currentSubtune: 0), 64.0,
-                       "Ihr Ergebnis muss danach noch gelten")
+        XCTAssertEqual(
+            resolver.accept(
+                64.0, ticket: ticket,
+                currentMD5: md5, currentSubtune: 0), 64.0,
+            "Ihr Ergebnis muss danach noch gelten")
     }
 
     /// Der negative Cache-Treffer dagegen entwertet eine laufende Rechnung —
     /// hier darf die App ihren Task abbrechen.
     func testNegativeCacheHitCancelsARunningEstimate() {
         let resolver = makeResolver()
-        guard case .estimate(let ticket) = resolver.plan(md5: md5, subtune: 0,
-                                                         databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let ticket) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("Aufruf muss rechnen")
         }
         // Ein anderer Subtune desselben Titels ist als Loop bekannt.
         cache.store(md5: md5, subtune: 1, seconds: -1)
 
-        XCTAssertEqual(resolver.plan(md5: md5, subtune: 1,
-                                     databaseLengths: nil, fileURL: file), .noLengthKnown)
+        XCTAssertEqual(
+            resolver.plan(
+                md5: md5, subtune: 1,
+                databaseLengths: nil, fileURL: file), .noLengthKnown)
 
         XCTAssertFalse(resolver.isEstimating)
-        XCTAssertNil(resolver.accept(64.0, ticket: ticket,
-                                     currentMD5: md5, currentSubtune: 0))
+        XCTAssertNil(
+            resolver.accept(
+                64.0, ticket: ticket,
+                currentMD5: md5, currentSubtune: 0))
     }
 
     // MARK: - Die Buchfuehrung ueber laufende Rechnungen
@@ -211,12 +243,14 @@ final class SongLengthResolverTests: XCTestCase {
     /// duerfen dieselbe Analyse nicht zweimal starten.
     func testSameRequestTwiceReportsAlreadyRunning() {
         let resolver = makeResolver()
-        let first = resolver.plan(md5: md5, subtune: 0,
-                                  databaseLengths: nil, fileURL: file)
+        let first = resolver.plan(
+            md5: md5, subtune: 0,
+            databaseLengths: nil, fileURL: file)
         guard case .estimate = first else { return XCTFail("erster Aufruf muss rechnen") }
 
-        let second = resolver.plan(md5: md5, subtune: 0,
-                                   databaseLengths: nil, fileURL: file)
+        let second = resolver.plan(
+            md5: md5, subtune: 0,
+            databaseLengths: nil, fileURL: file)
 
         XCTAssertEqual(second, .alreadyRunning)
     }
@@ -224,19 +258,27 @@ final class SongLengthResolverTests: XCTestCase {
     /// Ein anderer Subtune ist eine andere Rechnung — die alte wird ersetzt.
     func testDifferentSubtuneStartsANewEstimate() {
         let resolver = makeResolver()
-        guard case .estimate(let first) = resolver.plan(md5: md5, subtune: 0,
-                                                        databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let first) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("erster Aufruf muss rechnen")
         }
-        guard case .estimate(let second) = resolver.plan(md5: md5, subtune: 1,
-                                                         databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let second) = resolver.plan(
+                md5: md5, subtune: 1,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("anderer Subtune muss neu rechnen")
         }
 
         XCTAssertNotEqual(first, second)
         // Das alte Ticket ist entwertet: sein Ergebnis darf nichts mehr setzen.
-        XCTAssertNil(resolver.accept(120.0, ticket: first,
-                                     currentMD5: md5, currentSubtune: 0))
+        XCTAssertNil(
+            resolver.accept(
+                120.0, ticket: first,
+                currentMD5: md5, currentSubtune: 0))
     }
 
     /// Der eigentliche Zweck des Generationszaehlers: Der Nutzer wechselt
@@ -244,33 +286,46 @@ final class SongLengthResolverTests: XCTestCase {
     /// Titel nicht ueberschreiben.
     func testStaleResultFromPreviousTrackIsRejected() {
         let resolver = makeResolver()
-        guard case .estimate(let old) = resolver.plan(md5: md5, subtune: 0,
-                                                      databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let old) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("erster Aufruf muss rechnen")
         }
 
         // Titelwechsel: andere Datei, andere Rechnung.
         let otherMD5 = "FEDCBA9876543210FEDCBA9876543210"
-        guard case .estimate = resolver.plan(md5: otherMD5, subtune: 0,
-                                             databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate = resolver.plan(
+                md5: otherMD5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("neuer Titel muss rechnen")
         }
 
-        XCTAssertNil(resolver.accept(200.0, ticket: old,
-                                     currentMD5: otherMD5, currentSubtune: 0),
-                     "Das Ergebnis des vorigen Titels darf nicht uebernommen werden")
+        XCTAssertNil(
+            resolver.accept(
+                200.0, ticket: old,
+                currentMD5: otherMD5, currentSubtune: 0),
+            "Das Ergebnis des vorigen Titels darf nicht uebernommen werden")
     }
 
     /// Ein gueltiges Ergebnis wird angenommen und beendet die Rechnung.
     func testCurrentResultIsAccepted() {
         let resolver = makeResolver()
-        guard case .estimate(let ticket) = resolver.plan(md5: md5, subtune: 0,
-                                                         databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let ticket) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("Aufruf muss rechnen")
         }
 
-        XCTAssertEqual(resolver.accept(88.5, ticket: ticket,
-                                       currentMD5: md5, currentSubtune: 0), 88.5)
+        XCTAssertEqual(
+            resolver.accept(
+                88.5, ticket: ticket,
+                currentMD5: md5, currentSubtune: 0), 88.5)
         XCTAssertFalse(resolver.isEstimating, "Nach Annahme laeuft keine Rechnung mehr")
     }
 
@@ -278,13 +333,18 @@ final class SongLengthResolverTests: XCTestCase {
     /// Die Buchfuehrung wird geraeumt, angezeigt wird das Ergebnis nicht.
     func testResultForOldSubtuneIsNotDisplayed() {
         let resolver = makeResolver()
-        guard case .estimate(let ticket) = resolver.plan(md5: md5, subtune: 0,
-                                                         databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let ticket) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("Aufruf muss rechnen")
         }
 
-        XCTAssertNil(resolver.accept(88.5, ticket: ticket,
-                                     currentMD5: md5, currentSubtune: 4))
+        XCTAssertNil(
+            resolver.accept(
+                88.5, ticket: ticket,
+                currentMD5: md5, currentSubtune: 4))
         XCTAssertFalse(resolver.isEstimating)
     }
 
@@ -292,13 +352,18 @@ final class SongLengthResolverTests: XCTestCase {
     /// liefern — die App bleibt beim Fallback.
     func testNilResultEndsEstimateWithoutLength() {
         let resolver = makeResolver()
-        guard case .estimate(let ticket) = resolver.plan(md5: md5, subtune: 0,
-                                                         databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let ticket) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("Aufruf muss rechnen")
         }
 
-        XCTAssertNil(resolver.accept(nil, ticket: ticket,
-                                     currentMD5: md5, currentSubtune: 0))
+        XCTAssertNil(
+            resolver.accept(
+                nil, ticket: ticket,
+                currentMD5: md5, currentSubtune: 0))
         XCTAssertFalse(resolver.isEstimating)
     }
 
@@ -306,15 +371,21 @@ final class SongLengthResolverTests: XCTestCase {
     /// sein — sonst bliebe der Resolver dauerhaft auf „laeuft schon" stehen.
     func testFailedEstimateAllowsANewAttempt() {
         let resolver = makeResolver()
-        guard case .estimate(let ticket) = resolver.plan(md5: md5, subtune: 0,
-                                                         databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let ticket) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("Aufruf muss rechnen")
         }
         resolver.fail(ticket: ticket)
         XCTAssertFalse(resolver.isEstimating)
 
-        guard case .estimate = resolver.plan(md5: md5, subtune: 0,
-                                             databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("Nach einem Fehlschlag muss ein neuer Anlauf moeglich sein")
         }
     }
@@ -323,18 +394,25 @@ final class SongLengthResolverTests: XCTestCase {
     /// Hintergrund geladen und kann spaeter eintreffen) bricht sie ab.
     func testDatabaseArrivingLaterCancelsARunningEstimate() {
         let resolver = makeResolver()
-        guard case .estimate(let ticket) = resolver.plan(md5: md5, subtune: 0,
-                                                         databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let ticket) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("Aufruf muss rechnen")
         }
 
-        XCTAssertEqual(resolver.plan(md5: md5, subtune: 0,
-                                     databaseLengths: [55.0], fileURL: file),
-                       .databaseProvidesLength)
+        XCTAssertEqual(
+            resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: [55.0], fileURL: file),
+            .databaseProvidesLength)
         XCTAssertFalse(resolver.isEstimating)
-        XCTAssertNil(resolver.accept(88.5, ticket: ticket,
-                                     currentMD5: md5, currentSubtune: 0),
-                     "Nach dem Abbruch darf das Ergebnis nicht mehr wirken")
+        XCTAssertNil(
+            resolver.accept(
+                88.5, ticket: ticket,
+                currentMD5: md5, currentSubtune: 0),
+            "Nach dem Abbruch darf das Ergebnis nicht mehr wirken")
     }
 
     // MARK: - Cache-Schreibschutz
@@ -349,8 +427,11 @@ final class SongLengthResolverTests: XCTestCase {
     /// (Review-Fund 2026-08-20).
     func testStaleEstimateDoesNotWriteToTheCache() {
         let resolver = makeResolver()
-        guard case .estimate(let alt) = resolver.plan(md5: md5, subtune: 0,
-                                                      databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let alt) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("erster Aufruf muss rechnen")
         }
 
@@ -358,15 +439,19 @@ final class SongLengthResolverTests: XCTestCase {
         resolver.cancel()
 
         resolver.storeIfCurrent(ticket: alt, seconds: 123.0)
-        XCTAssertNil(cache.length(md5: md5, subtune: 0),
-                     "Eine entwertete Rechnung darf keinen Cache-Eintrag hinterlassen")
+        XCTAssertNil(
+            cache.length(md5: md5, subtune: 0),
+            "Eine entwertete Rechnung darf keinen Cache-Eintrag hinterlassen")
     }
 
     /// Gegenprobe: Die noch aktuelle Rechnung schreibt weiterhin.
     func testCurrentEstimateStillWritesToTheCache() {
         let resolver = makeResolver()
-        guard case .estimate(let ticket) = resolver.plan(md5: md5, subtune: 0,
-                                                         databaseLengths: nil, fileURL: file) else {
+        guard
+            case .estimate(let ticket) = resolver.plan(
+                md5: md5, subtune: 0,
+                databaseLengths: nil, fileURL: file)
+        else {
             return XCTFail("Aufruf muss rechnen")
         }
 
@@ -377,30 +462,40 @@ final class SongLengthResolverTests: XCTestCase {
     // MARK: - Die effektive Dauer
 
     func testDurationLadderPrefersDatabaseThenComputedThenFallback() {
-        XCTAssertEqual(SongLengthSelection.duration(databaseLengths: [10, 20],
-                                                    subtune: 1,
-                                                    computed: 99),
-                       20.0, "Die Datenbank hat Vorrang")
-        XCTAssertEqual(SongLengthSelection.duration(databaseLengths: nil,
-                                                    subtune: 0,
-                                                    computed: 99),
-                       99.0, "Ohne DB gilt die berechnete Laenge")
-        XCTAssertEqual(SongLengthSelection.duration(databaseLengths: nil,
-                                                    subtune: 0,
-                                                    computed: nil),
-                       360.0, "Ohne alles gilt das Fallback-Limit")
+        XCTAssertEqual(
+            SongLengthSelection.duration(
+                databaseLengths: [10, 20],
+                subtune: 1,
+                computed: 99),
+            20.0, "Die Datenbank hat Vorrang")
+        XCTAssertEqual(
+            SongLengthSelection.duration(
+                databaseLengths: nil,
+                subtune: 0,
+                computed: 99),
+            99.0, "Ohne DB gilt die berechnete Laenge")
+        XCTAssertEqual(
+            SongLengthSelection.duration(
+                databaseLengths: nil,
+                subtune: 0,
+                computed: nil),
+            360.0, "Ohne alles gilt das Fallback-Limit")
     }
 
     /// Dieselbe Grenzpruefung wie oben, nun auf der Anzeigeseite: ein Subtune
     /// jenseits der DB-Eintraege darf nicht ins Array greifen.
     func testDurationLadderIgnoresOutOfRangeSubtunes() {
-        XCTAssertEqual(SongLengthSelection.duration(databaseLengths: [10, 20],
-                                                    subtune: 5,
-                                                    computed: 77),
-                       77.0)
-        XCTAssertEqual(SongLengthSelection.duration(databaseLengths: [10, 20],
-                                                    subtune: -1,
-                                                    computed: nil),
-                       360.0)
+        XCTAssertEqual(
+            SongLengthSelection.duration(
+                databaseLengths: [10, 20],
+                subtune: 5,
+                computed: 77),
+            77.0)
+        XCTAssertEqual(
+            SongLengthSelection.duration(
+                databaseLengths: [10, 20],
+                subtune: -1,
+                computed: nil),
+            360.0)
     }
 }

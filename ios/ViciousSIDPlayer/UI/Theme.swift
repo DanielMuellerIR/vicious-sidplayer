@@ -61,9 +61,11 @@ struct PlayerPalette {
     var traceColors: [Color] {
         isDark
             ? [.cyan, .green, .pink]
-            : [Color(red: 0.00, green: 0.45, blue: 0.55),
-               Color(red: 0.13, green: 0.50, blue: 0.13),
-               Color(red: 0.75, green: 0.10, blue: 0.45)]
+            : [
+                Color(red: 0.00, green: 0.45, blue: 0.55),
+                Color(red: 0.13, green: 0.50, blue: 0.13),
+                Color(red: 0.75, green: 0.10, blue: 0.45),
+            ]
     }
 
     /// Farbe der Statuszeile unten rechts im Oszilloskop.

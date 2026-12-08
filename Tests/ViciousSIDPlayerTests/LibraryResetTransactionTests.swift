@@ -21,8 +21,9 @@ private final class FailingResetFileManager: FileManager, @unchecked Sendable {
 final class LibraryResetTransactionTests: XCTestCase {
     private func fixture(_ fm: FileManager) throws -> (MusicLibrary, URL) {
         let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let library = MusicLibrary(root: base.appendingPathComponent("Music"),
-                                   supportDirectory: base.appendingPathComponent("Support"), fileManager: fm)
+        let library = MusicLibrary(
+            root: base.appendingPathComponent("Music"),
+            supportDirectory: base.appendingPathComponent("Support"), fileManager: fm)
         try Data([1]).write(to: library.root.appendingPathComponent("a.sid"))
         try Data([2]).write(to: library.root.appendingPathComponent("b.sid"))
         try library.refresh()
@@ -45,7 +46,9 @@ final class LibraryResetTransactionTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: library.indexFileURL), index)
             XCTAssertEqual(try Data(contentsOf: library.root.appendingPathComponent("a.sid")), Data([1]))
             XCTAssertEqual(try Data(contentsOf: library.root.appendingPathComponent("b.sid")), Data([2]))
-            XCTAssertEqual(try Data(contentsOf: library.supportDirectory.appendingPathComponent(LibraryReset.cacheFileNames[0])), Data([3]))
+            XCTAssertEqual(
+                try Data(contentsOf: library.supportDirectory.appendingPathComponent(LibraryReset.cacheFileNames[0])),
+                Data([3]))
             XCTAssertEqual(try fm.contentsOfDirectory(atPath: library.root.path).sorted(), ["a.sid", "b.sid"])
         }
     }

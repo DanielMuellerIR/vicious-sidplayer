@@ -1,13 +1,17 @@
 import Foundation
 #if canImport(Combine)
-import Combine
+    import Combine
 #endif
 
 public struct PlaybackEndTimeTarget: Equatable, Sendable {
     public let md5: String
     public let subtune: Int
     public let title: String
-    public init(md5: String, subtune: Int, title: String) { self.md5 = md5; self.subtune = subtune; self.title = title }
+    public init(md5: String, subtune: Int, title: String) {
+        self.md5 = md5
+        self.subtune = subtune
+        self.title = title
+    }
 }
 
 @MainActor
@@ -36,44 +40,68 @@ public final class PlaybackOptionsController: ObservableObject {
     private var timerTask: Task<Void, Never>?
     private let clock = ContinuousClock()
 
-    public init(fileURL: URL? = MusicLibraryLocation.support()?.appendingPathComponent(PlaybackSettingsStore.fileName), startup: PersonalCollectionStartup? = nil) {
+    public init(
+        fileURL: URL? = MusicLibraryLocation.support()?.appendingPathComponent(PlaybackSettingsStore.fileName),
+        startup: PersonalCollectionStartup? = nil
+    ) {
         self.store = fileURL.map { PlaybackSettingsStore(fileURL: $0) }
         loadTask = Task { [weak self] in
             guard let self else { return }
-            guard let store = self.store else { isReadOnly = true; isLoaded = true; return }
+            guard let store = self.store else {
+                isReadOnly = true
+                isLoaded = true
+                return
+            }
             let result: Result<PlaybackSettingsDocument, Error> = await Task.detached(priority: .utility) {
-                do { try await startup?.ready(); return Result.success(try store.load()) }
-                catch { return Result<PlaybackSettingsDocument, Error>.failure(error) }
+                do {
+                    try await startup?.ready()
+                    return Result.success(try store.load())
+                } catch { return Result<PlaybackSettingsDocument, Error>.failure(error) }
             }.value
             switch result {
-            case .success(let document): self.document = document; savedDocument = document
-            case .failure: isReadOnly = true; storageError = PlaybackOptionError.invalidSettings.localizedDescription
+            case .success(let document):
+                self.document = document
+                savedDocument = document
+            case .failure:
+                isReadOnly = true
+                storageError = PlaybackOptionError.invalidSettings.localizedDescription
             }
             isLoaded = true
         }
     }
     public func ready() async { await loadTask?.value }
 
-    public func setRepeatMode(_ mode: PlaybackRepeatMode) { guard isLoaded, !isPersistenceSuspended else { return }; document.repeatMode = mode; saveSoon() }
+    public func setRepeatMode(_ mode: PlaybackRepeatMode) {
+        guard isLoaded, !isPersistenceSuspended else { return }
+        document.repeatMode = mode
+        saveSoon()
+    }
     public func setFadeOutSeconds(_ value: Double) {
         guard isLoaded, !isPersistenceSuspended, value.isFinite, (0...30).contains(value) else { return }
-        document.fadeOutSeconds = value; saveSoon()
+        document.fadeOutSeconds = value
+        saveSoon()
     }
     public func setSleepMinutes(_ value: Int) {
         guard isLoaded, !isPersistenceSuspended, (1...180).contains(value) else { return }
-        document.sleepMinutes = value; saveSoon()
+        document.sleepMinutes = value
+        saveSoon()
     }
     public func setEndTime(_ text: String, target: PlaybackEndTimeTarget) throws {
         guard isLoaded, !isPersistenceSuspended else { return }
         let seconds = try PlaybackDurationInput.seconds(text, maximum: WavRenderer.maximumDurationSeconds)
-        try document.setEndTime(seconds, md5: target.md5, subtune: target.subtune); saveSoon()
+        try document.setEndTime(seconds, md5: target.md5, subtune: target.subtune)
+        saveSoon()
     }
-    public func acknowledgeManualPlayback() { refreshSleepTimer(); didExpire = false }
+    public func acknowledgeManualPlayback() {
+        refreshSleepTimer()
+        didExpire = false
+    }
 
     public func startSleepTimer(seconds: Double) throws {
         _ = try PlaybackSleepDeadline(seconds: seconds)
         cancelSleepTimer()
-        sleepInstant = clock.now.advanced(by: .seconds(seconds)); remainingSleepSeconds = seconds
+        sleepInstant = clock.now.advanced(by: .seconds(seconds))
+        remainingSleepSeconds = seconds
         timerTask = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
@@ -83,10 +111,17 @@ public final class PlaybackOptionsController: ObservableObject {
             }
         }
     }
-    public func stopAtSubtuneEnd() { cancelSleepTimer(); stopAfterSubtune = true }
+    public func stopAtSubtuneEnd() {
+        cancelSleepTimer()
+        stopAfterSubtune = true
+    }
     public func cancelSleepTimer() {
-        timerTask?.cancel(); timerTask = nil; sleepInstant = nil
-        remainingSleepSeconds = 0; stopAfterSubtune = false; didExpire = false
+        timerTask?.cancel()
+        timerTask = nil
+        sleepInstant = nil
+        remainingSleepSeconds = 0
+        stopAfterSubtune = false
+        didExpire = false
     }
     public func refreshSleepTimer() {
         guard let sleepInstant else { return }
@@ -96,12 +131,19 @@ public final class PlaybackOptionsController: ObservableObject {
     }
     public func finishSubtuneStop() { if stopAfterSubtune { requestSleepStop() } }
     private func requestSleepStop() {
-        cancelSleepTimer(); didExpire = true; onStopRequested?()
+        cancelSleepTimer()
+        didExpire = true
+        onStopRequested?()
     }
-    public func fadeEnvelope(duration: Double, elapsed: Double, autoNext: Bool, hasPersonalEnd: Bool) -> PlaybackFadeEnvelope {
-        let explicitEnd = autoNext || document.repeatMode != .off || document.fadeOutSeconds > 0 || hasPersonalEnd || stopAfterSubtune
-        return PlaybackFadeEnvelope(songEnd: explicitEnd ? duration : nil,
-            timerEnd: sleepInstant.map { max(0, elapsed) + secondsRemaining(until: $0) }, seconds: document.fadeOutSeconds)
+    public func fadeEnvelope(duration: Double, elapsed: Double, autoNext: Bool, hasPersonalEnd: Bool)
+        -> PlaybackFadeEnvelope
+    {
+        let explicitEnd =
+            autoNext || document.repeatMode != .off || document.fadeOutSeconds > 0 || hasPersonalEnd || stopAfterSubtune
+        return PlaybackFadeEnvelope(
+            songEnd: explicitEnd ? duration : nil,
+            timerEnd: sleepInstant.map { max(0, elapsed) + secondsRemaining(until: $0) },
+            seconds: document.fadeOutSeconds)
     }
 
     private func secondsRemaining(until instant: ContinuousClock.Instant) -> Double {
@@ -117,7 +159,9 @@ public final class PlaybackOptionsController: ObservableObject {
     }
     private func flushPending() {
         guard isLoaded, !isReadOnly, let store else { return }
-        pending?.cancel(); pending = nil; revision += 1
+        pending?.cancel()
+        pending = nil
+        revision += 1
         _ = writeGeneration.advance()
         let snapshot = document
         let save: @Sendable () -> Result<Void, Error> = { Result { try store.save(snapshot) } }
@@ -125,7 +169,8 @@ public final class PlaybackOptionsController: ObservableObject {
     }
     private func saveSoon() {
         guard isLoaded, !isReadOnly, !isPersistenceSuspended, let store else { return }
-        revision += 1; let current = revision, snapshot = document
+        revision += 1
+        let current = revision, snapshot = document
         pending?.cancel()
         let generation = writeGeneration, ticket = generation.advance()
         let write: @Sendable () -> Void = { [weak self] in
@@ -137,21 +182,27 @@ public final class PlaybackOptionsController: ObservableObject {
             }
         }
         let work = DispatchWorkItem(block: write)
-        pending = work; writer.asyncAfter(deadline: .now() + 0.25, execute: work)
+        pending = work
+        writer.asyncAfter(deadline: .now() + 0.25, execute: work)
     }
     private func receive(_ result: Result<Void, Error>) {
         switch result {
-        case .success: savedDocument = document; storageError = nil
+        case .success:
+            savedDocument = document
+            storageError = nil
         case .failure(let error):
             if error is PersonalDataFileError { isReadOnly = true }
-            storageError = String(format: NSLocalizedString("Wiedergabeeinstellungen konnten nicht gesichert werden: %@", comment: ""), error.localizedDescription)
+            storageError = String(
+                format: CoreLocalization.string("Wiedergabeeinstellungen konnten nicht gesichert werden: %@"),
+                error.localizedDescription)
         }
     }
 
     public func suspendForImport() async throws {
         await ready()
         guard !isReadOnly, !isPersistenceSuspended else { throw PersonalDataFileError.readOnly }
-        isPersistenceSuspended = true; flushPending()
+        isPersistenceSuspended = true
+        flushPending()
         guard storageError == nil, !isReadOnly else {
             isPersistenceSuspended = false
             throw PersonalDataFileError.readOnly
@@ -168,7 +219,10 @@ public final class PlaybackOptionsController: ObservableObject {
     }
     public func acceptImportedDocument(_ value: PlaybackSettingsDocument) {
         guard isPersistenceSuspended else { return }
-        document = value; savedDocument = value; revision += 1; storageError = nil
+        document = value
+        savedDocument = value
+        revision += 1
+        storageError = nil
     }
     public func resumeAfterImport() { isPersistenceSuspended = false }
 }

@@ -82,8 +82,8 @@ final class PlayerController: @unchecked Sendable {
     /// MPRIS-Thread konnten sich dadurch ueberholen: Ein dazwischen laufendes
     /// `stop` wurde danach von `play`/`pause` wieder auf .playing/.paused
     /// ueberschrieben, und zwei parallele Subtune-Wechsel riefen den Processor
-    /// in anderer Reihenfolge auf, als das gespeicherte `subtune` sagt
-    /// (Review-Fund 2026-08-17). Benachrichtigt wird erst NACH der
+    /// in anderer Reihenfolge auf, als der gespeicherte Subtune.
+    /// Benachrichtigt wird nach der
     /// vollstaendigen Operation und ausserhalb dieser Sperre — ein Beobachter
     /// darf zurueckrufen, ohne sich selbst auszusperren.
     private let operationLock = NSLock()
@@ -97,8 +97,10 @@ final class PlayerController: @unchecked Sendable {
     ///   - format: das Format, mit dem der Processor gebaut wurde.
     ///   - startSubtune: 0-basiert, vom Aufrufer bereits geprueft.
     ///   - seconds: Spieldauer, `nil` = endlos.
-    init(sid: SidFileData, sink: PCMSink, format: PCMFormat, startSubtune: Int, seconds: Double?,
-         clockMode: SidClockMode = .auto) throws {
+    init(
+        sid: SidFileData, sink: PCMSink, format: PCMFormat, startSubtune: Int, seconds: Double?,
+        clockMode: SidClockMode = .auto
+    ) throws {
         // Der Renderblock in `start()` schreibt fest ZWEI Werte je Frame, weil er
         // die Samples mit `playStereo()` holt. Der Zielpuffer ist aber nach
         // `format.channels` bemessen. Bei einem Mono-Format waere er nur halb so
@@ -212,7 +214,10 @@ final class PlayerController: @unchecked Sendable {
     @discardableResult
     private func playLocked() -> Bool {
         lock.lock()
-        guard currentState == .paused else { lock.unlock(); return false }
+        guard currentState == .paused else {
+            lock.unlock()
+            return false
+        }
         lock.unlock()
 
         // Ausserhalb des Feld-Locks: sink.resume() kann werfen und ruft fremden
@@ -242,7 +247,10 @@ final class PlayerController: @unchecked Sendable {
     @discardableResult
     private func pauseLocked() -> Bool {
         lock.lock()
-        guard currentState == .playing else { lock.unlock(); return false }
+        guard currentState == .playing else {
+            lock.unlock()
+            return false
+        }
         lock.unlock()
 
         do {
@@ -298,7 +306,7 @@ final class PlayerController: @unchecked Sendable {
         // Die GANZE Operation unter der Operationssperre: Auswahl, Speichern und
         // der Processor-Aufruf gehoeren zusammen. Sonst konnten zwei parallele
         // Wechsel ihre `initSubtune`-Aufrufe in anderer Reihenfolge ausfuehren
-        // als das gespeicherte `subtune` (Review-Fund 2026-08-17).
+        // als das gespeicherte `subtune`.
         operationLock.lock()
         lock.lock()
         guard currentState != .stopped else {
@@ -334,7 +342,7 @@ final class PlayerController: @unchecked Sendable {
     /// gesetzten Zustand wieder ueberschreiben: Endete der Sink zwischen der
     /// Zustandspruefung in `pauseLocked()` und dessen `currentState = .paused`,
     /// meldete der Player nach tatsaechlich beendeter Ausgabe weiter „Paused"
-    /// statt „Stopped" (Review-Fund 2026-08-20).
+    /// statt „Stopped".
     ///
     /// Gewartet wird VOR der Sperre — sonst bliebe jeder andere Befehl so lange
     /// haengen, wie die Wiedergabe noch dauert.

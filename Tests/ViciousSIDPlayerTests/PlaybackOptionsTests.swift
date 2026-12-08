@@ -6,7 +6,8 @@ final class PlaybackOptionsTests: XCTestCase {
 
     func testFractionalEndTimeRemainsEditableWithoutRoundingToZero() throws {
         for seconds in [0.5, 1.125, 90.5, 120, 3600] {
-            XCTAssertEqual(try PlaybackDurationInput.seconds(PlaybackDurationInput.text(seconds), maximum: 3600), seconds)
+            XCTAssertEqual(
+                try PlaybackDurationInput.seconds(PlaybackDurationInput.text(seconds), maximum: 3600), seconds)
         }
     }
 
@@ -24,21 +25,27 @@ final class PlaybackOptionsTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         let cache = SongLengthCache(fileURL: url), resolver = SongLengthResolver(cache: cache)
         cache.store(md5: md5, subtune: 0, seconds: 20)
-        XCTAssertEqual(SongLengthSelection.duration(databaseLengths: [50], subtune: 0, computed: 20, personalDuration: 90), 90)
+        XCTAssertEqual(
+            SongLengthSelection.duration(databaseLengths: [50], subtune: 0, computed: 20, personalDuration: 90), 90)
         XCTAssertEqual(resolver.knownDuration(md5: md5, subtune: 0, databaseLengths: [50], personalDuration: 90), 90)
-        XCTAssertEqual(resolver.plan(md5: md5, subtune: 0, databaseLengths: [50], fileURL: url, personalDuration: 90), .personalProvidesLength)
+        XCTAssertEqual(
+            resolver.plan(md5: md5, subtune: 0, databaseLengths: [50], fileURL: url, personalDuration: 90),
+            .personalProvidesLength)
         XCTAssertFalse(resolver.isEstimating)
-        XCTAssertEqual(SongLengthSelection.duration(databaseLengths: [50], subtune: 0, computed: 20, personalDuration: .infinity), 50)
+        XCTAssertEqual(
+            SongLengthSelection.duration(databaseLengths: [50], subtune: 0, computed: 20, personalDuration: .infinity),
+            50)
     }
 
     func testRepeatingAQueueConsumesOneShotRequestsAndKeepsTheTemplateIdentity() {
         let a = ListeningEntry(trackID: "A.sid", subtune: 2), b = ListeningEntry(trackID: "A.sid", subtune: 0)
-        var queue = ListeningQueue(libraryID: "fixture", name: "Repeat", entries: [a,b])
+        var queue = ListeningQueue(libraryID: "fixture", name: "Repeat", entries: [a, b])
         queue.enqueueNext(ListeningEntry(trackID: "Once.sid", subtune: 1))
         XCTAssertEqual(queue.next(allowCycle: true)?.trackID, "Once.sid")
         XCTAssertEqual(queue.next(allowCycle: true)?.id, b.id)
         XCTAssertEqual(queue.next(allowCycle: true)?.id, a.id)
-        XCTAssertEqual(queue.items, [a,b]); XCTAssertEqual(a.subtune, 2)
+        XCTAssertEqual(queue.items, [a, b])
+        XCTAssertEqual(a.subtune, 2)
     }
 
     func testPersonalEndTimesUseContentAndSubtuneAndCanBeRemoved() throws {
@@ -56,13 +63,21 @@ final class PlaybackOptionsTests: XCTestCase {
 
     func testSettingsRoundtripAndFutureInvalidValuesAreRejected() throws {
         var settings = PlaybackSettingsDocument()
-        settings.repeatMode = .sequence; settings.fadeOutSeconds = 3; settings.sleepMinutes = 20
+        settings.repeatMode = .sequence
+        settings.fadeOutSeconds = 3
+        settings.sleepMinutes = 20
         try settings.setEndTime(120, md5: md5, subtune: 0)
-        let decoded = try JSONDecoder().decode(PlaybackSettingsDocument.self, from: JSONEncoder().encode(settings)).validated()
+        let decoded = try JSONDecoder().decode(PlaybackSettingsDocument.self, from: JSONEncoder().encode(settings))
+            .validated()
         XCTAssertEqual(decoded, settings)
-        settings.version = 99; XCTAssertThrowsError(try settings.validated())
-        settings.version = 1; settings.fadeOutSeconds = 31; XCTAssertThrowsError(try settings.validated())
-        settings.fadeOutSeconds = 0; settings.endTimes["not-a-key"] = 1; XCTAssertThrowsError(try settings.validated())
+        settings.version = 99
+        XCTAssertThrowsError(try settings.validated())
+        settings.version = 1
+        settings.fadeOutSeconds = 31
+        XCTAssertThrowsError(try settings.validated())
+        settings.fadeOutSeconds = 0
+        settings.endTimes["not-a-key"] = 1
+        XCTAssertThrowsError(try settings.validated())
     }
 
     func testFadeHasDefinedStartMidpointEndAndNoOvershoot() {
@@ -74,7 +89,8 @@ final class PlaybackOptionsTests: XCTestCase {
         XCTAssertEqual(fade.gain(at: 100), 0)
         XCTAssertEqual(fade.gain(at: -1), 1)
         let short = PlaybackFadeEnvelope(songEnd: 1, seconds: 3)
-        XCTAssertEqual(short.gain(at: 0), 1); XCTAssertEqual(short.gain(at: 0.5), 0.5)
+        XCTAssertEqual(short.gain(at: 0), 1)
+        XCTAssertEqual(short.gain(at: 0.5), 0.5)
         let disabled = PlaybackFadeEnvelope()
         XCTAssertEqual(disabled.gain(at: 10000), 1)
     }
@@ -97,9 +113,12 @@ final class PlaybackOptionsTests: XCTestCase {
         XCTAssertThrowsError(try PlaybackSleepDeadline(seconds: 10801, now: now))
     }
 
-    private func action(mode: PlaybackRepeatMode = .off, sub: Int = 1, fixed: Bool = false,
-                        autoNext: Bool = true, explicit: Bool = false, sleep: Bool = false) -> PlaybackCompletionAction? {
-        PlaybackCompletionPolicy.action(isPlaying: true, elapsed: 90, duration: 90, currentSubtune: sub, subtuneCount: 3,
+    private func action(
+        mode: PlaybackRepeatMode = .off, sub: Int = 1, fixed: Bool = false,
+        autoNext: Bool = true, explicit: Bool = false, sleep: Bool = false
+    ) -> PlaybackCompletionAction? {
+        PlaybackCompletionPolicy.action(
+            isPlaying: true, elapsed: 90, duration: 90, currentSubtune: sub, subtuneCount: 3,
             entry: ListeningEntry(trackID: "A.sid", subtune: fixed ? sub : nil), autoNext: autoNext, repeatMode: mode,
             hasExplicitEnd: explicit, stopAfterSubtune: sleep)
     }
@@ -122,7 +141,9 @@ final class PlaybackOptionsTests: XCTestCase {
         XCTAssertEqual(action(autoNext: false, explicit: true), .stop)
         XCTAssertEqual(action(mode: .file, autoNext: false), .subtune(2))
         XCTAssertEqual(action(mode: .sequence, fixed: true, autoNext: false), .advanceEntry(repeatSequence: true))
-        XCTAssertNil(PlaybackCompletionPolicy.action(isPlaying: false, elapsed: 100, duration: 90, currentSubtune: 0,
-            subtuneCount: 1, entry: nil, autoNext: true, repeatMode: .off))
+        XCTAssertNil(
+            PlaybackCompletionPolicy.action(
+                isPlaying: false, elapsed: 100, duration: 90, currentSubtune: 0,
+                subtuneCount: 1, entry: nil, autoNext: true, repeatMode: .off))
     }
 }

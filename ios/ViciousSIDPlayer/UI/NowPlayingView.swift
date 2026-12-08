@@ -27,16 +27,21 @@ struct NowPlayingView: View {
                 ScrollView {
                     VStack(spacing: 4) {
                         TrackHeaderView(coordinator: model.coordinator)
-                        OscilloscopeView(coordinator: model.coordinator, palette: palette,
-                                         isSceneActive: model.isSceneActive && isVisible)
-                            .frame(height: scopeHeight(available: geometry.size.height))
+                        OscilloscopeView(
+                            coordinator: model.coordinator, palette: palette,
+                            isSceneActive: model.isSceneActive && isVisible
+                        )
+                        .frame(height: scopeHeight(available: geometry.size.height))
                         SubtuneSelectorView(coordinator: model.coordinator) { model.setSubtune($0) }
-                        ScrubberView(coordinator: model.coordinator, duration: model.currentDuration,
-                                     isFallback: model.currentDurationResolution.source == .fallback) { model.seek(to: $0) }
+                        ScrubberView(
+                            coordinator: model.coordinator, duration: model.currentDuration,
+                            isFallback: model.currentDurationResolution.source == .fallback
+                        ) { model.seek(to: $0) }
                         TransportControlsView(coordinator: model.coordinator, accent: palette.accent)
                         PlaybackOptionsView()
-                        AnalysisControlsView(coordinator: model.coordinator,
-                                             onModelChange: model.setModelOverride, onClockChange: model.setClockMode)
+                        AnalysisControlsView(
+                            coordinator: model.coordinator,
+                            onModelChange: model.setModelOverride, onClockChange: model.setClockMode)
                         DisclosureGroup(isExpanded: $showsDetails) {
                             VStack(alignment: .leading, spacing: 14) {
                                 Text("Abschnitt wiederholen").font(.subheadline.weight(.semibold))
@@ -50,10 +55,14 @@ struct NowPlayingView: View {
                             }
                             .padding(.top, 8)
                         } label: {
-                            Label(model.coordinator.playbackLoop.isEnabled
-                                  ? String(localized: "Abschnitt-Schleife aktiv") : String(localized: "Werkzeuge und Details"),
-                                  systemImage: model.coordinator.playbackLoop.isEnabled ? "repeat" : "wrench.and.screwdriver")
-                                .font(.footnote).frame(minHeight: 44)
+                            Label(
+                                model.coordinator.playbackLoop.isEnabled
+                                    ? String(localized: "Abschnitt-Schleife aktiv")
+                                    : String(localized: "Werkzeuge und Details"),
+                                systemImage: model.coordinator.playbackLoop.isEnabled
+                                    ? "repeat" : "wrench.and.screwdriver"
+                            )
+                            .font(.footnote).frame(minHeight: 44)
                         }
                         .accessibilityIdentifier("playback-details")
                     }
@@ -64,9 +73,12 @@ struct NowPlayingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { optionsPresentation = PlaybackOptionsPresentation(target: model.playbackEndTimeTarget) }
-                        label: { Label("Wiedergabeoptionen", systemImage: "slider.horizontal.3") }
-                        .accessibilityIdentifier("playback-options")
+                    Button {
+                        optionsPresentation = PlaybackOptionsPresentation(target: model.playbackEndTimeTarget)
+                    } label: {
+                        Label("Wiedergabeoptionen", systemImage: "slider.horizontal.3")
+                    }
+                    .accessibilityIdentifier("playback-options")
                 }
             }
             .sheet(item: $optionsPresentation) { presentation in
@@ -108,7 +120,9 @@ private struct TrackHeaderView: View {
             .accessibilityElement(children: .combine)
             if let id = model.currentTrackID {
                 let favorite = model.listening.isSubtuneFavorite(trackID: id, subtune: coordinator.currentSubtune)
-                Button { model.listening.toggleSubtuneFavorite(trackID: id, subtune: coordinator.currentSubtune) } label: {
+                Button {
+                    model.listening.toggleSubtuneFavorite(trackID: id, subtune: coordinator.currentSubtune)
+                } label: {
                     Image(systemName: favorite ? "star.fill" : "star")
                         .font(.system(size: 22)).frame(width: 44, height: 44)
                 }
@@ -169,7 +183,8 @@ private struct SubtuneSelectorView: View {
         if coordinator.subtunesCount > 1 {
             HStack(spacing: 16) {
                 Button {
-                    let previous = (coordinator.currentSubtune - 1 + coordinator.subtunesCount) % coordinator.subtunesCount
+                    let previous =
+                        (coordinator.currentSubtune - 1 + coordinator.subtunesCount) % coordinator.subtunesCount
                     onSelect(previous)
                 } label: {
                     Image(systemName: "chevron.left.circle.fill")
@@ -252,8 +267,14 @@ private struct ScrubberView: View {
             HStack {
                 Text(AppModel.formatTime(dragPosition ?? coordinator.elapsedSeconds))
                 Spacer()
-                Text(isFallback ? String(localized: "Max. ")+AppModel.formatTime(duration) : AppModel.formatTime(duration))
-                    .accessibilityLabel(isFallback ? Text("Unbekannte Songlänge, Limit \(AppModel.formatTime(duration))") : Text(AppModel.formatTime(duration)))
+                Text(
+                    isFallback
+                        ? String(localized: "Max. ") + AppModel.formatTime(duration) : AppModel.formatTime(duration)
+                )
+                .accessibilityLabel(
+                    isFallback
+                        ? Text("Unbekannte Songlänge, Limit \(AppModel.formatTime(duration))")
+                        : Text(AppModel.formatTime(duration)))
             }
             .font(.caption.monospacedDigit())
             .foregroundStyle(.secondary)
@@ -330,11 +351,20 @@ private struct PlaybackOptionsView: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: 8) { toggles; volume }
+            VStack(spacing: 8) {
+                toggles
+                volume
+            }
         } else {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { toggles; volume }
-                VStack(spacing: 8) { toggles; volume }
+                HStack(spacing: 10) {
+                    toggles
+                    volume
+                }
+                VStack(spacing: 8) {
+                    toggles
+                    volume
+                }
             }
         }
     }
@@ -351,7 +381,8 @@ private struct PlaybackOptionsView: View {
 
     private var volume: some View {
         HStack(spacing: 6) {
-            Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: "speaker.wave.2.fill").font(.footnote).foregroundStyle(.secondary).accessibilityHidden(
+                true)
             Slider(value: $model.volume, in: 0...1).accessibilityLabel("Lautstärke")
         }
         .frame(minWidth: 120, minHeight: 44)
@@ -365,7 +396,9 @@ private struct AudioExportButton: View {
     @State private var presentation: AudioExportPresentation?
 
     var body: some View {
-        Button { presentation = model.makeAudioExportPresentation() } label: {
+        Button {
+            presentation = model.makeAudioExportPresentation()
+        } label: {
             Label("Audio exportieren", systemImage: "square.and.arrow.up")
                 .frame(maxWidth: .infinity, minHeight: 44)
         }

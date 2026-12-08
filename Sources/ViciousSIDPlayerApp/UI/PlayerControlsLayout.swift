@@ -25,7 +25,9 @@ struct PlayerControlsLayout: Layout {
         func finishRow() {
             for index in row { placements[index].origin.y = y + (rowHeight - placements[index].size.height) / 2 }
             y += rowHeight + verticalSpacing
-            row = []; x = 0; rowHeight = 0
+            row = []
+            x = 0
+            rowHeight = 0
         }
         for (index, size) in sizes.enumerated() where size.width > 0 && size.height > 0 {
             if !row.isEmpty && x + horizontalSpacing + size.width > width { finishRow() }
@@ -33,7 +35,8 @@ struct PlayerControlsLayout: Layout {
             let originX = index == sizes.count - 1 ? max(x, width - size.width) : x
             row.append(placements.count)
             placements.append(Placement(index: index, origin: CGPoint(x: originX, y: y), size: size))
-            x = originX + size.width; rowHeight = max(rowHeight, size.height)
+            x = originX + size.width
+            rowHeight = max(rowHeight, size.height)
         }
         if !row.isEmpty { finishRow() }
         return (CGSize(width: width, height: max(0, y - verticalSpacing)), placements)
@@ -47,7 +50,8 @@ struct PlayerControlsLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for placement in arrangement(width: bounds.width, subviews: subviews).1 {
-            subviews[placement.index].place(at: CGPoint(x: bounds.minX + placement.origin.x, y: bounds.minY + placement.origin.y),
+            subviews[placement.index].place(
+                at: CGPoint(x: bounds.minX + placement.origin.x, y: bounds.minY + placement.origin.y),
                 anchor: .topLeading, proposal: ProposedViewSize(placement.size))
         }
     }

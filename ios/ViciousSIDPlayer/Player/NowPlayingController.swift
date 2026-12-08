@@ -64,7 +64,7 @@ final class NowPlayingController {
     // MARK: - Interner Zustand
 
     private var didConfigure = false
-    private var lastSnapshot: Snapshot?
+    private(set) var lastSnapshot: Snapshot?
     private var lastWrite: Date?
     private lazy var artwork: MPMediaItemArtwork? = NowPlayingController.makeArtwork()
 
@@ -127,7 +127,8 @@ final class NowPlayingController {
         center.changePlaybackPositionCommand.isEnabled = true
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let self,
-                  let positionEvent = event as? MPChangePlaybackPositionCommandEvent else {
+                let positionEvent = event as? MPChangePlaybackPositionCommandEvent
+            else {
                 return .commandFailed
             }
             let target = positionEvent.positionTime
@@ -173,7 +174,7 @@ final class NowPlayingController {
             // Die Rate steuert, ob die Fortschrittsanzeige auf dem
             // Sperrbildschirm von allein weiterlaeuft. Genau deshalb reicht es,
             // die Position nur im Sekundentakt nachzuziehen.
-            MPNowPlayingInfoPropertyPlaybackRate: snapshot.isPlaying ? 1.0 : 0.0
+            MPNowPlayingInfoPropertyPlaybackRate: snapshot.isPlaying ? 1.0 : 0.0,
         ]
         if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
 
@@ -212,7 +213,7 @@ final class NowPlayingController {
             let colors: [UIColor] = [
                 UIColor(red: 0.30, green: 0.85, blue: 0.55, alpha: 1.0),
                 UIColor(red: 0.35, green: 0.65, blue: 1.00, alpha: 1.0),
-                UIColor(red: 1.00, green: 0.65, blue: 0.25, alpha: 1.0)
+                UIColor(red: 1.00, green: 0.65, blue: 0.25, alpha: 1.0),
             ]
             let heights: [CGFloat] = [200, 300, 150]
             let barWidth: CGFloat = 60

@@ -33,7 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // wiederholten Dev-Builds derselben Bundle-ID sonst das generische Platzhalter-
         // Icon liefert).
         if let iconURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
-           let icon = NSImage(contentsOf: iconURL) {
+            let icon = NSImage(contentsOf: iconURL)
+        {
             NSApp.applicationIconImage = icon
         }
     }
@@ -74,7 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if !saved {
                 let alert = NSAlert()
                 alert.messageText = "Persönliche Daten konnten nicht gesichert werden."
-                alert.informativeText = "Die vorhandenen Dateien bleiben erhalten. Beim Beenden können die letzten Änderungen an Verlauf, Lesezeichen, Notizen oder persönlichen Endzeiten verloren gehen."
+                alert.informativeText =
+                    "Die vorhandenen Dateien bleiben erhalten. Beim Beenden können die letzten Änderungen an Hörlisten, Verlauf, Lesezeichen, Notizen oder persönlichen Endzeiten verloren gehen."
                 alert.addButton(withTitle: "Zurück zur App")
                 alert.addButton(withTitle: "Trotzdem beenden")
                 terminate = alert.runModal() == .alertSecondButtonReturn
@@ -106,78 +108,79 @@ struct ViciousSIDPlayerApp: App {
         }
         .commands {
             #if os(macOS)
-            // Standard-"Über"-Eintrag ersetzen, damit Autor und Lizenz erscheinen.
-            CommandGroup(replacing: .appInfo) {
-                Button("Über Vicious SID Player") {
-                    let credits = NSAttributedString(
-                        string: "Entwickelt von Daniel Müller.\n\n"
-                            + "SID-/6502-Emulation portiert aus jsSID 0.9.1 von Hermit (Mihály Horváth).\n\n"
-                            + "Lizenz: WTFPL (Do What The Fuck You Want To Public License).\n",
-                        attributes: [
-                            .font: NSFont.systemFont(ofSize: 11),
-                            .foregroundColor: NSColor.labelColor
-                        ]
-                    )
-                    NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: credits])
-                }
-            }
-
-            CommandGroup(after: .appInfo) {
-                Button("Nach Updates suchen…") {
-                    updates.checkForUpdates()
-                }
-                .disabled(!updates.canCheckForUpdates)
-            }
-
-            CommandMenu("Sammlung") {
-                Button("Titel suchen") {
-                    NotificationCenter.default.post(name: NSNotification.Name("menuSearchLibrary"), object: nil)
-                }
-                .keyboardShortcut("f", modifiers: .command)
-                Divider()
-                ForEach(Array(LibrarySidebarPage.allCases.enumerated()), id: \.element) { index, page in
-                    Button(page.title) {
-                        NotificationCenter.default.post(name: NSNotification.Name("menuCollectionPage"), object: page)
+                // Standard-"Über"-Eintrag ersetzen, damit Autor und Lizenz erscheinen.
+                CommandGroup(replacing: .appInfo) {
+                    Button("Über Vicious SID Player") {
+                        let credits = NSAttributedString(
+                            string: "Entwickelt von Daniel Müller.\n\n"
+                                + "SID-/6502-Emulation portiert aus jsSID 0.9.1 von Hermit (Mihály Horváth).\n\n"
+                                + "Lizenz: WTFPL (Do What The Fuck You Want To Public License).\n",
+                            attributes: [
+                                .font: NSFont.systemFont(ofSize: 11),
+                                .foregroundColor: NSColor.labelColor,
+                            ]
+                        )
+                        NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: credits])
                     }
-                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
                 }
-            }
 
-            CommandMenu("Wiedergabe") {
-                Button("Abspielen / Stoppen") {
-                    NotificationCenter.default.post(name: NSNotification.Name("menuPlayStop"), object: nil)
+                CommandGroup(after: .appInfo) {
+                    Button("Nach Updates suchen…") {
+                        updates.checkForUpdates()
+                    }
+                    .disabled(!updates.canCheckForUpdates)
                 }
-                .keyboardShortcut("p", modifiers: .command)
-                
-                Button("Nächster Titel") {
-                    NotificationCenter.default.post(name: NSNotification.Name("menuNextTrack"), object: nil)
-                }
-                .keyboardShortcut(.rightArrow, modifiers: .command)
-                
-                Button("Vorheriger Titel") {
-                    NotificationCenter.default.post(name: NSNotification.Name("menuPrevTrack"), object: nil)
-                }
-                .keyboardShortcut(.leftArrow, modifiers: .command)
-                
-                Divider()
 
-                Button("Audio exportieren…") {
-                    NotificationCenter.default.post(name: NSNotification.Name("menuExportAudio"), object: nil)
+                CommandMenu("Sammlung") {
+                    Button("Titel suchen") {
+                        NotificationCenter.default.post(name: NSNotification.Name("menuSearchLibrary"), object: nil)
+                    }
+                    .keyboardShortcut("f", modifiers: .command)
+                    Divider()
+                    ForEach(Array(LibrarySidebarPage.allCases.enumerated()), id: \.element) { index, page in
+                        Button(page.title) {
+                            NotificationCenter.default.post(
+                                name: NSNotification.Name("menuCollectionPage"), object: page)
+                        }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+                    }
                 }
-                .keyboardShortcut("e", modifiers: .command)
 
-                Divider()
+                CommandMenu("Wiedergabe") {
+                    Button("Abspielen / Stoppen") {
+                        NotificationCenter.default.post(name: NSNotification.Name("menuPlayStop"), object: nil)
+                    }
+                    .keyboardShortcut("p", modifiers: .command)
 
-                Button("Mini-Player") {
-                    NotificationCenter.default.post(name: NSNotification.Name("menuToggleMiniPlayer"), object: nil)
+                    Button("Nächster Titel") {
+                        NotificationCenter.default.post(name: NSNotification.Name("menuNextTrack"), object: nil)
+                    }
+                    .keyboardShortcut(.rightArrow, modifiers: .command)
+
+                    Button("Vorheriger Titel") {
+                        NotificationCenter.default.post(name: NSNotification.Name("menuPrevTrack"), object: nil)
+                    }
+                    .keyboardShortcut(.leftArrow, modifiers: .command)
+
+                    Divider()
+
+                    Button("Audio exportieren…") {
+                        NotificationCenter.default.post(name: NSNotification.Name("menuExportAudio"), object: nil)
+                    }
+                    .keyboardShortcut("e", modifiers: .command)
+
+                    Divider()
+
+                    Button("Mini-Player") {
+                        NotificationCenter.default.post(name: NSNotification.Name("menuToggleMiniPlayer"), object: nil)
+                    }
+                    .keyboardShortcut("m", modifiers: [.command, .option])
+
+                    Button("Design umschalten") {
+                        NotificationCenter.default.post(name: NSNotification.Name("menuToggleTheme"), object: nil)
+                    }
+                    .keyboardShortcut("t", modifiers: .command)
                 }
-                .keyboardShortcut("m", modifiers: [.command, .option])
-
-                Button("Design umschalten") {
-                    NotificationCenter.default.post(name: NSNotification.Name("menuToggleTheme"), object: nil)
-                }
-                .keyboardShortcut("t", modifiers: .command)
-            }
             #endif
         }
 

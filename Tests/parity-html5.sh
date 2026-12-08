@@ -27,7 +27,7 @@
 # Exit 0 = beide Engines liefern bitgenau dasselbe.
 # Exit 2 = node oder python3 fehlt (Pruefung nicht durchgefuehrt, NICHT gruen).
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 
 command -v node    >/dev/null || { echo "node fehlt — Paritaetstest nicht durchfuehrbar" >&2; exit 2; }
 command -v python3 >/dev/null || { echo "python3 fehlt — Paritaetstest nicht durchfuehrbar" >&2; exit 2; }

@@ -16,9 +16,7 @@ def run():
     parser.add_argument("files", nargs="*")
     parser.add_argument(
         "--engine",
-        default=str(
-            Path(__file__).resolve().parents[2] / "bin" / "vicious-sid-desktop-engine"
-        ),
+        default=str(Path(__file__).resolve().parents[2] / "bin" / "vicious-sid-desktop-engine"),
     )
     parser.add_argument("--support-dir")
     parser.add_argument("--root")
@@ -30,8 +28,7 @@ def run():
     app.setStyle("Fusion")
     base = Path(__file__).resolve().parents[2]
     support = args.support_dir or str(
-        Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
-        / "Vicious SID Player"
+        Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "Vicious SID Player"
     )
     support = str(Path(support).expanduser().resolve())
     # Eine Instanz je Benutzer und Datenverzeichnis, auch bei „Öffnen mit“.
@@ -53,14 +50,10 @@ def run():
             "Die lokale App-Verbindung konnte nicht geöffnet werden.",
         )
         return 1
-    arguments = ["--support-dir", support] + (
-        ["--root", args.root] if args.root else []
-    )
+    arguments = ["--support-dir", support] + (["--root", args.root] if args.root else [])
     engine = Engine(args.engine, arguments)
     version_file = base / "VERSION"
-    version = (
-        version_file.read_text().strip() if version_file.exists() else "development"
-    )
+    version = version_file.read_text().strip() if version_file.exists() else "development"
     window = PlayerWindow(engine, base / "resources", version)
 
     def open_arguments(files):
@@ -109,9 +102,7 @@ def run():
         engine.ready.connect(lambda data: open_arguments(args.files))
     app.styleHints().colorSchemeChanged.connect(
         lambda scheme: (
-            window.apply_appearance()
-            if window.settings.get("theme", "auto") == "auto"
-            else None
+            window.apply_appearance() if window.settings.get("theme", "auto") == "auto" else None
         )
     )
     from .mpris import MPRIS
@@ -119,6 +110,7 @@ def run():
     window.mpris = MPRIS(window)
     window.show()
     result = app.exec()
+    window.mpris.close()
     engine.close()
     server.close()
     return result

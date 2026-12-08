@@ -62,9 +62,11 @@ public enum RemoteCommand: Equatable, Sendable {
     /// waehrend der erste Bibliotheks-Scan laeuft. Frueher wurde der Befehl in
     /// genau diesem Moment verworfen, und `vicioussid://track?path=...` waehlte
     /// beim Kaltstart nichts aus, obwohl die Datei im Autoplay-Ordner lag
-    /// (Review-Fund 2026-08-25).
-    public static func resolveTrack(index: Int?,
-                                    isScanningLibrary: Bool) -> TrackResolution {
+    ///
+    public static func resolveTrack(
+        index: Int?,
+        isScanningLibrary: Bool
+    ) -> TrackResolution {
         if let index { return .select(index: index) }
         return isScanningLibrary ? .deferUntilScanFinished : .unknown
     }
@@ -74,12 +76,15 @@ public enum RemoteCommand: Equatable, Sendable {
     /// Ohne gespeicherten Index hat die App noch nichts gestartet. Dann muss
     /// der gefundene Titel selbst die Wiedergabe beginnen. Mit vorhandenem
     /// Index behaelt er dagegen den bisherigen Wiedergabezustand bei.
-    public static func resolveDeferredTrack(index: Int?,
-                                            startPlaybackWhenDone: Bool,
-                                            isPlaying: Bool) -> DeferredTrackResolution {
+    public static func resolveDeferredTrack(
+        index: Int?,
+        startPlaybackWhenDone: Bool,
+        isPlaying: Bool
+    ) -> DeferredTrackResolution {
         guard let index else { return .unknown }
-        return .select(index: index,
-                       autoplay: startPlaybackWhenDone || isPlaying)
+        return .select(
+            index: index,
+            autoplay: startPlaybackWhenDone || isPlaying)
     }
 
     /// Groesste erlaubte Sprungweite. Laenger als ein Tag ist kein Musikstueck,
@@ -113,12 +118,14 @@ public enum RemoteCommand: Equatable, Sendable {
 
         case "seek":
             guard let raw = query["seconds"], let seconds = Double(raw),
-                  seconds.isFinite, seconds >= 0, seconds <= maximumSeekSeconds else { return nil }
+                seconds.isFinite, seconds >= 0, seconds <= maximumSeekSeconds
+            else { return nil }
             return .seek(seconds: seconds)
 
         case "subtune":
             guard let raw = query["index"], let index = Int(raw),
-                  index >= 0, index <= maximumSubtuneIndex else { return nil }
+                index >= 0, index <= maximumSubtuneIndex
+            else { return nil }
             return .subtune(index: index)
 
         case "track":

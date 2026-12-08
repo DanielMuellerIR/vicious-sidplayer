@@ -26,8 +26,7 @@ require_notary_profile() {
     # (2026-07-26 auf einem Apple-Silicon-Mac belegt — Versuch 1 fehlgeschlagen, Versuch 2 sofort ok).
     # Ein einzelner Fehlversuch würde sonst einen ganzen Lauf grundlos abbrechen;
     # ein wirklich fehlendes Profil scheitert auch nach fünf Versuchen.
-    local attempt
-    for attempt in 1 2 3 4 5; do
+    for _ in 1 2 3 4 5; do
         xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 && return 0
         sleep 3
     done

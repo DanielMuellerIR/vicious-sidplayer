@@ -18,9 +18,7 @@ def write_sid(destination, chips=1, title="Synthetic SID Reference"):
             (1, 0x20 + chip * 4),
             (4, 0x11),
         ]:
-            code += bytes(
-                [0xA9, value, 0x8D, (base + register) & 255, (base + register) >> 8]
-            )
+            code += bytes([0xA9, value, 0x8D, (base + register) & 255, (base + register) >> 8])
     code += b"\x60"
     play = 0x1000 + len(code)
     code += bytes([0xE6, 0xFB, 0xA5, 0xFB, 0x8D, 1, 0xD4, 0x60])

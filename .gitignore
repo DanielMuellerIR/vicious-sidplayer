@@ -38,8 +38,7 @@ ios/.env
 ios/Config/Local.xcconfig
 *.xcuserstate
 
-# CodeQA-Kampagnenstand: bleibt lokal, gehoert nicht ins oeffentliche Repo.
-.codeqa/
+.ruff_cache/
 
 # Python-Frontend für Linux
 __pycache__/
@@ -47,3 +46,6 @@ __pycache__/
 
 # Xcode erzeugt neben der zentralen SwiftPM-Pin-Datei eine weitere Kopie.
 ios/ViciousSIDPlayer.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+
+# Private dSYMs veröffentlichter macOS-Executables.
+/release-symbols/

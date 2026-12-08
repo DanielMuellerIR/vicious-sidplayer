@@ -51,14 +51,10 @@ def apply_theme(app, dark):
     c = colors
     segment_bg = "#3c3c3e" if dark else "#e7e7e9"
     arrows = (
-        Path(__file__).parent
-        / "assets"
-        / ("arrows-dark.svg" if dark else "arrows-light.svg")
+        Path(__file__).parent / "assets" / ("arrows-dark.svg" if dark else "arrows-light.svg")
     ).as_posix()
     check = (
-        Path(__file__).parent
-        / "assets"
-        / ("check-dark.svg" if dark else "check-light.svg")
+        Path(__file__).parent / "assets" / ("check-dark.svg" if dark else "check-light.svg")
     ).as_posix()
     app.setStyleSheet(f"""
     QWidget {{ color: {c["text"]}; font-family: "Liberation Sans", "Arial", sans-serif; font-size: 13px; }}

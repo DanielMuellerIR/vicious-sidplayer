@@ -70,12 +70,16 @@ with tempfile.TemporaryDirectory(prefix="vicious-scope-") as directory:
     sid.write_bytes(data)
     database = root / "DOCUMENTS" / "Songlengths.md5"
     database.parent.mkdir()
-    database.write_text("[Database]\n" + hashlib.md5(sid.read_bytes()).hexdigest() + "=10:00 10:00 10:00\n")
+    database.write_text(
+        "[Database]\n" + hashlib.md5(sid.read_bytes()).hexdigest() + "=10:00 10:00 10:00\n"
+    )
     support = temporary / "Support"
 
     def launch():
-        engine = Engine(args.app / "bin/vicious-sid-desktop-engine",
-                        ["--support-dir", str(support), "--root", str(root)])
+        engine = Engine(
+            args.app / "bin/vicious-sid-desktop-engine",
+            ["--support-dir", str(support), "--root", str(root)],
+        )
         engine.failed.connect(errors.append)
         window = PlayerWindow(engine, args.app / "resources", "scope-test")
         window.show()
@@ -101,11 +105,15 @@ with tempfile.TemporaryDirectory(prefix="vicious-scope-") as directory:
             loop.exec()
             elapsed = time.monotonic() - start
             gaps = [b - a for a, b in zip(paints.times, paints.times[1:])]
-            return dict(fps=round(len(paints.times) / elapsed, 1),
-                        snapshots_per_second=round(len(snapshots) / elapsed, 1),
-                        ui_cpu_percent=round(100 * (time.process_time() - cpu) / elapsed, 1),
-                        engine_cpu_percent=round(100 * (child_cpu(engine.process.processId()) - core_cpu) / elapsed, 1),
-                        longest_frame_ms=round(max(gaps, default=0) * 1000, 1))
+            return dict(
+                fps=round(len(paints.times) / elapsed, 1),
+                snapshots_per_second=round(len(snapshots) / elapsed, 1),
+                ui_cpu_percent=round(100 * (time.process_time() - cpu) / elapsed, 1),
+                engine_cpu_percent=round(
+                    100 * (child_cpu(engine.process.processId()) - core_cpu) / elapsed, 1
+                ),
+                longest_frame_ms=round(max(gaps, default=0) * 1000, 1),
+            )
 
         result = {}
         result["smooth"] = measure()
@@ -145,8 +153,13 @@ with tempfile.TemporaryDirectory(prefix="vicious-scope-") as directory:
         assert result["piano"]["snapshots_per_second"] >= 20 and engine.include_visuals, result
         paints.times.clear()
         window.send("stop")
-        wait(lambda: window.state.get("state") == "Stopped"
-             and window.state["chips"][0]["voices"][0]["hertz"] == 0, "Piano bei Stopp")
+        wait(
+            lambda: (
+                window.state.get("state") == "Stopped"
+                and window.state["chips"][0]["voices"][0]["hertz"] == 0
+            ),
+            "Piano bei Stopp",
+        )
         QTest.qWait(50)
         assert paints.times, "Piano reagiert nicht auf neue Daten"
         window.send("play")
@@ -189,16 +202,29 @@ with tempfile.TemporaryDirectory(prefix="vicious-scope-") as directory:
         empty = temporary / "Empty"
         empty.mkdir()
         protocol = subprocess.run(
-            [str(args.app / "bin/vicious-sid-desktop-engine"),
-             "--support-dir", str(temporary / "Protocol"), "--root", str(empty)],
+            [
+                str(args.app / "bin/vicious-sid-desktop-engine"),
+                "--support-dir",
+                str(temporary / "Protocol"),
+                "--root",
+                str(empty),
+            ],
             input='{"op":"snapshot","visuals":false}\n{"op":"snapshot"}\n{"op":"quit"}\n',
-            text=True, capture_output=True, timeout=10, check=True,
+            text=True,
+            capture_output=True,
+            timeout=10,
+            check=True,
         )
-        states = [json.loads(line) for line in protocol.stdout.splitlines()
-                  if json.loads(line).get("event") == "state"]
+        states = [
+            json.loads(line)
+            for line in protocol.stdout.splitlines()
+            if json.loads(line).get("event") == "state"
+        ]
         assert len(states) == 2 and "chips" not in states[0] and "chips" in states[1]
         result["result"] = "passed"
-        result["limits"] = "Xvfb: Zeichentakt und CPU, keine Monitor-/Compositor-Abnahme. CPU in Prozent eines Kerns."
+        result["limits"] = (
+            "Xvfb: Zeichentakt und CPU, keine Monitor-/Compositor-Abnahme. CPU in Prozent eines Kerns."
+        )
         (args.evidence / "scope-result.json").write_text(json.dumps(result, indent=2))
         print(json.dumps(result))
     finally:

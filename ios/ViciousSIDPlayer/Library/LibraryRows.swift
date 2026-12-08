@@ -59,17 +59,21 @@ enum LibraryTree {
     ///     bekommt keine eigene Zeile).
     ///   - expanded: Pfade der aufgeklappten Ordner.
     ///   - trackIndex: Nachschlagetabelle Pfad -> Titel.
-    static func rows(of folder: MusicLibraryFolder,
-                     expanded: Set<String>,
-                     trackIndex: [String: LibraryTrack]) -> [LibraryRowItem] {
+    static func rows(
+        of folder: MusicLibraryFolder,
+        expanded: Set<String>,
+        trackIndex: [String: LibraryTrack]
+    ) -> [LibraryRowItem] {
         LibraryOutline.rows(of: folder, expanded: expanded).compactMap { item in
             switch item {
             case .folder(let row):
-                return .folder(LibraryFolderRow(id: row.path,
-                                                name: row.name,
-                                                depth: row.depth,
-                                                trackCount: row.trackCount,
-                                                isExpanded: row.isExpanded))
+                return .folder(
+                    LibraryFolderRow(
+                        id: row.path,
+                        name: row.name,
+                        depth: row.depth,
+                        trackCount: row.trackCount,
+                        isExpanded: row.isExpanded))
             case .track(let row):
                 // Ein Titel, den die Liste (noch) nicht kennt, faellt weg —
                 // antippen liesse er sich ohnehin nicht.
@@ -117,9 +121,11 @@ struct FolderRowView: View {
         .accessibilityLabel(Text("Ordner \(row.name)"))
         // Der Auf-/Zu-Zustand gehoert in den Wert: VoiceOver-Nutzer muessen vor
         // dem Aktivieren wissen, ob der Ordner sich oeffnet oder schliesst.
-        .accessibilityValue(Text(row.isExpanded
-                                 ? "aufgeklappt, \(row.trackCount) Titel"
-                                 : "zugeklappt, \(row.trackCount) Titel"))
+        .accessibilityValue(
+            Text(
+                row.isExpanded
+                    ? "aufgeklappt, \(row.trackCount) Titel"
+                    : "zugeklappt, \(row.trackCount) Titel"))
     }
 }
 
