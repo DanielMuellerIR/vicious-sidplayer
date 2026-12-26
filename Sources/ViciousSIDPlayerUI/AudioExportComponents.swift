@@ -5,26 +5,28 @@ import ViciousSIDPlayerCore
 public enum AudioExportPresentationText {
     public static func size(for controller: AudioExportController, quality: AACExportQuality) -> String {
         guard let bytes = controller.estimatedBytes(quality: quality) else {
-            return String(localized: "FLAC-Größe hängt vom Inhalt ab.")
+            return CoreLocalization.string("FLAC-Größe hängt vom Inhalt ab.")
         }
-        let value = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-        return controller.format == .m4a ? String(format: String(localized: "Ca. %@"), value) : value
+        let value = bytes.formatted(.byteCount(style: .file).locale(CoreLocalization.locale))
+        return controller.format == .m4a ? String(format: CoreLocalization.string("Ca. %@"), value) : value
     }
 
     public static func phase(for controller: AudioExportController) -> String {
-        if controller.state == .preparing { return String(localized: "Exportvorschau wird vorbereitet …") }
-        if controller.state == .cancelling { return String(localized: "Export wird abgebrochen …") }
+        if controller.state == .preparing { return CoreLocalization.string("Exportvorschau wird vorbereitet …") }
+        if controller.state == .cancelling { return CoreLocalization.string("Export wird abgebrochen …") }
         switch controller.progress?.phase {
-        case .encoding: return String(localized: "Audio wird codiert …")
-        case .metadata: return String(localized: "Metadaten werden geschrieben …")
-        default: return String(localized: "Audio wird gerendert …")
+        case .encoding: return CoreLocalization.string("Audio wird codiert …")
+        case .metadata: return CoreLocalization.string("Metadaten werden geschrieben …")
+        default: return CoreLocalization.string("Audio wird gerendert …")
         }
     }
 
     public static func result(for result: AudioExportResult) -> String {
-        if result.wasCancelled { return String(localized: "Export abgebrochen; fertige Dateien bleiben erhalten.") }
-        if result.error != nil { return String(localized: "Export beendet; fertige Dateien bleiben erhalten.") }
-        return String(localized: "Export abgeschlossen.")
+        if result.wasCancelled {
+            return CoreLocalization.string("Export abgebrochen; fertige Dateien bleiben erhalten.")
+        }
+        if result.error != nil { return CoreLocalization.string("Export beendet; fertige Dateien bleiben erhalten.") }
+        return CoreLocalization.string("Export abgeschlossen.")
     }
 }
 
@@ -60,7 +62,9 @@ public struct AudioExportPreviewRows: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(selected ? Text("An") : Text("Aus"))
+                .accessibilityValue(
+                    selected ? Text(CoreLocalization.string("An")) : Text(CoreLocalization.string("Aus"))
+                )
                 #if os(macOS)
                     .help(item.fileName)
                 #endif
@@ -69,19 +73,19 @@ public struct AudioExportPreviewRows: View {
     }
 
     private func durationLabel(_ item: AudioExportItem) -> String {
-        guard item.hasValidDuration else { return String(localized: "Ungültige Dauer") }
+        guard item.hasValidDuration else { return CoreLocalization.string("Ungültige Dauer") }
         let source: String
         if controller.isUsingSlice {
-            source = String(localized: "A/B-Ausschnitt")
+            source = CoreLocalization.string("A/B-Ausschnitt")
         } else if item.usesManualDuration {
-            source = String(localized: "Manuelle Dauer")
+            source = CoreLocalization.string("Manuelle Dauer")
         } else {
             switch item.durationSource {
-            case .personal: source = String(localized: "Eigene Endzeit")
+            case .personal: source = CoreLocalization.string("Eigene Endzeit")
             case .database: source = "HVSC"
-            case .embedded: source = String(localized: "SID-Datei")
-            case .computed: source = String(localized: "Berechnet")
-            case .fallback: source = String(localized: "Fallback")
+            case .embedded: source = CoreLocalization.string("SID-Datei")
+            case .computed: source = CoreLocalization.string("Berechnet")
+            case .fallback: source = "Fallback"
             }
         }
         return "\(item.durationDescription) · \(source) · \(item.channels == 2 ? "Stereo" : "Mono")"
@@ -96,9 +100,9 @@ public enum AudioExportMixChoice: Int, CaseIterable, Identifiable {
     @MainActor
     public var label: some View {
         switch self {
-        case .full: Text("Gesamter Mix")
-        case .current: Text("Aktueller Abhörmix")
-        case .channel: Text("Einzelner Kanal")
+        case .full: Text(CoreLocalization.string("Gesamter Mix"))
+        case .current: Text(CoreLocalization.string("Aktueller Abhörmix"))
+        case .channel: Text(CoreLocalization.string("Einzelner Kanal"))
         }
     }
 

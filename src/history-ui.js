@@ -1,3 +1,4 @@
+const { t, webLocale, webProblem, webStorageProblem } = require('./localization.js');
 const accessibility = require('./accessibility.js');
 const application = require('./app.js');
 const audioAssets = require('./audio-assets');
@@ -41,7 +42,9 @@ function initializeWebHistory(storage, store = null) {
     if (
       webHistoryStore.readOnly ||
       !window.confirm(
-        'Clear all listening history and heard status? Bookmarks, notes and music files are kept.'
+        t(
+          'Clear all listening history and heard status? Bookmarks, notes and music files are kept.'
+        )
       )
     )
       return;
@@ -105,7 +108,7 @@ function initializeWebHistory(storage, store = null) {
         doc
       );
     } catch (_) {
-      application.showError('Personal data is too large or invalid. Existing data is kept.');
+      application.showError(t('Personal data is too large or invalid. Existing data is kept.'));
       return;
     }
     webHistoryStore.document = doc;
@@ -121,9 +124,9 @@ function initializeWebHistory(storage, store = null) {
 function saveWebHistory() {
   if (!webHistoryStore || collectionView.webCollectionBusy) return Promise.resolve(false);
   const saved = webHistoryStore.save();
-  application.$('history-status').textContent = webHistoryStore.error || '';
+  application.$('history-status').textContent = webStorageProblem(webHistoryStore.error);
   return Promise.resolve(saved).then((result) => {
-    application.$('history-status').textContent = webHistoryStore.error || '';
+    application.$('history-status').textContent = webStorageProblem(webHistoryStore.error);
     return result;
   });
 }
@@ -141,7 +144,7 @@ function observeWebHistory(
     title:
       application.metaTitle.textContent ||
       application.trackList[application.currentIdx]?.name ||
-      'Untitled',
+      '',
     position: Math.max(0, application.lastVisuals.playtime || 0),
     playing,
     uptime,
@@ -179,7 +182,7 @@ function openWebHistoryEditor(kind, note = null) {
     position: application.lastVisuals.playtime || 0,
   };
   application.$('history-editor-title').textContent =
-    kind === 'bookmark' ? 'Bookmark' : 'Personal note';
+    kind === 'bookmark' ? t('Bookmark') : t('Personal note');
   application.$('history-editor-reference').textContent =
     libraryView.webCatalogEntry(reference.trackID)?.path || reference.path || reference.trackID;
   application.$('history-note-scope-label').hidden = kind !== 'note' || !!note;
@@ -203,7 +206,7 @@ function openWebHistoryEditor(kind, note = null) {
 async function playWebHistoryReference(reference, position) {
   if (!Number.isFinite(position) || position < 0 || position > 1200) {
     application.showError(
-      'Position jumps are supported up to 20:00 min. Your saved position is kept.'
+      t('Position jumps are supported up to 20:00 min. Your saved position is kept.')
     );
     return;
   }
@@ -218,8 +221,8 @@ async function playWebHistoryReference(reference, position) {
   if (matches.length !== 1) {
     application.showError(
       matches.length
-        ? 'Several files have this content. Select the intended file in Music.'
-        : 'This file is unavailable. Select its file or folder again.'
+        ? t('Several files have this content. Select the intended file in Music.')
+        : t('This file is unavailable. Select its file or folder again.')
     );
     return;
   }
@@ -245,7 +248,7 @@ async function playWebHistoryReference(reference, position) {
       application.setPlayingUI(application.player.playing);
   } catch (error) {
     if (generation === application.trackLoadGeneration)
-      application.showError(error.message || String(error));
+      application.showError(webProblem(error, 'Could not start playback.'));
   }
   libraryView.persistWebListening();
   libraryView.renderListeningUI();
@@ -259,7 +262,7 @@ function renderWebHistory() {
     application.$(id).disabled = readonly || application.currentIdx < 0;
   application.$('clear-history').disabled =
     readonly || !(doc.heard.length || doc.heardMD5s?.length);
-  application.$('history-status').textContent = webHistoryStore.error || '';
+  application.$('history-status').textContent = webStorageProblem(webHistoryStore.error);
   libraryView.listeningUI.offset = Math.min(
     libraryView.listeningUI.offset,
     Math.max(
@@ -276,7 +279,8 @@ function renderWebHistory() {
     const row = document.createElement('div');
     row.className = 'history-entry';
     const title = document.createElement('strong');
-    title.textContent = item.title || item.name || 'Personal note';
+    title.textContent =
+      item.title || item.name || t(section === 'events' ? 'Untitled' : 'Personal note');
     row.appendChild(title);
     const detail = document.createElement('small');
     detail.textContent =
@@ -284,12 +288,15 @@ function renderWebHistory() {
         item.reference.path ||
         item.reference.trackID) +
       (item.reference.subtune == null
-        ? ' · whole file'
-        : ` · subtune ${item.reference.subtune + 1}`);
+        ? t(' · whole file')
+        : t(' · Subtune {index}', { index: item.reference.subtune + 1 }));
     row.appendChild(detail);
     if (section === 'events') {
       const time = document.createElement('small');
-      time.textContent = `${new Date(item.lastHeardAt).toLocaleString()} · ${application.fmtTime(item.heardSeconds)} heard`;
+      time.textContent = t('{date} · {time} heard', {
+        date: new Date(item.lastHeardAt).toLocaleString(webLocale),
+        time: application.fmtTime(item.heardSeconds),
+      });
       row.appendChild(time);
     }
     if (section === 'notes') {
@@ -297,19 +304,19 @@ function renderWebHistory() {
       note.textContent = item.text;
       row.appendChild(note);
       row.appendChild(
-        libraryView.webButton('Edit note', () => openWebHistoryEditor('note', item), readonly)
+        libraryView.webButton(t('Edit note'), () => openWebHistoryEditor('note', item), readonly)
       );
     }
     const actions = document.createElement('div');
     actions.className = 'tool-row';
     actions.appendChild(
-      libraryView.webButton('From start', () => playWebHistoryReference(item.reference, 0))
+      libraryView.webButton(t('From start'), () => playWebHistoryReference(item.reference, 0))
     );
     const position = item.lastPosition ?? item.position;
     if (position != null)
       actions.appendChild(
         libraryView.webButton(
-          `At ${application.fmtTime(position)}`,
+          t('At {time}', { time: application.fmtTime(position) }),
           () => playWebHistoryReference(item.reference, position),
           position > 1200
         )
@@ -317,13 +324,13 @@ function renderWebHistory() {
     row.appendChild(actions);
     if (position > 1200) {
       const limit = document.createElement('small');
-      limit.textContent = 'Position jumps are supported up to 20:00 min.';
+      limit.textContent = t('Position jumps are supported up to 20:00 min.');
       row.appendChild(limit);
     }
     if (section === 'bookmarks')
       row.appendChild(
         libraryView.webButton(
-          'Delete bookmark',
+          t('Delete bookmark'),
           () => {
             doc.bookmarks = doc.bookmarks.filter((b) => b.id !== item.id);
             saveWebHistory();
@@ -339,13 +346,13 @@ function renderWebHistory() {
     empty.className = 'history-entry';
     empty.textContent =
       section === 'events'
-        ? 'Nothing heard yet. Playback is recorded after ten seconds.'
-        : 'No saved entries yet. Add one from the current track.';
+        ? t('Nothing heard yet. Playback is recorded after ten seconds.')
+        : t('No saved entries yet. Add one from the current track.');
     application.trackListContainer.appendChild(empty);
   }
   application.$('entries-page').textContent = items.length
     ? `${libraryView.listeningUI.offset + 1}–${Math.min(items.length, libraryView.listeningUI.offset + libraryView.listeningUI.pageSize)} / ${items.length}`
-    : '0 entries';
+    : t('0 entries');
   application.$('entries-previous').disabled = libraryView.listeningUI.offset === 0;
   application.$('entries-next').disabled =
     libraryView.listeningUI.offset + libraryView.listeningUI.pageSize >= items.length;

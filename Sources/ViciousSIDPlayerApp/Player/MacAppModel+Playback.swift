@@ -155,12 +155,12 @@ extension MacAppModel {
             nextAllowedTransition = clockNow().advanced(by: .milliseconds(400))
             return true
         } catch PlaybackTrack.LoadError.invalidSubtune {
-            errorMessage = "Subtune \(subtune + 1) ist in \(track.name) nicht vorhanden."
+            errorMessage = CoreLocalization.format("Subtune %@ ist in %@ nicht vorhanden.", subtune + 1, track.name)
             return false
         } catch {
             loadLog.error(
                 "loadTrack[\(index, privacy: .public)] Parser-Fehler: \(error.localizedDescription, privacy: .private)")
-            errorMessage = "Parser-Fehler: \(error.localizedDescription)"
+            errorMessage = CoreLocalization.format("Parser-Fehler: %@", error.localizedDescription)
             return false
         }
     }

@@ -74,11 +74,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             var terminate = saved
             if !saved {
                 let alert = NSAlert()
-                alert.messageText = "Persönliche Daten konnten nicht gesichert werden."
+                alert.messageText = CoreLocalization.string("Persönliche Daten konnten nicht gesichert werden.")
                 alert.informativeText =
-                    "Die vorhandenen Dateien bleiben erhalten. Beim Beenden können die letzten Änderungen an Hörlisten, Verlauf, Lesezeichen, Notizen oder persönlichen Endzeiten verloren gehen."
-                alert.addButton(withTitle: "Zurück zur App")
-                alert.addButton(withTitle: "Trotzdem beenden")
+                    CoreLocalization.string(
+                        "Die vorhandenen Dateien bleiben erhalten. Beim Beenden können die letzten Änderungen an Hörlisten, Verlauf, Lesezeichen, Notizen oder persönlichen Endzeiten verloren gehen."
+                    )
+                alert.addButton(withTitle: CoreLocalization.string("Zurück zur App"))
+                alert.addButton(withTitle: CoreLocalization.string("Trotzdem beenden"))
                 terminate = alert.runModal() == .alertSecondButtonReturn
             }
             self.isTerminating = false
@@ -95,6 +97,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
+enum PlayerMain {
+    @MainActor static func main() {
+        // AppKit würde bei „Französisch, Deutsch“ die zweite Sprache für
+        // Standardmenüs wählen. Vor SwiftUI nur für diesen Prozess festlegen.
+        let defaults = UserDefaults.standard
+        var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments["AppleLanguages"] = [CoreLocalization.languageCode]
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        ViciousSIDPlayerApp.main()
+    }
+}
+
 struct ViciousSIDPlayerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var updates = UpdateController()
@@ -105,16 +119,19 @@ struct ViciousSIDPlayerApp: App {
         // -> mehrere SIDs spielten gleichzeitig. Window verhindert das.
         Window("Vicious SID Player", id: "main") {
             MainView()
+                .environment(\.locale, CoreLocalization.locale)
         }
         .commands {
             #if os(macOS)
                 // Standard-"Über"-Eintrag ersetzen, damit Autor und Lizenz erscheinen.
                 CommandGroup(replacing: .appInfo) {
-                    Button("Über Vicious SID Player") {
+                    Button(CoreLocalization.string("Über Vicious SID Player")) {
                         let credits = NSAttributedString(
-                            string: "Entwickelt von Daniel Müller.\n\n"
-                                + "SID-/6502-Emulation portiert aus jsSID 0.9.1 von Hermit (Mihály Horváth).\n\n"
-                                + "Lizenz: WTFPL (Do What The Fuck You Want To Public License).\n",
+                            string: CoreLocalization.string("Entwickelt von Daniel Müller.\n\n")
+                                + CoreLocalization.string(
+                                    "SID-/6502-Emulation portiert aus jsSID 0.9.1 von Hermit (Mihály Horváth).\n\n")
+                                + CoreLocalization.string(
+                                    "Lizenz: WTFPL (Do What The Fuck You Want To Public License).\n"),
                             attributes: [
                                 .font: NSFont.systemFont(ofSize: 11),
                                 .foregroundColor: NSColor.labelColor,
@@ -125,14 +142,14 @@ struct ViciousSIDPlayerApp: App {
                 }
 
                 CommandGroup(after: .appInfo) {
-                    Button("Nach Updates suchen…") {
+                    Button(CoreLocalization.string("Nach Updates suchen…")) {
                         updates.checkForUpdates()
                     }
                     .disabled(!updates.canCheckForUpdates)
                 }
 
-                CommandMenu("Sammlung") {
-                    Button("Titel suchen") {
+                CommandMenu(CoreLocalization.string("Sammlung")) {
+                    Button(CoreLocalization.string("Titel suchen")) {
                         NotificationCenter.default.post(name: NSNotification.Name("menuSearchLibrary"), object: nil)
                     }
                     .keyboardShortcut("f", modifiers: .command)
@@ -146,37 +163,37 @@ struct ViciousSIDPlayerApp: App {
                     }
                 }
 
-                CommandMenu("Wiedergabe") {
-                    Button("Abspielen / Stoppen") {
+                CommandMenu(CoreLocalization.string("Wiedergabe")) {
+                    Button(CoreLocalization.string("Abspielen / Stoppen")) {
                         NotificationCenter.default.post(name: NSNotification.Name("menuPlayStop"), object: nil)
                     }
                     .keyboardShortcut("p", modifiers: .command)
 
-                    Button("Nächster Titel") {
+                    Button(CoreLocalization.string("Nächster Titel")) {
                         NotificationCenter.default.post(name: NSNotification.Name("menuNextTrack"), object: nil)
                     }
                     .keyboardShortcut(.rightArrow, modifiers: .command)
 
-                    Button("Vorheriger Titel") {
+                    Button(CoreLocalization.string("Vorheriger Titel")) {
                         NotificationCenter.default.post(name: NSNotification.Name("menuPrevTrack"), object: nil)
                     }
                     .keyboardShortcut(.leftArrow, modifiers: .command)
 
                     Divider()
 
-                    Button("Audio exportieren…") {
+                    Button(CoreLocalization.string("Audio exportieren…")) {
                         NotificationCenter.default.post(name: NSNotification.Name("menuExportAudio"), object: nil)
                     }
                     .keyboardShortcut("e", modifiers: .command)
 
                     Divider()
 
-                    Button("Mini-Player") {
+                    Button(CoreLocalization.string("Mini-Player")) {
                         NotificationCenter.default.post(name: NSNotification.Name("menuToggleMiniPlayer"), object: nil)
                     }
                     .keyboardShortcut("m", modifiers: [.command, .option])
 
-                    Button("Design umschalten") {
+                    Button(CoreLocalization.string("Design umschalten")) {
                         NotificationCenter.default.post(name: NSNotification.Name("menuToggleTheme"), object: nil)
                     }
                     .keyboardShortcut("t", modifiers: .command)
@@ -188,6 +205,7 @@ struct ViciousSIDPlayerApp: App {
         // Aktuell nur der konfigurierbare Autoplay-Ordner (siehe SettingsView).
         Settings {
             SettingsView()
+                .environment(\.locale, CoreLocalization.locale)
         }
     }
 }

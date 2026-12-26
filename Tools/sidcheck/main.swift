@@ -10,7 +10,7 @@ import ViciousSIDPlayerCore
 //    ein Crash den Sweep nicht abreisst. Mit SWIFT_BACKTRACE=enable=yes druckt die
 //    Swift-Runtime beim Trap einen symbolisierten Backtrace nach stderr (Dateizeile).
 //
-//    Aufruf: sidcheck <file.sid> [samplesProSubtune] [maxSubtunes]
+//    Aufruf: sidcheck <datei.sid> [samplesProSubtune] [maxSubtunes]
 //      exit 0  = sauber durchgelaufen ODER sauberer Parser-Fehler (kein Crash)
 //      Trap    = Prozess stirbt mit Signal/Fatal-Error (genau das suchen wir)
 //
@@ -19,7 +19,7 @@ import ViciousSIDPlayerCore
 //    SID-Zustand (Frequenz, Gate, Waveform, Pulsbreite, Huellkurve je Stimme) als
 //    JSON exportieren — z.B. fuer Noten-/Sound-Parameter-Analysen.
 //
-//    Aufruf: sidcheck <file.sid> --dump <out.json> [dauerSekunden]   (Default: 15)
+//    Aufruf: sidcheck <datei.sid> --dump <ausgabe.json> [dauerSekunden]   (Default: 15)
 //      exit 0  = Dump geschrieben
 //      exit 1  = Fehler (anders als im Crash-Sweep zaehlt hier jeder Fehler,
 //                weil der Aufrufer ein Ergebnis-File erwartet)
@@ -28,7 +28,7 @@ import ViciousSIDPlayerCore
 //    Zweck: einen Subtune schneller als Echtzeit als WAV-Datei rendern
 //    (16-bit PCM mono, 44,1 kHz) — headless/skriptbar, siehe WavRenderer (Core).
 //
-//    Aufruf: sidcheck <file.sid> --wav <out.wav> [dauerSekunden] [subtune]
+//    Aufruf: sidcheck <datei.sid> --wav <ausgabe.wav> [dauerSekunden] [subtune]
 //            (Defaults: 180 s, Subtune 0; Subtune 0-basiert)
 //      exit 0  = WAV geschrieben
 //      exit 1  = Fehler
@@ -50,14 +50,20 @@ struct SidFrame: Codable {
     let ch3: ChannelFrame
 }
 
-let usage =
-    "usage: sidcheck <file.sid> [samples] [maxSubtunes]\n"
-    + "       sidcheck <file.sid> --dump <out.json> [dauerSekunden]\n"
-    + "       sidcheck <file.sid> --wav <out.wav> [dauerSekunden] [subtune]\n"
+let usage = CoreLocalization.string(
+    """
+    Aufruf: sidcheck <datei.sid> [samples] [maxSubtunes]
+            sidcheck <datei.sid> --dump <ausgabe.json> [dauerSekunden]
+            sidcheck <datei.sid> --wav <ausgabe.wav> [dauerSekunden] [subtune]
+    """)
+
+func note(_ message: String) {
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+}
 
 let args = CommandLine.arguments
 guard args.count >= 2 else {
-    FileHandle.standardError.write(Data(usage.utf8))
+    note(usage)
     exit(2)
 }
 let path = args[1]
@@ -70,13 +76,13 @@ var dumpPath: String? = nil
 var dumpDuration = 15.0
 if dumpMode {
     guard args.count >= 4 else {
-        FileHandle.standardError.write(Data(usage.utf8))
+        note(usage)
         exit(2)
     }
     dumpPath = args[3]
     if args.count >= 5 { dumpDuration = Double(args[4]) ?? .nan }
     guard (try? WavRenderer.frameCount(seconds: dumpDuration, sampleRate: 44100)) != nil else {
-        FileHandle.standardError.write(Data("Ungueltige Dump-Dauer (0 < Sekunden <= 3600).\n".utf8))
+        note(CoreLocalization.string("Ungültige Dump-Dauer (0 < Sekunden <= 3600)."))
         exit(2)
     }
 }
@@ -87,7 +93,7 @@ var wavDuration = 180.0
 var wavSubtune = 0
 if wavMode {
     guard args.count >= 4 else {
-        FileHandle.standardError.write(Data(usage.utf8))
+        note(usage)
         exit(2)
     }
     wavPath = args[3]
@@ -100,7 +106,7 @@ let samples = (!dumpMode && !wavMode && args.count >= 3) ? (Int(args[2]) ?? 2205
 let maxSubtunes = (!dumpMode && !wavMode && args.count >= 4) ? (Int(args[3]) ?? 32) : 32
 
 guard samples >= 0, maxSubtunes >= 0 else {
-    FileHandle.standardError.write(Data("Sample- und Subtune-Anzahl muessen >= 0 sein.\n".utf8))
+    note(CoreLocalization.string("Sample- und Subtune-Anzahl müssen >= 0 sein."))
     exit(2)
 }
 
@@ -113,7 +119,9 @@ do {
             sidFile: sid, subtune: wavSubtune, seconds: wavDuration,
             to: URL(fileURLWithPath: wavPath!))
         print(
-            "WAV-Export von '\(sid.metadata.title)' (Subtune \(wavSubtune), \(Int(wavDuration)) s) nach '\(wavPath!)' geschrieben."
+            CoreLocalization.format(
+                "WAV-Export von '%@' (Subtune %@, %@ s) nach '%@' geschrieben.",
+                sid.metadata.title, wavSubtune, Int(wavDuration), wavPath!)
         )
         exit(0)
     }
@@ -157,7 +165,10 @@ do {
         encoder.outputFormatting = .prettyPrinted
         let jsonData = try encoder.encode(frames)
         try jsonData.write(to: URL(fileURLWithPath: dumpPath!))
-        print("SID-Register-Dump von '\(sid.metadata.title)' nach '\(dumpPath!)' geschrieben (\(frames.count) Frames).")
+        print(
+            CoreLocalization.format(
+                "SID-Register-Dump von '%@' nach '%@' geschrieben (%@ Frames).",
+                sid.metadata.title, dumpPath!, frames.count))
         exit(0)
     }
 
@@ -173,7 +184,7 @@ do {
 } catch {
     if dumpMode || wavMode {
         // Im Dump-/WAV-Modus erwartet der Aufrufer eine Ausgabedatei — Fehler melden.
-        FileHandle.standardError.write(Data("Fehler: \(error)\n".utf8))
+        note(CoreLocalization.format("Fehler: %@", error.localizedDescription))
         exit(1)
     }
     // Ein abgefangener Parser-Fehler ist KEIN Crash — die App behandelt solche

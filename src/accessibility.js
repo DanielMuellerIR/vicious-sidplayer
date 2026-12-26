@@ -1,3 +1,4 @@
+const { t } = require('./localization.js');
 const application = require('./app.js');
 
 const webDialogFocus = new WeakMap();
@@ -58,7 +59,11 @@ function readableWebTime(seconds) {
   const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
   const minutes = Math.floor(total / 60),
     remainder = total % 60;
-  return `${minutes} minute${minutes === 1 ? '' : 's'}, ${remainder} second${remainder === 1 ? '' : 's'}`;
+  const timeMinutes = t(minutes === 1 ? '{count} minute' : '{count} minutes', { count: minutes });
+  const timeSeconds = t(remainder === 1 ? '{count} second' : '{count} seconds', {
+    count: remainder,
+  });
+  return `${timeMinutes}, ${timeSeconds}`;
 }
 
 function refreshWebMediaAccessibility() {
@@ -66,11 +71,14 @@ function refreshWebMediaAccessibility() {
   const values = [
     [
       application.positionScrubber,
-      `${readableWebTime(Number(application.positionScrubber.value))} of ${readableWebTime(application.currentWebDuration())}`,
+      t('{position} of {duration}', {
+        position: readableWebTime(Number(application.positionScrubber.value)),
+        duration: readableWebTime(application.currentWebDuration()),
+      }),
     ],
     [
       application.volumeSlider,
-      `${Math.round(Number(application.volumeSlider.value) * 100)} percent`,
+      t('{volume} percent', { volume: Math.round(Number(application.volumeSlider.value) * 100) }),
     ],
   ];
   for (const [element, value] of values) {

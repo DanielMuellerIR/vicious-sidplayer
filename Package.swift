@@ -149,7 +149,7 @@ var targets: [Target] = [
 
 let package = Package(
     name: "ViciousSIDPlayer",
-    defaultLocalization: "de",
+    defaultLocalization: "en",
     platforms: [
         .macOS(.v13),
         // iOS-Minimum der iPhone-App (siehe ios/). Nur der Core wird fuer iOS

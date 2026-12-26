@@ -2,6 +2,7 @@
 Type=Application
 Name=Vicious SID Player
 GenericName=SID Music Player
+GenericName[de]=SID-Musikplayer
 Comment=Play Commodore 64 SID tunes
 Comment[de]=Commodore-64-SID-Musik abspielen
 Exec=vicious-sid %f

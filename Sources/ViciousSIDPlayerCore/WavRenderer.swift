@@ -25,13 +25,15 @@ public enum WavRenderer {
         case cannotCreateTemporaryFile
         public var errorDescription: String? {
             switch self {
-            case .invalidDuration: return "Ungültige Dauer für den WAV-Export."
-            case .invalidSampleRate: return "Ungültige Sample-Rate für den WAV-Export."
-            case .invalidFadeOut: return "Ungültiger Fadeout für den WAV-Export."
-            case .invalidStart: return "Ungültige Startposition für den WAV-Export."
-            case .invalidMix: return "Ungültige Stimmenauswahl für den WAV-Export."
-            case .fileTooLarge: return "Die WAV-Datei überschreitet die Größenbegrenzung des RIFF-Formats."
-            case .cannotCreateTemporaryFile: return "Temporäre WAV-Datei konnte nicht angelegt werden."
+            case .invalidDuration: return CoreLocalization.string("Ungültige Dauer für den WAV-Export.")
+            case .invalidSampleRate: return CoreLocalization.string("Ungültige Sample-Rate für den WAV-Export.")
+            case .invalidFadeOut: return CoreLocalization.string("Ungültiger Fadeout für den WAV-Export.")
+            case .invalidStart: return CoreLocalization.string("Ungültige Startposition für den WAV-Export.")
+            case .invalidMix: return CoreLocalization.string("Ungültige Stimmenauswahl für den WAV-Export.")
+            case .fileTooLarge:
+                return CoreLocalization.string("Die WAV-Datei überschreitet die Größenbegrenzung des RIFF-Formats.")
+            case .cannotCreateTemporaryFile:
+                return CoreLocalization.string("Temporäre WAV-Datei konnte nicht angelegt werden.")
             }
         }
     }

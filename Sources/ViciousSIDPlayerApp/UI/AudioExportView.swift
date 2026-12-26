@@ -32,9 +32,9 @@ struct AudioExportView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Audio exportieren").font(.title2.weight(.semibold))
+                Text(CoreLocalization.string("Audio exportieren")).font(.title2.weight(.semibold))
                 Spacer()
-                Button("Schließen") { dismiss() }.disabled(controller.isWorking)
+                Button(CoreLocalization.string("Schließen")) { dismiss() }.disabled(controller.isWorking)
             }
             if controller.state != .finished {
                 configuration
@@ -47,18 +47,20 @@ struct AudioExportView: View {
                     Text(verbatim: "\(progress.completedFiles)/\(progress.totalFiles) · \(progress.fileName)")
                         .font(.caption).lineLimit(2)
                 }
-                Button("Abbrechen") { controller.cancel() }.disabled(controller.state == .cancelling)
+                Button(CoreLocalization.string("Abbrechen")) { controller.cancel() }.disabled(
+                    controller.state == .cancelling)
                 Spacer(minLength: 0)
             } else if let result = controller.result {
                 resultView(result)
             } else if controller.state == .ready {
                 preview
                 HStack {
-                    Text("Ausgewählt: \(controller.selectedIDs.count)").foregroundStyle(.secondary)
+                    Text(CoreLocalization.format("Ausgewählt: %@", controller.selectedIDs.count)).foregroundStyle(
+                        .secondary)
                     Text(AudioExportPresentationText.size(for: controller, quality: aacQuality)).foregroundStyle(
                         .secondary)
                     Spacer()
-                    Button("Exportieren …") { export() }
+                    Button(CoreLocalization.string("Exportieren …")) { export() }
                         .keyboardShortcut(.defaultAction)
                         .disabled(!controller.canExport || missingChannel)
                 }
@@ -88,52 +90,62 @@ struct AudioExportView: View {
                     ForEach(AudioExportFormat.allCases) { Text(verbatim: $0.displayName).tag($0) }
                 }
                 if controller.format == .m4a {
-                    Picker("Bitrate", selection: $aacQuality) {
+                    Picker(CoreLocalization.string("Bitrate"), selection: $aacQuality) {
                         ForEach(AACExportQuality.allCases) { Text(verbatim: $0.displayName).tag($0) }
                     }.frame(width: 220)
                 }
             }
             Text(controller.format.description).font(.caption).foregroundStyle(.secondary)
             if controller.format != .wav {
-                Text("Metadaten: SID-Titel, Autor, SID-Info und Subtune.").font(.caption).foregroundStyle(.secondary)
+                Text(CoreLocalization.string("Metadaten: SID-Titel, Autor, SID-Info und Subtune.")).font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            Picker("Auswahl", selection: $choiceID) {
+            Picker(CoreLocalization.string("Auswahl"), selection: $choiceID) {
                 ForEach(presentation.choices) { choice in Text(choice.title).tag(choice.id) }
             }
             Picker("Mix", selection: $mixMode) {
                 ForEach(AudioExportMixChoice.allCases) { choice in choice.label.tag(choice) }
             }
             if mixMode == .channel {
-                Picker("Kanal", selection: $channel) {
+                Picker(CoreLocalization.string("Kanal"), selection: $channel) {
                     ForEach(0..<9, id: \.self) { channel in
                         Text(verbatim: "SID \(channel / 3 + 1) · V\(channel % 3 + 1)").tag(channel)
                     }
                 }
             }
-            Toggle("SID-Filter", isOn: $filterEnabled)
-            Text("Getrennte Kanaldateien lassen sich wegen Rundung und Clipping nicht bitgenau addieren.")
-                .font(.caption).foregroundStyle(.secondary)
-            if missingChannel { Text("Der gewählte Kanal fehlt in mindestens einer Datei.").foregroundStyle(.red) }
+            Toggle(CoreLocalization.string("SID-Filter"), isOn: $filterEnabled)
+            Text(
+                CoreLocalization.string(
+                    "Getrennte Kanaldateien lassen sich wegen Rundung und Clipping nicht bitgenau addieren.")
+            )
+            .font(.caption).foregroundStyle(.secondary)
+            if missingChannel {
+                Text(CoreLocalization.string("Der gewählte Kanal fehlt in mindestens einer Datei.")).foregroundStyle(
+                    .red)
+            }
             HStack {
-                TextField("Automatische Dauer oder Sekunden / m:ss", text: $durationText)
+                TextField(CoreLocalization.string("Automatische Dauer oder Sekunden / m:ss"), text: $durationText)
                     .onSubmit { controller.setDuration(durationText) }
-                Button("Dauer übernehmen") { controller.setDuration(durationText) }
+                Button(CoreLocalization.string("Dauer übernehmen")) { controller.setDuration(durationText) }
             }
             Text(
-                "Leer lassen für eigene Endzeit → HVSC → SID-Datei → Cache → 6-Minuten-Fallback. Eine manuelle Dauer gilt für alle Einträge."
+                CoreLocalization.string(
+                    "Leer lassen für eigene Endzeit → HVSC → SID-Datei → Cache → 6-Minuten-Fallback. Eine manuelle Dauer gilt für alle Einträge."
+                )
             )
             .font(.caption).foregroundStyle(.secondary)
             Toggle(
-                "A/B-Ausschnitt exportieren",
+                CoreLocalization.string("A/B-Ausschnitt exportieren"),
                 isOn: Binding(
                     get: { controller.isUsingSlice },
                     set: { controller.setSlice($0 ? choice?.slice : nil) })
             )
             .disabled(choice?.slice == nil || controller.state != .ready)
             HStack {
-                Button("Zielordner wählen …") { chooseDirectory() }
+                Button(CoreLocalization.string("Zielordner wählen …")) { chooseDirectory() }
                 Text(
-                    directory?.path ?? String(localized: "Einzelziel über Save-Panel, mehrere Dateien über Zielordner.")
+                    directory?.path
+                        ?? CoreLocalization.string("Einzelziel über Save-Panel, mehrere Dateien über Zielordner.")
                 )
                 .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
@@ -148,10 +160,10 @@ struct AudioExportView: View {
     private var preview: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Exportvorschau").font(.headline)
+                Text(CoreLocalization.string("Exportvorschau")).font(.headline)
                 Spacer()
-                Button("Alle") { controller.selectAll(true) }
-                Button("Keine") { controller.selectAll(false) }
+                Button(CoreLocalization.string("Alle")) { controller.selectAll(true) }
+                Button(CoreLocalization.string("Keine")) { controller.selectAll(false) }
             }
             ScrollView {
                 AudioExportPreviewRows(controller: controller, fileNameLines: 1, rowSpacing: 4)
@@ -161,14 +173,16 @@ struct AudioExportView: View {
 
     @ViewBuilder private func resultView(_ result: AudioExportResult) -> some View {
         Text(AudioExportPresentationText.result(for: result)).font(.headline)
-        Text("Fertige Dateien: \(result.files.count)")
+        Text(CoreLocalization.format("Fertige Dateien: %@", result.files.count))
         ScrollView {
             LazyVStack(alignment: .leading) {
                 ForEach(result.files, id: \.self) { Text($0.lastPathComponent).textSelection(.enabled) }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
         if !result.files.isEmpty {
-            Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting(result.files) }
+            Button(CoreLocalization.string("Im Finder zeigen")) {
+                NSWorkspace.shared.activateFileViewerSelecting(result.files)
+            }
         }
     }
 
@@ -177,7 +191,7 @@ struct AudioExportView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = String(localized: "Auswählen")
+        panel.prompt = CoreLocalization.string("Auswählen")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         directory = url
         controller.renameForDirectory(url)

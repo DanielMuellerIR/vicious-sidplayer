@@ -219,7 +219,7 @@ public final class ListeningLibraryController: ObservableObject {
         } else {
             document.lists.append(
                 SavedListeningList(
-                    libraryID: activeLibraryID, name: "Lieblings-Subtunes",
+                    libraryID: activeLibraryID, name: SavedListeningList.defaultSubtuneFavoritesName,
                     entries: [ListeningEntry(trackID: trackID, subtune: subtune)], kind: .subtuneFavorites))
         }
         saveSoon()

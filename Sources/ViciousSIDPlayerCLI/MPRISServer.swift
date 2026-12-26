@@ -1,6 +1,7 @@
 #if os(Linux)
     import Foundation
     import CDBus
+    import ViciousSIDPlayerCore
 
     private let busPollTimeoutMilliseconds: Int32 = 100
 
@@ -17,11 +18,11 @@
         var errorDescription: String? {
             switch self {
             case .noSessionBus(let detail):
-                return "kein D-Bus-Session-Bus erreichbar: \(detail)"
+                return CoreLocalization.format("kein D-Bus-Session-Bus erreichbar: %@", detail)
             case .nameUnavailable(let detail):
-                return "Bus-Name \(MPRIS.busName) nicht verfügbar: \(detail)"
+                return CoreLocalization.format("Bus-Name %@ nicht verfügbar: %@", MPRIS.busName, detail)
             case .registrationFailed(let detail):
-                return "Objektpfad \(MPRIS.objectPath) nicht registrierbar: \(detail)"
+                return CoreLocalization.format("Objektpfad %@ nicht registrierbar: %@", MPRIS.objectPath, detail)
             }
         }
     }
@@ -134,7 +135,7 @@
                 // jemand damit rechnet.
                 _ = dbus_bus_release_name(connection, MPRIS.busName, nil)
                 MPRISServer.discard(connection)
-                throw MPRISError.nameUnavailable("ein anderer Player hält ihn bereits")
+                throw MPRISError.nameUnavailable(CoreLocalization.string("ein anderer Player hält ihn bereits"))
             }
 
             // --- Objekt anbieten ---------------------------------------------------
@@ -180,7 +181,7 @@
             else {
                 _ = dbus_bus_release_name(connection, MPRIS.busName, nil)
                 MPRISServer.discard(connection)
-                throw MPRISError.registrationFailed("Speicher erschöpft")
+                throw MPRISError.registrationFailed(CoreLocalization.string("Speicher erschöpft"))
             }
 
             cond.lock()
@@ -378,7 +379,7 @@
                 return replyError(
                     to: message, on: connection,
                     name: "org.freedesktop.DBus.Error.PropertyReadOnly",
-                    text: "Vicious SID Player hat keine schreibbaren Eigenschaften.")
+                    text: CoreLocalization.string("Vicious SID Player hat keine schreibbaren Eigenschaften."))
 
             // --- org.mpris.MediaPlayer2 -------------------------------------------
             case (MPRIS.rootInterface, "Quit"):
@@ -435,7 +436,7 @@
                 return replyError(
                     to: message, on: connection,
                     name: "org.freedesktop.DBus.Error.InvalidArgs",
-                    text: "Get erwartet zwei Strings.")
+                    text: CoreLocalization.string("Get erwartet zwei Strings."))
             }
             // Zum zweiten Argument weiterruecken.
             dbus_message_iter_next(&iter)
@@ -443,14 +444,14 @@
                 return replyError(
                     to: message, on: connection,
                     name: "org.freedesktop.DBus.Error.InvalidArgs",
-                    text: "Get erwartet zwei Strings.")
+                    text: CoreLocalization.string("Get erwartet zwei Strings."))
             }
 
             guard let value = properties.value(interface: interface, name: name) else {
                 return replyError(
                     to: message, on: connection,
                     name: "org.freedesktop.DBus.Error.UnknownProperty",
-                    text: "\(interface).\(name) gibt es hier nicht.")
+                    text: CoreLocalization.format("%@ hat keine Eigenschaft namens %@.", interface, name))
             }
 
             return reply(to: message, on: connection) { out in
@@ -470,7 +471,7 @@
                 return replyError(
                     to: message, on: connection,
                     name: "org.freedesktop.DBus.Error.InvalidArgs",
-                    text: "GetAll erwartet einen String.")
+                    text: CoreLocalization.string("GetAll erwartet einen String."))
             }
 
             // Ein unbekanntes Interface ist kein Fehler: Die Spezifikation sieht dafuer

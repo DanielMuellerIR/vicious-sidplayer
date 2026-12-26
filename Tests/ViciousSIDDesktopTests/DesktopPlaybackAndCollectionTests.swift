@@ -88,6 +88,14 @@ final class DesktopPlaybackAndCollectionTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: area) }
         let snapshot = engine.librarySnapshot()
         XCTAssertEqual(snapshot.visible, 2)
+        let row = try XCTUnwrap(snapshot.rows.first)
+        guard case let .track(id, name, _, _, _, _, _, detail) = row else {
+            return XCTFail("Expected a track row")
+        }
+        XCTAssertEqual(id, "A.sid")
+        XCTAssertEqual(name, "A")
+        let expectedAuthor = CoreLocalization.languageCode == "de" ? "Autor unbekannt" : "Unknown author"
+        XCTAssertEqual(detail, "\(name) · \(expectedAuthor)")
         _ = await engine.handle(.clear)
         _ = await engine.handle(.queueSelection)
         XCTAssertNil(engine.listening.queue?.current)

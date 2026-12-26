@@ -25,9 +25,9 @@ extension MacAppModel {
             // Den unlesbaren Ast konkret nennen: „Keine .sid Dateien gefunden"
             // waere hier die falsche Auskunft.
             if let blocked = unreadable.first {
-                self.errorMessage = "Keine .sid Dateien gefunden. Nicht lesbar: \(blocked)"
+                self.errorMessage = CoreLocalization.format("Keine .sid Dateien gefunden. Nicht lesbar: %@", blocked)
             } else {
-                self.errorMessage = "Keine .sid Dateien gefunden."
+                self.errorMessage = CoreLocalization.string("Keine .sid Dateien gefunden.")
             }
             return
         }
@@ -52,7 +52,7 @@ extension MacAppModel {
         // Den Teilscan erst nach der Titelauswahl melden, die den vorherigen
         // Fehlertext löscht. Ein Ladefehler hat Vorrang.
         if let blocked = unreadable.first, self.errorMessage == nil {
-            self.errorMessage = "Ein Ordner war nicht lesbar: \(blocked)"
+            self.errorMessage = CoreLocalization.format("Ein Ordner war nicht lesbar: %@", blocked)
         }
     }
 

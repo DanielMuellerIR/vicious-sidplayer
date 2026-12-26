@@ -125,10 +125,20 @@ public struct PersonalCollectionMergeResult: Sendable {
 public enum PersonalCollectionMerge {
     private static func listValue(_ list: SavedListeningList) -> String {
         let entries = list.entries.enumerated().map { index, entry in
-            let subtune = entry.subtune.map { "Subtune \($0 + 1)" } ?? "Dateieintrag"
+            let subtune = entry.subtune.map(ListeningEntry.subtuneLabel) ?? CoreLocalization.string("Dateieintrag")
             return "\(index + 1). \(entry.trackID) · \(subtune)"
         }
-        return (["\(list.name) · \(list.entries.count) Einträge"] + entries).joined(separator: "\n")
+        let count = list.entries.count
+        let heading = String(
+            format: CoreLocalization.string(count == 1 ? "%@ · %lld Eintrag" : "%@ · %lld Einträge"),
+            list.displayName, Int64(count))
+        return ([heading] + entries).joined(separator: "\n")
+    }
+
+    private static func heardValue(_ event: ListeningHistoryEvent) -> String {
+        String(
+            format: CoreLocalization.string("%@ · %@ gehört"),
+            event.reference.trackID, PlaytimeFormat.string(event.heardSeconds))
     }
 
     public static func preview(
@@ -221,7 +231,7 @@ public enum PersonalCollectionMerge {
                 if result.listening.lists[index] == mapped {
                     duplicates += 1
                 } else if useImport(
-                    "list:\(list.id)", list.name,
+                    "list:\(list.id)", mapped.displayName,
                     existing: listValue(result.listening.lists[index]), imported: listValue(mapped),
                     allowed: result.listening.lists[index].libraryID == libraryID
                         && result.listening.lists[index].kind == list.kind,
@@ -275,7 +285,7 @@ public enum PersonalCollectionMerge {
                     duplicates += 1
                 } else if useImport(
                     "note:\(ref.contentKey)",
-                    "\(ref.trackID) · \(ref.subtune.map { "Subtune \($0 + 1)" } ?? "ganze Datei")",
+                    "\(ref.trackID) · \(ref.subtune.map(ListeningEntry.subtuneLabel) ?? CoreLocalization.string("ganze Datei"))",
                     existing: notes[index].text, imported: note.text)
                 {
                     notes[index] = .init(
@@ -309,7 +319,8 @@ public enum PersonalCollectionMerge {
                 if old == end.seconds {
                     duplicates += 1
                 } else if useImport(
-                    "end:\(end.key)", "\(resolver.label(forMD5: end.md5)) · Subtune \(end.subtune + 1)",
+                    "end:\(end.key)",
+                    "\(resolver.label(forMD5: end.md5)) · \(ListeningEntry.subtuneLabel(end.subtune))",
                     existing: PlaybackDurationInput.text(old), imported: PlaybackDurationInput.text(end.seconds))
                 {
                     result.playback.endTimes[end.key] = end.seconds
@@ -344,8 +355,7 @@ public enum PersonalCollectionMerge {
                         updates += 1
                     } else if useImport(
                         "event:\(mapped.id)", mapped.title,
-                        existing: "\(old.reference.trackID) · \(PlaytimeFormat.string(old.heardSeconds)) gehört",
-                        imported: "\(mapped.reference.trackID) · \(PlaytimeFormat.string(mapped.heardSeconds)) gehört")
+                        existing: heardValue(old), imported: heardValue(mapped))
                     {
                         events[index] = mapped
                         updates += 1

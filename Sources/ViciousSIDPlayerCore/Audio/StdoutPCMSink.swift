@@ -101,7 +101,7 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
             condition.unlock()
             // Ein Sink ist Einweg (siehe Protokoll-Doku): laeuft er schon oder ist
             // er durch, wird nicht erneut gestartet, sondern ein neuer gebaut.
-            throw PCMSinkError.invalidState("StdoutPCMSink wurde bereits gestartet.")
+            throw PCMSinkError.invalidState(CoreLocalization.string("StdoutPCMSink wurde bereits gestartet."))
         }
         state = .running
         finished = false
@@ -275,7 +275,7 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
                     if errno == EINTR || errno == EAGAIN { continue }
                     return errno == EPIPE ? .outputClosed : .failed(String(cString: strerror(errno)))
                 }
-                if count == 0 { return .failed("Die Ausgabe nimmt keine Daten an.") }
+                if count == 0 { return .failed(CoreLocalization.string("Die Ausgabe nimmt keine Daten an.")) }
                 offset += count
             }
             return nil

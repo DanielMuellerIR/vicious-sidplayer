@@ -1,3 +1,4 @@
+const { t, webLocale } = require('./localization.js');
 class WebAnalysisMix {
   constructor() {
     this.channelMuted = Array(9).fill(false);
@@ -88,7 +89,10 @@ function sidPitch(register, clock, waveform, envelope) {
   const note = 69 + 12 * Math.log2(hertz / 440),
     midiNote = Math.round(note);
   if (midiNote < 0 || midiNote > 127) return null;
-  const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  const names =
+    webLocale === 'de'
+      ? ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'Ais', 'H']
+      : ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
   return {
     hertz,
     midiNote,
@@ -98,15 +102,15 @@ function sidPitch(register, clock, waveform, envelope) {
 }
 function sidRegisterLabel(offset) {
   if (offset < 21)
-    return `V${Math.floor(offset / 7) + 1} ${['FREQ LO', 'FREQ HI', 'PULSE LO', 'PULSE HI', 'CONTROL', 'ATTACK/DECAY', 'SUSTAIN/RELEASE'][offset % 7]}`;
+    return `V${Math.floor(offset / 7) + 1} ${[t('FREQ LO'), t('FREQ HI'), t('PULSE LO'), t('PULSE HI'), t('CONTROL'), t('ATTACK/DECAY'), t('SUSTAIN/RELEASE')][offset % 7]}`;
   return (
     {
-      21: 'CUTOFF LO',
-      22: 'CUTOFF HI',
-      23: 'RESONANCE/ROUTING',
-      24: 'MODE/VOLUME',
-      27: 'OSC3 (emulated)',
-      28: 'ENV3 (emulated)',
+      21: t('CUTOFF LO'),
+      22: t('CUTOFF HI'),
+      23: t('RESONANCE/ROUTING'),
+      24: t('MODE/VOLUME'),
+      27: t('OSC3 (emulated)'),
+      28: t('ENV3 (emulated)'),
     }[offset] || '—'
   );
 }

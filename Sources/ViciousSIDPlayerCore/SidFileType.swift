@@ -20,7 +20,7 @@ public enum SidFileType {
     public static let uti = "com.viben.sid-tune"
 
     /// Menschenlesbare Bezeichnung (identisch zur `UTTypeDescription`).
-    public static let localizedDescription = "Commodore 64 SID Tune"
+    public static let localizedDescription = CoreLocalization.string("SID-Musikstück für Commodore 64")
 
     /// Erkennt eine SID-Datei am Namen. Bewusst nur ueber die Endung und
     /// case-insensitiv: Sammlungen aus dem Netz mischen `.sid` und `.SID`, und

@@ -124,6 +124,7 @@ jobs:
           /tmp/vicious-update-tests/bin/pip install --only-binary=:all: cryptography==50.0.2 cffi==2.1.1 pycparser==3.12
           /tmp/vicious-update-tests/bin/python linux/tests/update_tests.py
           python3 linux/tests/install_tests.py
+          python3 linux/tests/localization_tests.py
 
       - name: CLI-Abbruch und ungueltige Dump-Dauer
         run: python3 Tests/cli-regressions.py .build/debug/vicious-sid .build/debug/sidcheck

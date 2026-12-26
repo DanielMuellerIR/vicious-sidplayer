@@ -35,11 +35,15 @@ public enum LibraryReset {
 
         public var errorDescription: String? {
             switch self {
-            case .outsideRoot(let name): return "Eintrag liegt außerhalb der Bibliothek: \(name)"
-            case .overlappingRoots: return "Musik- und Support-Ordner dürfen sich nicht überschneiden."
+            case .outsideRoot(let name):
+                return String(format: CoreLocalization.string("Eintrag liegt außerhalb der Bibliothek: %@"), name)
+            case .overlappingRoots:
+                return CoreLocalization.string("Musik- und Support-Ordner dürfen sich nicht überschneiden.")
             case .rollbackFailed(let paths):
-                return "Dateien konnten nicht an ihren ursprünglichen Ort zurückgelegt werden. Erhalten unter: "
-                    + paths.joined(separator: ", ")
+                return String(
+                    format: CoreLocalization.string(
+                        "Dateien konnten nicht an ihren ursprünglichen Ort zurückgelegt werden. Erhalten unter: %@"),
+                    paths.joined(separator: ", "))
             }
         }
     }

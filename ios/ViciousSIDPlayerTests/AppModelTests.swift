@@ -38,6 +38,21 @@ final class AppModelTests: XCTestCase {
     @MainActor
     private func makeModel() -> AppModel { AppModel(defaults: defaults, listeningFileURL: nil) }
 
+    @MainActor
+    func testMissingDatabaseStatusesAndImportErrorUseTheAppLanguage() {
+        let model = makeModel()
+        model.handleIncomingFile(at: URL(fileURLWithPath: "/Unknown.txt"))
+        if CoreLocalization.languageCode == "de" {
+            XCTAssertEqual(AppModel.missingSonglengthsStatus, "Keine Songlängen-Datenbank importiert")
+            XCTAssertEqual(AppModel.missingSTILStatus, "Keine STIL-Datei importiert")
+            XCTAssertEqual(model.errorMessage, "Unknown.txt ist keine SID-Datei.")
+        } else {
+            XCTAssertEqual(AppModel.missingSonglengthsStatus, "No tune-length database imported")
+            XCTAssertEqual(AppModel.missingSTILStatus, "No STIL file imported")
+            XCTAssertEqual(model.errorMessage, "Unknown.txt is not a SID file.")
+        }
+    }
+
     // MARK: - Titel-Anmerkungen (STIL)
 
     // Die Bruecke zwischen Titel-ID und Datenbank. Der Parser selbst steht im

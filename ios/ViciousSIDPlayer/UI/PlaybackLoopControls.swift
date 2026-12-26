@@ -4,7 +4,9 @@ import ViciousSIDPlayerCore
 struct PlaybackLoopControls: View {
     @ObservedObject var coordinator: ViciousCoordinator
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private func time(_ value: Double?) -> String { value.map { String(format: "%.2f s", $0) } ?? "—" }
+    private func time(_ value: Double?) -> String {
+        value.map { $0.formatted(.number.precision(.fractionLength(2)).locale(AppLocalization.locale)) + " s" } ?? "—"
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             controlsLayout {

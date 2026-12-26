@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 from vicious_sid.bridge import Engine
 from vicious_sid.window import PlayerWindow
 from vicious_sid.dialogs import SettingsDialog
+from vicious_sid.localization import LANGUAGE
 from fixtures import write_sid
 
 parser = argparse.ArgumentParser()
@@ -68,10 +69,12 @@ with tempfile.TemporaryDirectory(prefix="vicious-update-gui-") as temporary:
     try:
         wait(lambda: window.state.get("state") == "Playing", "Autoplay")
         window.change_setting("automaticUpdates", False)
+        german = LANGUAGE == "de"
+        check_action = "Nach Updates suchen …" if german else "Check for Updates …"
         action = next(
             action
             for action in window.menuBar().actions()[-1].menu().actions()
-            if action.text() == "Nach Updates suchen …"
+            if action.text() == check_action
         )
         response = BytesIO()
         response.headers = {"Content-Length": "xyz"}
@@ -82,10 +85,12 @@ with tempfile.TemporaryDirectory(prefix="vicious-update-gui-") as temporary:
             dialog = window.updates.dialog
             wait(lambda: not dialog.busy, "Updateprüfung mit ungültigem Content-Length")
             assert dialog.isVisible()
-            assert (
-                dialog.status.text()
-                == "Der Update-Server hat eine ungültige Download-Größe angegeben."
+            expected = (
+                "Der Update-Server hat eine ungültige Download-Größe angegeben."
+                if german
+                else "The update server reported an invalid download size."
             )
+            assert dialog.status.text() == expected
             assert not dialog.install_button.isEnabled()
             assert window.state["state"] == "Playing"
             opener.open.assert_called_once()
@@ -103,7 +108,8 @@ with tempfile.TemporaryDirectory(prefix="vicious-update-gui-") as temporary:
                 dialog.grab().save(str(args.evidence / f"update-{theme}.png"))
             QTest.mouseClick(dialog.install_button, Qt.MouseButton.LeftButton)
             wait(lambda: not dialog.busy, "Installation")
-            assert calls == ["install"] and "nächsten Start" in dialog.status.text()
+            next_start = "nächsten Start" if german else "next time"
+            assert calls == ["install"] and next_start in dialog.status.text()
             assert window.isVisible() and window.state["state"] == "Playing"
             dialog.close()
             settings = SettingsDialog(window)

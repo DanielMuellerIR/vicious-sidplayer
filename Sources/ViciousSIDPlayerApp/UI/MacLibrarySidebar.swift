@@ -44,7 +44,7 @@ struct MacLibrarySidebar: View {
                     Text("Vicious SID Player")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(textCol)
-                    Text("Native macOS App")
+                    Text(CoreLocalization.string("Native macOS App"))
                         .font(.system(size: 11))
                         .foregroundColor(textSecCol)
                 }
@@ -56,11 +56,14 @@ struct MacLibrarySidebar: View {
             Divider()
                 .background(borderCol)
 
-            Picker("Sammlungsansicht", selection: $sidebarPage) {
-                sidebarTab("Musik", symbol: "music.note.list").tag(LibrarySidebarPage.library)
-                sidebarTab("Listen", symbol: "list.bullet.rectangle").tag(LibrarySidebarPage.lists)
-                sidebarTab("Folge", symbol: "text.line.first.and.arrowtriangle.forward").tag(LibrarySidebarPage.queue)
-                sidebarTab("Verlauf", symbol: "clock.arrow.circlepath").tag(LibrarySidebarPage.history)
+            Picker(CoreLocalization.string("Sammlungsansicht"), selection: $sidebarPage) {
+                sidebarTab(CoreLocalization.string("Musik"), symbol: "music.note.list").tag(LibrarySidebarPage.library)
+                sidebarTab(CoreLocalization.string("Listen"), symbol: "list.bullet.rectangle").tag(
+                    LibrarySidebarPage.lists)
+                sidebarTab(CoreLocalization.string("Folge"), symbol: "text.line.first.and.arrowtriangle.forward").tag(
+                    LibrarySidebarPage.queue)
+                sidebarTab(CoreLocalization.string("Verlauf"), symbol: "clock.arrow.circlepath").tag(
+                    LibrarySidebarPage.history)
             }
             .pickerStyle(.segmented)
             .controlSize(.small)
@@ -70,10 +73,10 @@ struct MacLibrarySidebar: View {
             .padding(.top, 10)
 
             Button(action: openPersonalCollection) {
-                Label("Sammlungsdaten …", systemImage: "arrow.left.arrow.right")
+                Label(CoreLocalization.string("Sammlungsdaten …"), systemImage: "arrow.left.arrow.right")
             }
             .buttonStyle(.borderless).font(.caption)
-            .accessibilityLabel("Persönliche Sammlungsdaten")
+            .accessibilityLabel(CoreLocalization.string("Persönliche Sammlungsdaten"))
             .accessibilityIdentifier("collection-open")
             .padding(.horizontal, 12).padding(.vertical, 6)
             .disabled(model.library == nil)
@@ -102,7 +105,8 @@ struct MacLibrarySidebar: View {
                     onPlayQueueEntry: model.selectListeningQueueEntry,
                     onSaveQueue: {
                         prepareListeningList(
-                            entries: listening.queue?.items ?? [], name: listening.queue?.name ?? "Hörfolge")
+                            entries: listening.queue?.items ?? [],
+                            name: listening.queue?.displayName ?? CoreLocalization.string("Hörfolge"))
                     },
                     onEndQueue: {
                         model.stopPlayback()
@@ -117,8 +121,8 @@ struct MacLibrarySidebar: View {
 
             // Metadata Panel
             VStack(alignment: .leading, spacing: 6) {
-                MetaLine(label: "TITLE", value: coordinator.trackName, theme: theme)
-                MetaLine(label: "COMPOSER", value: coordinator.composer, theme: theme)
+                MetaLine(label: CoreLocalization.string("TITEL"), value: coordinator.trackName, theme: theme)
+                MetaLine(label: CoreLocalization.string("KOMPONIST"), value: coordinator.composer, theme: theme)
                 MetaLine(label: "INFO", value: coordinator.info, theme: theme)
                 if let track = model.playlist.track(at: model.currentTrackIdx) {
                     let remembered = listening.isSubtuneFavorite(trackID: track.id, subtune: coordinator.currentSubtune)
@@ -126,7 +130,9 @@ struct MacLibrarySidebar: View {
                         listening.toggleSubtuneFavorite(trackID: track.id, subtune: coordinator.currentSubtune)
                     } label: {
                         Label(
-                            "Subtune \(coordinator.currentSubtune + 1) \(remembered ? "gemerkt" : "merken")",
+                            remembered
+                                ? CoreLocalization.format("Subtune %@ gemerkt", coordinator.currentSubtune + 1)
+                                : CoreLocalization.format("Subtune %@ merken", coordinator.currentSubtune + 1),
                             systemImage: remembered ? "star.fill" : "star")
                     }
                     .buttonStyle(.plain)
@@ -134,8 +140,8 @@ struct MacLibrarySidebar: View {
                     .foregroundColor(remembered ? (isLight ? .macLightWarning : .yellow) : textSecCol)
                     .help(
                         remembered
-                            ? "Diesen Subtune aus den Favoriten entfernen"
-                            : "Diesen Subtune in Lieblings-Subtunes aufnehmen"
+                            ? CoreLocalization.string("Diesen Subtune aus den Favoriten entfernen")
+                            : CoreLocalization.string("Diesen Subtune in Lieblings-Subtunes aufnehmen")
                     )
                     .accessibilityIdentifier("favorite-current-subtune")
                     .disabled(listening.isReadOnly || !listening.isLoaded)
@@ -238,7 +244,7 @@ struct MacLibrarySidebar: View {
         let borderCol = isLight ? Color.macLightBorder : Color.macDarkBorder
         return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("BIBLIOTHEK")
+                Text(CoreLocalization.string("BIBLIOTHEK"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(textSecCol)
                 // Solange die Bibliothek gegen das Dateisystem
@@ -251,7 +257,7 @@ struct MacLibrarySidebar: View {
                         .controlSize(.small)
                         .scaleEffect(0.6)
                         .frame(width: 12, height: 12)
-                        .help("Bibliothek wird abgeglichen …")
+                        .help(CoreLocalization.string("Bibliothek wird abgeglichen …"))
                 }
                 Spacer()
                 // Umschalter zwischen flacher Titelliste und
@@ -270,9 +276,12 @@ struct MacLibrarySidebar: View {
                         .foregroundColor(showFolderTree ? accentCol : textSecCol)
                     }
                     .buttonStyle(PlainButtonStyle())
-                    .accessibilityLabel("Ordneransicht")
-                    .accessibilityValue(showFolderTree ? "An" : "Aus")
-                    .help(showFolderTree ? "Als flache Liste zeigen" : "Nach Ordnern gliedern")
+                    .accessibilityLabel(CoreLocalization.string("Ordneransicht"))
+                    .accessibilityValue(showFolderTree ? CoreLocalization.string("An") : CoreLocalization.string("Aus"))
+                    .help(
+                        showFolderTree
+                            ? CoreLocalization.string("Als flache Liste zeigen")
+                            : CoreLocalization.string("Nach Ordnern gliedern"))
                 }
                 // Alles auf- oder zuklappen — nur in der Ordneransicht
                 // und nur, wenn es ueberhaupt Ordner gibt.
@@ -283,8 +292,8 @@ struct MacLibrarySidebar: View {
                             .foregroundColor(textSecCol)
                     }
                     .buttonStyle(PlainButtonStyle())
-                    .accessibilityLabel("Alle Ordner aufklappen")
-                    .help("Alle Ordner aufklappen")
+                    .accessibilityLabel(CoreLocalization.string("Alle Ordner aufklappen"))
+                    .help(CoreLocalization.string("Alle Ordner aufklappen"))
 
                     Button(action: model.collapseAllFolders) {
                         Image(systemName: "chevron.up.2")
@@ -292,8 +301,8 @@ struct MacLibrarySidebar: View {
                             .foregroundColor(textSecCol)
                     }
                     .buttonStyle(PlainButtonStyle())
-                    .accessibilityLabel("Alle Ordner zuklappen")
-                    .help("Alle Ordner zuklappen")
+                    .accessibilityLabel(CoreLocalization.string("Alle Ordner zuklappen"))
+                    .help(CoreLocalization.string("Alle Ordner zuklappen"))
                 }
                 // Filter "nur Favoriten" (Stern) neben dem Papierkorb.
                 if !model.playlist.isEmpty {
@@ -303,9 +312,12 @@ struct MacLibrarySidebar: View {
                             .foregroundColor(favoritesOnly ? .yellow : textSecCol)
                     }
                     .buttonStyle(PlainButtonStyle())
-                    .accessibilityLabel("Nur Favoriten zeigen")
-                    .accessibilityValue(favoritesOnly ? "An" : "Aus")
-                    .help(favoritesOnly ? "Alle Titel zeigen" : "Nur Favoriten zeigen")
+                    .accessibilityLabel(CoreLocalization.string("Nur Favoriten zeigen"))
+                    .accessibilityValue(favoritesOnly ? CoreLocalization.string("An") : CoreLocalization.string("Aus"))
+                    .help(
+                        favoritesOnly
+                            ? CoreLocalization.string("Alle Titel zeigen")
+                            : CoreLocalization.string("Nur Favoriten zeigen"))
 
                     Button(action: model.clearPlaylist) {
                         Image(systemName: "trash")
@@ -313,8 +325,8 @@ struct MacLibrarySidebar: View {
                             .foregroundColor(textSecCol)
                     }
                     .buttonStyle(PlainButtonStyle())
-                    .accessibilityLabel("Playlist leeren")
-                    .help("Playlist leeren")
+                    .accessibilityLabel(CoreLocalization.string("Playlist leeren"))
+                    .help(CoreLocalization.string("Playlist leeren"))
                 }
             }
             .padding(.horizontal, 16)
@@ -326,9 +338,9 @@ struct MacLibrarySidebar: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 10))
                     .foregroundColor(textSecCol)
-                TextField("Suchen", text: $searchText)
+                TextField(CoreLocalization.string("Suchen"), text: $searchText)
                     .focused(isSearchFocused)
-                    .accessibilityLabel("Titel oder Ordner suchen")
+                    .accessibilityLabel(CoreLocalization.string("Titel oder Ordner suchen"))
                     .textFieldStyle(PlainTextFieldStyle())
                     .font(.system(size: 12))
                     .foregroundColor(textCol)
@@ -339,8 +351,8 @@ struct MacLibrarySidebar: View {
                             .foregroundColor(textSecCol)
                     }
                     .buttonStyle(PlainButtonStyle())
-                    .accessibilityLabel("Suche löschen")
-                    .help("Suche löschen")
+                    .accessibilityLabel(CoreLocalization.string("Suche löschen"))
+                    .help(CoreLocalization.string("Suche löschen"))
                 }
             }
             .padding(.horizontal, 8)
@@ -376,8 +388,13 @@ struct MacLibrarySidebar: View {
                 onSelect: { model.selectTrack(at: $0) },
                 onToggleFavorite: model.toggleFavorite,
                 onToggleFolder: model.toggleFolder,
-                onPlayFolder: { startListeningScope(.folder($0), name: $0.isEmpty ? "Sammlung" : $0) },
-                onSaveFolder: { prepareListeningList(scope: .folder($0), name: $0.isEmpty ? "Sammlung" : $0) },
+                onPlayFolder: {
+                    startListeningScope(.folder($0), name: $0.isEmpty ? CoreLocalization.string("Sammlung") : $0)
+                },
+                onSaveFolder: {
+                    prepareListeningList(
+                        scope: .folder($0), name: $0.isEmpty ? CoreLocalization.string("Sammlung") : $0)
+                },
                 onQueueNext: enqueueLibraryTrack,
                 onSaveSingle: saveSingleListeningTrack,
                 listeningLists: listening.activeLists.filter { $0.kind == .regular },
@@ -390,34 +407,41 @@ struct MacLibrarySidebar: View {
 
     private var visibleListeningName: String {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !query.isEmpty { return favoritesOnly ? "Favoriten: \(query)" : "Suche: \(query)" }
-        return favoritesOnly ? "Favoriten" : "Bibliotheksauswahl"
+        if !query.isEmpty {
+            return favoritesOnly
+                ? CoreLocalization.format("Favoriten: %@", query) : CoreLocalization.format("Suche: %@", query)
+        }
+        return favoritesOnly ? CoreLocalization.string("Favoriten") : CoreLocalization.string("Bibliotheksauswahl")
     }
 
     private var libraryListeningActions: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Menu("Auswahl") {
-                Button("Gesamte Bibliothek abspielen") { startListeningScope(.library, name: "Bibliothek") }
-                Button("Sichtbare Auswahl abspielen") {
+            Menu(CoreLocalization.string("Auswahl")) {
+                Button(CoreLocalization.string("Gesamte Bibliothek abspielen")) {
+                    startListeningScope(.library, name: CoreLocalization.string("Bibliothek"))
+                }
+                Button(CoreLocalization.string("Sichtbare Auswahl abspielen")) {
                     startListeningScope(
                         .visible(searchText: searchText, favoritesOnly: favoritesOnly), name: visibleListeningName)
                 }
-                Button("Favoriten abspielen") { startListeningScope(.favorites, name: "Favoriten") }
+                Button(CoreLocalization.string("Favoriten abspielen")) {
+                    startListeningScope(.favorites, name: CoreLocalization.string("Favoriten"))
+                }
                 Divider()
-                Button("Sichtbare Auswahl als Hörfolge sichern …") {
+                Button(CoreLocalization.string("Sichtbare Auswahl als Hörfolge sichern …")) {
                     prepareListeningList(
                         scope: .visible(searchText: searchText, favoritesOnly: favoritesOnly),
                         name: visibleListeningName)
                 }
                 .disabled(listening.isReadOnly)
-                Button("Favoriten als Hörfolge sichern …") {
-                    prepareListeningList(scope: .favorites, name: "Favoriten")
+                Button(CoreLocalization.string("Favoriten als Hörfolge sichern …")) {
+                    prepareListeningList(scope: .favorites, name: CoreLocalization.string("Favoriten"))
                 }
                 .disabled(listening.isReadOnly)
                 if let track = model.playlist.track(at: model.currentTrackIdx) {
                     Divider()
-                    Button("Aktuellen Ordner abspielen") {
-                        startListeningScope(.folder(track.folderPath), name: "Ordner")
+                    Button(CoreLocalization.string("Aktuellen Ordner abspielen")) {
+                        startListeningScope(.folder(track.folderPath), name: CoreLocalization.string("Ordner"))
                     }
                 }
             }
@@ -425,7 +449,7 @@ struct MacLibrarySidebar: View {
             .accessibilityIdentifier("listening-selection-menu")
             .disabled(model.playlist.isEmpty || !listening.isLoaded)
             if listening.storageError != nil {
-                Button("Hörfolgen: Speicherproblem") { sidebarPage = .lists }
+                Button(CoreLocalization.string("Hörfolgen: Speicherproblem")) { sidebarPage = .lists }
                     .buttonStyle(.plain)
                     .font(.caption2)
                     .foregroundColor(theme == .light ? .macLightWarning : .orange)
@@ -475,7 +499,7 @@ struct MacLibrarySidebar: View {
         guard let url = entry.url(relativeTo: model.library?.root, allowExternal: true),
             let data = try? Data(contentsOf: url), let sid = try? SidParser.parse(data: data)
         else {
-            model.errorMessage = "Die Subtunes von \(entry.title) sind nicht erreichbar."
+            model.errorMessage = CoreLocalization.format("Die Subtunes von %@ sind nicht erreichbar.", entry.title)
             return
         }
         editingListeningListID = list.id

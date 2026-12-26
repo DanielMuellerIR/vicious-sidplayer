@@ -13,7 +13,7 @@ struct LibrarySearchTools: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
-                Menu("Suchansichten") {
+                Menu(CoreLocalization.string("Suchansichten")) {
                     ForEach(saved.document.searches) { search in
                         Button(search.name) {
                             query = search.query
@@ -21,19 +21,21 @@ struct LibrarySearchTools: View {
                         }
                     }
                     Divider()
-                    Button("Suche sichern …") {
+                    Button(CoreLocalization.string("Suche sichern …")) {
                         name = ""
                         editorRequest = SavedSearchEditorRequest(editingID: nil)
                     }
                     .disabled(saved.isReadOnly || !saved.isLoaded || LibrarySearchQuery(query).error != nil)
-                    Menu("Verwalten") {
+                    Menu(CoreLocalization.string("Verwalten")) {
                         ForEach(saved.document.searches) { search in
                             Menu(search.name) {
-                                Button("Umbenennen …") {
+                                Button(CoreLocalization.string("Umbenennen …")) {
                                     name = search.name
                                     editorRequest = SavedSearchEditorRequest(editingID: search.id)
                                 }
-                                Button("Löschen", role: .destructive) { saved.remove(search.id) }
+                                Button(CoreLocalization.string("Löschen"), role: .destructive) {
+                                    saved.remove(search.id)
+                                }
                             }
                         }
                     }.disabled(saved.isReadOnly || saved.document.searches.isEmpty)
@@ -41,30 +43,38 @@ struct LibrarySearchTools: View {
                 .controlSize(.small)
                 .accessibilityIdentifier("saved-library-searches")
                 // Menu braucht den Texttitel, damit VoiceOver die Suchhilfe benennt.
-                Menu("Suchhilfe") {
-                    Text("Wörter durchsuchen Dateiname, Ordner und Metadaten.")
-                    Text("Felder: title:, author:, released:, chips:, model:")
-                    Text("Dauer von Subtune 1: min:1:00 max:3:00")
-                    Text("Hörstatus: heard:never heard:yes heard:unknown")
-                    Text("Unbekannt: duration:unknown model:unknown metadata:unknown")
-                    Text("Mehrere Begriffe gelten zusammen. Leerzeichen in Werten: author:\"Rob Hubbard\"")
+                Menu(CoreLocalization.string("Suchhilfe")) {
+                    Text(CoreLocalization.string("Wörter durchsuchen Dateiname, Ordner und Metadaten."))
+                    Text(CoreLocalization.string("Felder: title:, author:, released:, chips:, model:"))
+                    Text(CoreLocalization.string("Dauer von Subtune 1: min:1:00 max:3:00"))
+                    Text(CoreLocalization.string("Hörstatus: heard:never heard:yes heard:unknown"))
+                    Text(CoreLocalization.string("Unbekannt: duration:unknown model:unknown metadata:unknown"))
+                    Text(
+                        CoreLocalization.string(
+                            "Mehrere Begriffe gelten zusammen. Leerzeichen in Werten: author:\"Rob Hubbard\""))
                     Divider()
-                    Button("Beispiel: 3SID") { query = "chips:3" }
-                    Button("Beispiel: kurze Titel") { query = "max:3:00" }
-                    Button("Beispiel: unbekannte Dauer") { query = "duration:unknown" }
+                    Button(CoreLocalization.string("Beispiel: 3SID")) { query = "chips:3" }
+                    Button(CoreLocalization.string("Beispiel: kurze Titel")) { query = "max:3:00" }
+                    Button(CoreLocalization.string("Beispiel: unbekannte Dauer")) { query = "duration:unknown" }
                 }
                 .menuStyle(.borderlessButton).fixedSize()
-                .accessibilityLabel("Suchhilfe")
-                .help("Suchfelder und Beispiele")
+                .accessibilityLabel(CoreLocalization.string("Suchhilfe"))
+                .help(CoreLocalization.string("Suchfelder und Beispiele"))
             }
             if let error = LibrarySearchQuery(query).error {
                 Text(error).foregroundStyle(isLight ? Color.macLightWarning : .orange)
             }
-            if metadata.isIndexing { Text("Metadaten: \(metadata.indexedCount)/\(metadata.totalCount)") }
-            if metadata.storageError != nil { Text("Metadatencache konnte nicht gesichert werden.") }
+            if metadata.isIndexing {
+                Text(CoreLocalization.format("Metadaten: %@/%@", metadata.indexedCount, metadata.totalCount))
+            }
+            if metadata.storageError != nil {
+                Text(CoreLocalization.string("Metadatencache konnte nicht gesichert werden."))
+            }
             if let error = saved.error {
                 Text(error)
-                if !saved.isReadOnly { Button("Erneut sichern") { saved.retrySave() }.buttonStyle(.plain) }
+                if !saved.isReadOnly {
+                    Button(CoreLocalization.string("Erneut sichern")) { saved.retrySave() }.buttonStyle(.plain)
+                }
             }
         }
         .font(.caption2)
@@ -72,13 +82,17 @@ struct LibrarySearchTools: View {
         .padding(.horizontal, 12).padding(.bottom, 6)
         .sheet(item: $editorRequest) { request in
             VStack(alignment: .leading, spacing: 16) {
-                Text(request.editingID == nil ? "Suchansicht sichern" : "Suchansicht umbenennen").font(.headline)
+                Text(
+                    request.editingID == nil
+                        ? CoreLocalization.string("Suchansicht sichern")
+                        : CoreLocalization.string("Suchansicht umbenennen")
+                ).font(.headline)
                 TextField("Name", text: $name).textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("saved-search-name")
                 HStack {
-                    Button("Abbrechen") { editorRequest = nil }.keyboardShortcut(.cancelAction)
+                    Button(CoreLocalization.string("Abbrechen")) { editorRequest = nil }.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button("Sichern") {
+                    Button(CoreLocalization.string("Sichern")) {
                         if let editingID = request.editingID {
                             saved.rename(editingID, to: name)
                         } else {

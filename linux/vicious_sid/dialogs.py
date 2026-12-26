@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from .localization import tr
 from .widgets import Segments, icon, label, tool
 from .playtime import playtime_text
 from .layout import line, row_widget
@@ -44,14 +45,14 @@ class PlayerDialog(QDialog):
         return widget
 
     def done_button(self):
-        button = QPushButton("Schließen")
+        button = QPushButton(tr("Schließen"))
         button.clicked.connect(self.close)
         self.layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignRight)
 
 
 class SettingsDialog(PlayerDialog):
     def __init__(self, window):
-        super().__init__(window, "Einstellungen", 460)
+        super().__init__(window, tr("Einstellungen"), 460)
         outer = self.layout
         content = QWidget()
         self.layout = QVBoxLayout(content)
@@ -65,23 +66,27 @@ class SettingsDialog(PlayerDialog):
         outer.addWidget(scroll)
         self.setMinimumHeight(400)
         self.resize(480, min(740, QApplication.primaryScreen().availableGeometry().height() - 80))
-        self.layout.addWidget(label("Erscheinungsbild", 13, True))
+        self.layout.addWidget(label(tr("Erscheinungsbild"), 13, True))
         modes = ["auto", "light", "dark"]
-        theme = Segments(["Automatisch", "Hell", "Dunkel"], lambda i: self.change_theme(modes[i]))
+        theme = Segments(
+            [tr("Automatisch"), tr("Hell"), tr("Dunkel")], lambda i: self.change_theme(modes[i])
+        )
         theme.select(modes.index(window.settings.get("theme", "auto")))
         self.layout.addWidget(theme)
         self.text(
-            "Automatisch folgt dem Hell/Dunkel-Modus des Desktops. Strg+T schaltet fest auf Hell bzw. Dunkel um."
+            tr(
+                "Automatisch folgt dem Hell/Dunkel-Modus des Desktops. Strg+T schaltet fest auf Hell bzw. Dunkel um."
+            )
         )
         self.layout.addWidget(line())
-        self.layout.addWidget(label("Oszilloskop", 13, True))
+        self.layout.addWidget(label(tr("Oszilloskop"), 13, True))
         quality = QComboBox()
         quality.setObjectName("scope-quality")
-        quality.setAccessibleName("Oszilloskop-Bildrate")
+        quality.setAccessibleName(tr("Oszilloskop-Bildrate"))
         for title, value in [
-            ("Flüssig · ca. 60 FPS", "smooth"),
-            ("Sparsam · 15 FPS", "eco"),
-            ("Aus", "off"),
+            (tr("Flüssig · ca. 60 FPS"), "smooth"),
+            (tr("Sparsam · 15 FPS"), "eco"),
+            (tr("Aus"), "off"),
         ]:
             quality.addItem(title, value)
         quality.setCurrentIndex(max(0, quality.findData(window.analysis.scope.quality)))
@@ -90,35 +95,39 @@ class SettingsDialog(PlayerDialog):
         )
         self.layout.addWidget(quality)
         self.text(
-            "Sparsam reduziert Bildrate und Datenabfragen. Aus stoppt die Kurvenzeichnung. "
-            "Piano und Register bleiben unabhängig davon verfügbar."
+            tr(
+                "Sparsam reduziert Bildrate und Datenabfragen. Aus stoppt die Kurvenzeichnung. "
+                "Piano und Register bleiben unabhängig davon verfügbar."
+            )
         )
         self.layout.addWidget(line())
-        self.layout.addWidget(label("Softwareupdates", 13, True))
-        automatic = QCheckBox("Automatisch nach Updates suchen")
+        self.layout.addWidget(label(tr("Softwareupdates"), 13, True))
+        automatic = QCheckBox(tr("Automatisch nach Updates suchen"))
         automatic.setChecked(window.settings.get("automaticUpdates", True))
         automatic.toggled.connect(lambda value: window.change_setting("automaticUpdates", value))
         self.layout.addWidget(automatic)
         self.text(
-            "Prüft höchstens einmal täglich über GitHub Pages. Installiert wird erst nach deiner Bestätigung."
+            tr(
+                "Prüft höchstens einmal täglich über GitHub Pages. Installiert wird erst nach deiner Bestätigung."
+            )
         )
         for key, title, description, directory in [
             (
                 "root",
-                "Autoplay-Ordner",
-                "Die Playlist enthält alle SID-Dateien dieses Ordners und seiner Unterordner.",
+                tr("Autoplay-Ordner"),
+                tr("Die Playlist enthält alle SID-Dateien dieses Ordners und seiner Unterordner."),
                 True,
             ),
             (
                 "songlengths",
-                "HVSC-Songlängen",
-                "Ohne eigene Auswahl wird DOCUMENTS/Songlengths.md5 automatisch gesucht.",
+                tr("HVSC-Songlängen"),
+                tr("Ohne eigene Auswahl wird DOCUMENTS/Songlengths.md5 automatisch gesucht."),
                 False,
             ),
             (
                 "stil",
-                "STIL-Anmerkungen",
-                "Ohne eigene Auswahl wird DOCUMENTS/STIL.txt automatisch gesucht.",
+                tr("STIL-Anmerkungen"),
+                tr("Ohne eigene Auswahl wird DOCUMENTS/STIL.txt automatisch gesucht."),
                 False,
             ),
         ]:
@@ -127,21 +136,21 @@ class SettingsDialog(PlayerDialog):
             self.text(description)
             path = QLineEdit(window.settings.get(key, ""))
             path.setReadOnly(True)
-            path.setPlaceholderText("Automatisch")
+            path.setPlaceholderText(tr("Automatisch"))
             path.setAccessibleName(title)
             self.layout.addWidget(path)
             row, r = row_widget()
-            choose = QPushButton("Auswählen …")
+            choose = QPushButton(tr("Auswählen …"))
             choose.clicked.connect(
                 lambda checked=False, k=key, p=path, d=directory: self.choose(k, p, d)
             )
             r.addWidget(choose)
             if not directory:
-                reset = QPushButton("Automatisch")
+                reset = QPushButton(tr("Automatisch"))
                 reset.clicked.connect(lambda checked=False, k=key, p=path: self.reset(k, p))
                 r.addWidget(reset)
             else:
-                rescan = QPushButton("Abgleichen")
+                rescan = QPushButton(tr("Abgleichen"))
                 rescan.clicked.connect(lambda: self.send("rescan"))
                 r.addWidget(rescan)
             r.addStretch()
@@ -156,13 +165,13 @@ class SettingsDialog(PlayerDialog):
 
     def choose(self, key, field, directory):
         value = (
-            QFileDialog.getExistingDirectory(self, "Autoplay-Ordner wählen", field.text())
+            QFileDialog.getExistingDirectory(self, tr("Autoplay-Ordner wählen"), field.text())
             if directory
             else QFileDialog.getOpenFileName(
                 self,
-                "HVSC-Datei wählen",
+                tr("HVSC-Datei wählen"),
                 field.text(),
-                "HVSC-Daten (*.md5 *.txt);;Alle Dateien (*)",
+                tr("HVSC-Daten (*.md5 *.txt);;Alle Dateien (*)"),
             )[0]
         )
         if value:
@@ -176,44 +185,44 @@ class SettingsDialog(PlayerDialog):
 
 class PlaybackDialog(PlayerDialog):
     def __init__(self, window):
-        super().__init__(window, "Wiedergabeoptionen", 420)
+        super().__init__(window, tr("Wiedergabeoptionen"), 420)
         doc = window.state.get("playback", {})
         form = QFormLayout()
         self.repeat = QComboBox()
-        self.repeat.addItems(["Aus", "Subtune", "Datei", "Hörfolge"])
+        self.repeat.addItems([tr("Aus"), "Subtune", tr("Datei"), tr("Hörfolge")])
         modes = ["off", "subtune", "file", "sequence"]
         self.repeat.setCurrentIndex(modes.index(doc.get("repeatMode", "off")))
         self.repeat.currentIndexChanged.connect(lambda i: self.send("repeat", value=modes[i]))
-        form.addRow("Wiederholen", self.repeat)
+        form.addRow(tr("Wiederholen"), self.repeat)
         self.fade = QSpinBox()
         self.fade.setRange(0, 30)
         self.fade.setSuffix(" s")
         self.fade.setValue(int(doc.get("fadeOutSeconds", 0)))
         self.fade.valueChanged.connect(lambda v: self.send("fade", value=v))
-        form.addRow("Fadeout", self.fade)
+        form.addRow(tr("Ausblenden"), self.fade)
         self.layout.addLayout(form)
         self.layout.addWidget(line())
-        self.layout.addWidget(label("Eigene Endzeit", 13, True))
+        self.layout.addWidget(label(tr("Eigene Endzeit"), 13, True))
         self.text(
             f"{window.state.get('title', '—')} · Subtune {window.state.get('subtune', 0) + 1}"
         )
         row, r = row_widget()
         self.end_time = QLineEdit()
-        self.end_time.setPlaceholderText("Sekunden oder m:ss")
-        self.end_time.setAccessibleName("Eigene Endzeit")
+        self.end_time.setPlaceholderText(tr("Sekunden oder m:ss"))
+        self.end_time.setAccessibleName(tr("Eigene Endzeit"))
         r.addWidget(self.end_time)
         reference = window.state.get("personalReference")
         target = dict(reference) if reference else None
         self.end_time.setEnabled(target is not None)
         title = window.state.get("title", "")
-        apply = QPushButton("Übernehmen")
+        apply = QPushButton(tr("Übernehmen"))
         apply.setEnabled(target is not None)
         apply.clicked.connect(
             lambda: self.send("endTime", value=self.end_time.text(), reference=target, title=title)
         )
         r.addWidget(apply)
         self.layout.addWidget(row)
-        default = QPushButton("Vorgabe verwenden")
+        default = QPushButton(tr("Vorgabe verwenden"))
         default.setEnabled(target is not None)
         default.clicked.connect(
             lambda: (
@@ -223,38 +232,40 @@ class PlaybackDialog(PlayerDialog):
         )
         self.layout.addWidget(default, alignment=Qt.AlignmentFlag.AlignLeft)
         self.text(
-            "Eigene Endzeit vor HVSC und Berechnung. Maximal 60 Minuten; leer löscht die Vorgabe."
+            tr(
+                "Eigene Endzeit vor HVSC und Berechnung. Maximal 60 Minuten; leer löscht die Vorgabe."
+            )
         )
         self.layout.addWidget(line())
-        self.layout.addWidget(label("Einschlaftimer", 13, True))
+        self.layout.addWidget(label(tr("Einschlaftimer"), 13, True))
         self.minutes = QSpinBox()
         self.minutes.setRange(1, 180)
-        self.minutes.setSuffix(" Minuten")
+        self.minutes.setSuffix(tr(" Minuten"))
         self.minutes.setValue(doc.get("sleepMinutes", 30))
         self.layout.addWidget(self.minutes)
         row, r = row_widget()
-        start = QPushButton("Timer starten")
+        start = QPushButton(tr("Timer starten"))
         start.clicked.connect(lambda: self.send("sleep", minutes=self.minutes.value()))
         r.addWidget(start)
-        end = QPushButton("Nach diesem Subtune")
+        end = QPushButton(tr("Nach diesem Subtune"))
         end.clicked.connect(lambda: self.send("stopAfter"))
         r.addWidget(end)
         self.layout.addWidget(row)
         self.status = self.text("")
-        cancel = QPushButton("Timer abbrechen")
+        cancel = QPushButton(tr("Timer abbrechen"))
         cancel.clicked.connect(lambda: self.send("sleepCancel"))
         self.layout.addWidget(cancel, alignment=Qt.AlignmentFlag.AlignLeft)
-        self.text("Repeat und gewählte Endaktionen gelten auch bei ausgeschaltetem Auto Next.")
+        self.text(tr("Repeat und gewählte Endaktionen gelten auch bei ausgeschaltetem Auto Next."))
         self.done_button()
         self.refresh(window.state)
 
     def refresh(self, state):
         self.status.setText(
-            "Noch " + playtime_text(state, "remainingSleep")
+            tr("Noch {time}", time=playtime_text(state, "remainingSleep"))
             if state.get("sleepActive")
-            else "Stoppt am Ende des aktuellen Subtunes."
+            else tr("Stoppt am Ende des aktuellen Subtunes.")
             if state.get("stopAfter")
-            else "Wiedergabe durch Timer beendet."
+            else tr("Wiedergabe durch Timer beendet.")
             if state.get("expired")
             else ""
         )
@@ -262,14 +273,14 @@ class PlaybackDialog(PlayerDialog):
 
 class MixDialog(PlayerDialog):
     def __init__(self, window):
-        super().__init__(window, "SID-Mischung", 440)
+        super().__init__(window, tr("SID-Mischung"), 440)
         self.buttons = []
         self.chip_boxes = []
         for chip in window.state.get("chips", []):
             number = chip["chip"]
             group = QGroupBox(f"SID {number + 1} · {chip['model']}")
             v = QVBoxLayout(group)
-            mute = QCheckBox("Chip stumm")
+            mute = QCheckBox(tr("Chip stumm"))
             mute.toggled.connect(lambda checked, c=number: self.send("chipMute", chip=c))
             self.chip_boxes.append((number, mute))
             v.addWidget(mute)
@@ -281,7 +292,9 @@ class MixDialog(PlayerDialog):
                 channel = number * 3 + voice
                 muted = tool(
                     "sound",
-                    f"SID {number + 1}, Stimme {voice + 1} stummschalten",
+                    tr(
+                        "SID {chip}, Stimme {voice} stummschalten", chip=number + 1, voice=voice + 1
+                    ),
                     lambda checked=False, c=channel: self.send("mute", channel=c),
                 )
                 solo = QPushButton("Solo")
@@ -294,10 +307,10 @@ class MixDialog(PlayerDialog):
                 self.buttons.append((channel, muted, solo))
             v.addWidget(row)
             self.layout.addWidget(group)
-        clear = QPushButton("Solos aufheben")
+        clear = QPushButton(tr("Solos aufheben"))
         clear.clicked.connect(lambda: self.send("clearSolos"))
         self.layout.addWidget(clear)
-        self.text("Mehrere Solos wirken gemeinsam. Stimmen- und Chip-Mute haben Vorrang.")
+        self.text(tr("Mehrere Solos wirken gemeinsam. Stimmen- und Chip-Mute haben Vorrang."))
         self.done_button()
         self.refresh(window.state)
 
@@ -319,23 +332,25 @@ class MixDialog(PlayerDialog):
 
 class ExportDialog(PlayerDialog):
     def __init__(self, window):
-        super().__init__(window, "Audio exportieren", 640)
+        super().__init__(window, tr("Audio exportieren"), 640)
         self.text(
-            "WAV · 44,1 kHz · 16 Bit. Mehrere SID-Chips werden stereo exportiert. Die aktuelle Mischung und der Filterzustand gelten auch für den Export."
+            tr(
+                "WAV · 44,1 kHz · 16 Bit. Mehrere SID-Chips werden stereo exportiert. Die aktuelle Mischung und der Filterzustand gelten auch für den Export."
+            )
         )
         row, r = row_widget()
         self.scope = QComboBox()
         self.scope.addItems(
             [
-                "Aktueller Subtune",
-                "Alle Subtunes der Datei",
-                "Sichtbare Bibliotheksauswahl",
+                tr("Aktueller Subtune"),
+                tr("Alle Subtunes der Datei"),
+                tr("Sichtbare Bibliotheksauswahl"),
             ]
         )
         self.scope.currentIndexChanged.connect(self.prepare)
         r.addWidget(self.scope)
         self.duration = QLineEdit()
-        self.duration.setPlaceholderText("Dauer: Vorgabe oder m:ss")
+        self.duration.setPlaceholderText(tr("Dauer: Vorgabe oder m:ss"))
         self.duration.editingFinished.connect(
             lambda: self.send("exportDuration", value=self.duration.text())
         )
@@ -347,7 +362,7 @@ class ExportDialog(PlayerDialog):
             lambda item: self.send("exportSelect", id=item.data(Qt.ItemDataRole.UserRole))
         )
         self.layout.addWidget(self.items)
-        self.slice = QCheckBox("A/B-Ausschnitt verwenden")
+        self.slice = QCheckBox(tr("A/B-Ausschnitt verwenden"))
         self.slice.setEnabled(
             window.state.get("loopA") is not None and window.state.get("loopB") is not None
         )
@@ -362,16 +377,16 @@ class ExportDialog(PlayerDialog):
         self.progress = QProgressBar()
         self.progress.setRange(0, 1000)
         self.layout.addWidget(self.progress)
-        self.status = self.text("Vorschau wird vorbereitet …")
+        self.status = self.text(tr("Vorschau wird vorbereitet …"))
         row, r = row_widget()
-        self.export = QPushButton("Exportieren …")
+        self.export = QPushButton(tr("Exportieren …"))
         self.export.setProperty("accent", True)
         self.export.clicked.connect(self.choose_destination)
         r.addWidget(self.export)
-        cancel = QPushButton("Abbrechen")
+        cancel = QPushButton(tr("Abbrechen"))
         cancel.clicked.connect(lambda: self.send("exportCancel"))
         r.addWidget(cancel)
-        close = QPushButton("Schließen")
+        close = QPushButton(tr("Schließen"))
         close.clicked.connect(self.close)
         r.addWidget(close)
         self.layout.addWidget(row)
@@ -387,7 +402,7 @@ class ExportDialog(PlayerDialog):
 
     def choose_destination(self):
         directory = QFileDialog.getExistingDirectory(
-            self, "Audio-Zielordner wählen", str(Path.home() / "Music")
+            self, tr("Audio-Zielordner wählen"), str(Path.home() / "Music")
         )
         if directory:
             self.send("export", directory=directory)
@@ -430,11 +445,14 @@ class ExportDialog(PlayerDialog):
         self.status.setText(
             export.get("error")
             or {
-                "preparing": "Vorschau wird vorbereitet …",
-                "exporting": "Export läuft …",
-                "cancelling": "Export wird abgebrochen …",
-                "finished": "Export abgeschlossen.",
-                "ready": f"{len(items)} Subtunes bereit.",
+                "preparing": tr("Vorschau wird vorbereitet …"),
+                "exporting": tr("Export läuft …"),
+                "cancelling": tr("Export wird abgebrochen …"),
+                "finished": tr("Export abgeschlossen."),
+                "ready": tr(
+                    "1 Subtune bereit." if len(items) == 1 else "{count} Subtunes bereit.",
+                    count=len(items),
+                ),
             }.get(export.get("state"), "")
         )
 
@@ -445,18 +463,20 @@ class ExportDialog(PlayerDialog):
 
 class CollectionDialog(PlayerDialog):
     def __init__(self, window):
-        super().__init__(window, "Persönliche Sammlungsdaten", 640)
+        super().__init__(window, tr("Persönliche Sammlungsdaten"), 640)
         self.text(
-            "Favoriten, Hörlisten, Lesezeichen, Notizen und eigene Endzeiten zwischen den Playern übertragen. Die Datei enthält keine Musik."
+            tr(
+                "Favoriten, Hörlisten, Lesezeichen, Notizen und eigene Endzeiten zwischen den Playern übertragen. Die Datei enthält keine Musik."
+            )
         )
         self.areas = {}
         self.available = [
-            ("favorites", "Dateifavoriten"),
-            ("lists", "Hörlisten und Lieblings-Subtunes"),
-            ("bookmarks", "Lesezeichen"),
-            ("notes", "Datei- und Subtunenotizen"),
-            ("endTimes", "Persönliche Endzeiten"),
-            ("history", "Hörverlauf und Gehört-Kennzeichnung"),
+            ("favorites", tr("Dateifavoriten")),
+            ("lists", tr("Hörlisten und Lieblings-Subtunes")),
+            ("bookmarks", tr("Lesezeichen")),
+            ("notes", tr("Datei- und Subtunenotizen")),
+            ("endTimes", tr("Persönliche Endzeiten")),
+            ("history", tr("Hörverlauf und Gehört-Kennzeichnung")),
         ]
         for key, title in self.available:
             check = QCheckBox(title)
@@ -467,13 +487,13 @@ class CollectionDialog(PlayerDialog):
             self.areas[key] = check
             self.layout.addWidget(check)
         row, r = row_widget()
-        export = QPushButton("Exportieren …")
+        export = QPushButton(tr("Exportieren …"))
         export.clicked.connect(self.export_file)
         r.addWidget(export)
-        read = QPushButton("Importdatei wählen …")
+        read = QPushButton(tr("Importdatei wählen …"))
         read.clicked.connect(self.import_file)
         r.addWidget(read)
-        audit = QPushButton("Sammlung prüfen")
+        audit = QPushButton(tr("Sammlung prüfen"))
         audit.clicked.connect(lambda: self.send("audit"))
         r.addWidget(audit)
         self.layout.addWidget(row)
@@ -484,18 +504,18 @@ class CollectionDialog(PlayerDialog):
         self.results.setMinimumHeight(130)
         self.results.itemChanged.connect(self.check_result)
         self.layout.addWidget(self.results)
-        self.skip = QCheckBox("Nicht zugeordnete Favoriten- und Listeneinträge auslassen")
+        self.skip = QCheckBox(tr("Nicht zugeordnete Favoriten- und Listeneinträge auslassen"))
         self.skip.toggled.connect(lambda checked: self.send("collectionSkipped", enabled=checked))
         self.layout.addWidget(self.skip)
-        self.apply = QPushButton("Ausgewählte Daten zusammenführen")
+        self.apply = QPushButton(tr("Ausgewählte Daten zusammenführen"))
         self.apply.setEnabled(False)
         self.apply.clicked.connect(lambda: self.send("collectionApply"))
         self.layout.addWidget(self.apply)
-        self.repair = QPushButton("Ausgewählte Verweise aktualisieren")
+        self.repair = QPushButton(tr("Ausgewählte Verweise aktualisieren"))
         self.repair.clicked.connect(lambda: self.send("auditRepair"))
         self.repair.hide()
         self.layout.addWidget(self.repair)
-        self.cancel_audit = QPushButton("Prüfung abbrechen")
+        self.cancel_audit = QPushButton(tr("Prüfung abbrechen"))
         self.cancel_audit.clicked.connect(lambda: self.send("auditCancel"))
         self.cancel_audit.hide()
         self.layout.addWidget(self.cancel_audit)
@@ -506,9 +526,9 @@ class CollectionDialog(PlayerDialog):
     def export_file(self):
         filename, _ = QFileDialog.getSaveFileName(
             self,
-            "Sammlungsdaten exportieren",
+            tr("Sammlungsdaten exportieren"),
             str(Path.home() / "vicious-sid-collection.json"),
-            "Sammlungsdaten (*.json)",
+            tr("Sammlungsdaten (*.json)"),
         )
         if filename:
             self.send("collectionExport", path=filename)
@@ -516,9 +536,9 @@ class CollectionDialog(PlayerDialog):
     def import_file(self):
         filename, _ = QFileDialog.getOpenFileName(
             self,
-            "Sammlungsdaten importieren",
+            tr("Sammlungsdaten importieren"),
             str(Path.home()),
-            "Sammlungsdaten (*.json)",
+            tr("Sammlungsdaten (*.json)"),
         )
         if filename:
             self.send("collectionImport", path=filename)
@@ -569,7 +589,7 @@ class CollectionDialog(PlayerDialog):
                 text.setWordWrap(True)
                 r.addWidget(text, 1)
                 choice = QComboBox()
-                choice.addItems(["Vorhandenes behalten", "Importiertes verwenden"])
+                choice.addItems([tr("Vorhandenes behalten"), tr("Importiertes verwenden")])
                 choice.setEnabled(conflict["canUseImported"])
                 choice.currentIndexChanged.connect(
                     lambda i, ident=conflict["id"]: self.send(

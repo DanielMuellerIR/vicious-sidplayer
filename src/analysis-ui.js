@@ -1,3 +1,4 @@
+const { t, webDecimal } = require('./localization.js');
 const accessibility = require('./accessibility.js');
 const analysisData = require('./analysis.js');
 const application = require('./app.js');
@@ -87,14 +88,14 @@ function renderWebAnalysisUI() {
     const title = document.createElement('strong');
     title.textContent = `SID ${chip + 1}${application.currentMetadata?.chipModels?.[chip] ? ' · ' + application.currentMetadata.chipModels[chip] : ''}`;
     const chipMute = libraryView.webButton(
-      'Mute chip',
+      t('Mute chip'),
       () => {
         webAnalysisMix.toggleChipMuted(chip);
         applyWebAnalysisMix();
       },
       collectionView.webCollectionBusy
     );
-    chipMute.setAttribute('aria-label', `SID ${chip + 1} mute chip`);
+    chipMute.setAttribute('aria-label', t('Mute SID {chip}', { chip: chip + 1 }));
     chipMute.setAttribute('aria-pressed', String(webAnalysisMix.chipMuted[chip]));
     header.append(title, chipMute);
     section.append(header);
@@ -107,7 +108,7 @@ function renderWebAnalysisUI() {
       const label = document.createElement('strong');
       label.textContent = `V${voice + 1}`;
       const mute = libraryView.webButton(
-        'Mute',
+        t('Mute'),
         () => {
           webAnalysisMix.toggleChannelMuted(channel);
           applyWebAnalysisMix();
@@ -122,9 +123,15 @@ function renderWebAnalysisUI() {
         },
         collectionView.webCollectionBusy
       );
-      mute.setAttribute('aria-label', `SID ${chip + 1} voice ${voice + 1} mute`);
+      mute.setAttribute(
+        'aria-label',
+        t('Mute SID {chip}, voice {voice}', { chip: chip + 1, voice: voice + 1 })
+      );
       mute.setAttribute('aria-pressed', String(webAnalysisMix.channelMuted[channel]));
-      solo.setAttribute('aria-label', `SID ${chip + 1} voice ${voice + 1} solo`);
+      solo.setAttribute(
+        'aria-label',
+        t('Solo SID {chip}, voice {voice}', { chip: chip + 1, voice: voice + 1 })
+      );
       solo.setAttribute('aria-pressed', String(webAnalysisMix.soloChannels.has(channel)));
       const actions = document.createElement('div');
       actions.className = 'analysis-voice-actions';
@@ -137,8 +144,8 @@ function renderWebAnalysisUI() {
   }
   application.$('analysis-clear-solo').disabled = webAnalysisMix.soloChannels.size === 0;
   application.$('analysis-open').textContent = webAnalysisMix.soloChannels.size
-    ? 'Mix / Solo •'
-    : 'Mix / Solo';
+    ? t('Mix / Solo •')
+    : t('Mix / Solo');
   application.resizeCanvas();
 }
 
@@ -152,7 +159,7 @@ function applyWebLoop() {
   renderWebLoop();
 }
 function renderWebLoop() {
-  const time = (value) => (value == null ? '—' : value.toFixed(2) + ' s');
+  const time = (value) => (value == null ? '—' : webDecimal(value, 2) + ' s');
   application.$('loop-markers').textContent =
     `A ${time(webPlaybackLoop.start)} · B ${time(webPlaybackLoop.end)}`;
   application.$('loop-b').disabled =
@@ -163,11 +170,11 @@ function renderWebLoop() {
   application.$('loop-enabled').checked = webPlaybackLoop.enabled;
   application.$('loop-status').textContent =
     {
-      preparing: 'Preparing loop…',
-      waiting: 'Loop starts with playback.',
-      ready: 'A/B loop active',
-      error: 'Could not prepare loop.',
-    }[webLoopStatus] || 'Minimum interval: 0.25 s. A seek outside A/B turns the loop off.';
+      preparing: t('Preparing loop…'),
+      waiting: t('Loop starts with playback.'),
+      ready: t('A/B loop active'),
+      error: t('Could not prepare loop.'),
+    }[webLoopStatus] || t('Minimum interval: 0.25 s. A seek outside A/B turns the loop off.');
 }
 function clearWebLoopMarkers() {
   webPlaybackLoop.clear();
@@ -204,7 +211,7 @@ function renderWebAnalysisValues(force = false) {
       const muted = webAnalysisMix.effectiveMuted(activeWebSIDChips())[webAnalysisChip * 3 + voice];
       if (muted) row.classList.add('muted');
       const label = document.createElement('div');
-      label.textContent = `V${voice + 1} · ${pitch ? pitch.name + ' · ' + pitch.hertz.toFixed(1) + ' Hz · ' + pitch.cents.toFixed(0) + ' ct' : '— · ' + (((visuals.frequencies?.[voice] || 0) * (application.lastVisuals.clock === 'ntsc' ? 1022727 : 985248)) / 16777216).toFixed(1) + ' Hz'} · G${visuals.gates?.[voice] || 0} · ${Math.round((visuals.envelopes?.[voice] || 0) * 100)}%`;
+      label.textContent = `V${voice + 1} · ${pitch ? pitch.name + ' · ' + webDecimal(pitch.hertz, 1) + ' Hz · ' + webDecimal(pitch.cents, 0) + ' ct' : '— · ' + webDecimal(((visuals.frequencies?.[voice] || 0) * (application.lastVisuals.clock === 'ntsc' ? 1022727 : 985248)) / 16777216, 1) + ' Hz'} · G${visuals.gates?.[voice] || 0} · ${Math.round((visuals.envelopes?.[voice] || 0) * 100)}%`;
       const keys = document.createElement('div');
       keys.className = 'piano-keys';
       keys.setAttribute('aria-hidden', 'true');
@@ -239,8 +246,10 @@ function renderWebAnalysisValues(force = false) {
   hint.className = 'analysis-hint';
   hint.textContent =
     mode === 'piano'
-      ? 'Approximate register pitch, A4 = 440 Hz. Noise, combined waveforms and digi samples cannot be identified reliably.'
-      : 'Written registers and emulated OSC3/ENV3 values. Read only.';
+      ? t(
+          'Approximate register pitch, A4 = 440 Hz. Noise, combined waveforms and digi samples cannot be identified reliably.'
+        )
+      : t('Written registers and emulated OSC3/ENV3 values. Read only.');
   target.append(hint);
 }
 

@@ -29,7 +29,7 @@ struct AnalysisControlsView: View {
             coordinator.toggleFilterEnabled()
         } label: {
             Label(
-                coordinator.filterEnabled ? String(localized: "Filter an") : String(localized: "Filter aus"),
+                coordinator.filterEnabled ? AppLocalization.string("Filter an") : AppLocalization.string("Filter aus"),
                 systemImage: coordinator.filterEnabled ? "waveform.path.ecg" : "waveform.path"
             )
             .frame(minHeight: 44)

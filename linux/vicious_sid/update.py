@@ -16,6 +16,7 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
+from .localization import tr
 
 REPOSITORY = "DanielMuellerIR/vicious-sidplayer"
 FEED = "https://danielmuellerir.github.io/vicious-sidplayer/linux/stable.json"
@@ -28,7 +29,7 @@ class UpdateError(Exception):
 
 def version(value):
     if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}", value):
-        raise UpdateError("Ungültige Update-Version.")
+        raise UpdateError(tr("Ungültige Update-Version."))
     return tuple(map(int, value.split(".")))
 
 
@@ -48,7 +49,7 @@ def require_https(url):
             "danielmuellerir.github.io",
         }
     ):
-        raise UpdateError("Unzulässige Updatequelle.")
+        raise UpdateError(tr("Unzulässige Updatequelle."))
 
 
 class Redirects(urllib.request.HTTPRedirectHandler):
@@ -66,7 +67,7 @@ class Updater:
 
     def check_cancelled(self):
         if self.cancel():
-            raise UpdateError("Aktualisierung abgebrochen.")
+            raise UpdateError(tr("Aktualisierung abgebrochen."))
 
     def download(self, url, destination, limit):
         require_https(url)
@@ -84,21 +85,21 @@ class Updater:
                     total = int(length)
                 except ValueError as error:
                     raise UpdateError(
-                        "Der Update-Server hat eine ungültige Download-Größe angegeben."
+                        tr("Der Update-Server hat eine ungültige Download-Größe angegeben.")
                     ) from error
                 if total > limit:
-                    raise UpdateError("Update-Download ist zu groß.")
+                    raise UpdateError(tr("Update-Download ist zu groß."))
             with Path(destination).open("xb") as output:
                 while True:
                     self.check_cancelled()
                     if time.monotonic() > deadline:
-                        raise UpdateError("Zeitlimit beim Update-Download überschritten.")
+                        raise UpdateError(tr("Zeitlimit beim Update-Download überschritten."))
                     block = response.read(65536)
                     if not block:
                         break
                     size += len(block)
                     if size > limit:
-                        raise UpdateError("Update-Download ist zu groß.")
+                        raise UpdateError(tr("Update-Download ist zu groß."))
                     output.write(block)
                     self.progress(size, total)
         return size
@@ -108,7 +109,7 @@ class Updater:
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
         if len(raw) > 65536 or len(signature) > 256:
-            raise UpdateError("Updatebeschreibung ist zu groß.")
+            raise UpdateError(tr("Updatebeschreibung ist zu groß."))
         try:
             key = base64.b64decode(
                 (self.bundle / "update-public-key.txt").read_text().strip(), validate=True
@@ -117,11 +118,11 @@ class Updater:
                 base64.b64decode(signature.strip(), validate=True), raw
             )
         except (ValueError, InvalidSignature) as error:
-            raise UpdateError("Die Update-Signatur ist ungültig.") from error
+            raise UpdateError(tr("Die Update-Signatur ist ungültig.")) from error
         try:
             data = json.loads(raw)
         except (ValueError, UnicodeError) as error:
-            raise UpdateError("Updatebeschreibung ist unlesbar.") from error
+            raise UpdateError(tr("Updatebeschreibung ist unlesbar.")) from error
         if (
             not isinstance(data, dict)
             or data.get("product") != "vicious-sid-player"
@@ -130,7 +131,7 @@ class Updater:
             or data.get("arch") != "x86_64"
             or platform.machine() != "x86_64"
         ):
-            raise UpdateError("Das Update gehört nicht zu dieser Anwendung oder Plattform.")
+            raise UpdateError(tr("Das Update gehört nicht zu dieser Anwendung oder Plattform."))
         candidate = data.get("version")
         version(candidate)
         expected = f"https://github.com/{REPOSITORY}/releases/download/v{candidate}/vicious-sid-player-{candidate}-linux-x86_64.tar.gz"
@@ -143,7 +144,7 @@ class Updater:
             or not isinstance(data.get("notes", ""), str)
             or len(data.get("notes", "")) > 12000
         ):
-            raise UpdateError("Ungültige Paketangaben im Update.")
+            raise UpdateError(tr("Ungültige Paketangaben im Update."))
         return data
 
     def fetch_manifest(self):
@@ -170,7 +171,9 @@ class Updater:
             or root.stat().st_uid != os.getuid()
         ):
             raise UpdateError(
-                "Updates sind nur in der aktiven Benutzerinstallation möglich. Nach einem Update bitte neu starten."
+                tr(
+                    "Updates sind nur in der aktiven Benutzerinstallation möglich. Nach einem Update bitte neu starten."
+                )
             )
         return root, root.parent.parent
 
@@ -181,11 +184,11 @@ class Updater:
             try:
                 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
-                raise UpdateError("Eine andere Aktualisierung läuft bereits.") from error
+                raise UpdateError(tr("Eine andere Aktualisierung läuft bereits.")) from error
             self.installation()
             data = self.check()
             if data is None or any(data[key] != expected[key] for key in ("version", "sha256")):
-                raise UpdateError("Das Updateangebot hat sich geändert. Bitte erneut prüfen.")
+                raise UpdateError(tr("Das Updateangebot hat sich geändert. Bitte erneut prüfen."))
             with tempfile.TemporaryDirectory(prefix=".update-", dir=root) as temporary:
                 work = Path(temporary)
                 archive = work / "package.tar.gz"
@@ -197,7 +200,7 @@ class Updater:
                         digest.update(block)
                 if size != data["size"] or digest.hexdigest() != data["sha256"]:
                     raise UpdateError(
-                        "Das Paket stimmt nicht mit der signierten Prüfsumme überein."
+                        tr("Das Paket stimmt nicht mit der signierten Prüfsumme überein.")
                     )
                 stage = work / "package"
                 stage.mkdir()
@@ -206,7 +209,9 @@ class Updater:
                 if (package / "VERSION").read_text().strip() != data["version"] or (
                     package / "update-public-key.txt"
                 ).read_bytes() != (self.bundle / "update-public-key.txt").read_bytes():
-                    raise UpdateError("Paketversion oder Updateschlüssel stimmen nicht überein.")
+                    raise UpdateError(
+                        tr("Paketversion oder Updateschlüssel stimmen nicht überein.")
+                    )
                 self.check_cancelled()
                 empty = work / "empty-library"
                 empty.mkdir()
@@ -227,7 +232,7 @@ class Updater:
                 if not any(
                     json.loads(line).get("event") == "ready" for line in result.stdout.splitlines()
                 ):
-                    raise UpdateError("Die neue Audio-Engine konnte nicht gestartet werden.")
+                    raise UpdateError(tr("Die neue Audio-Engine konnte nicht gestartet werden."))
                 self.check_cancelled()
                 self.installation()
                 # Ausschließlich den bereits installierten, vertrauten Installer
@@ -257,11 +262,11 @@ class Updater:
                     or not (member.isfile() or member.isdir())
                     or path in seen
                 ):
-                    raise UpdateError("Unsicherer Archivpfad oder Dateityp im Update.")
+                    raise UpdateError(tr("Unsicherer Archivpfad oder Dateityp im Update."))
                 seen.add(path)
                 size += member.size
                 if member.size < 0 or member.size > MAX_PACKAGE or size > 1024**3:
-                    raise UpdateError("Entpacktes Update ist zu groß.")
+                    raise UpdateError(tr("Entpacktes Update ist zu groß."))
                 target = destination.joinpath(*path.parts)
                 if member.isdir():
                     target.mkdir(parents=True, exist_ok=True)

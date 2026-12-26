@@ -4,7 +4,7 @@ import ViciousSIDPlayerCore
 extension AppModel {
     func makeAudioExportPresentation() -> AudioExportPresentation? {
         guard let id = currentTrackID, let url = trackURL(for: id) else {
-            errorMessage = String(localized: "Kein Titel für den Audio-Export ausgewählt.")
+            errorMessage = AppLocalization.string("Kein Titel für den Audio-Export ausgewählt.")
             return nil
         }
         func sources(_ entries: [ListeningEntry]) -> [AudioExportSource] {
@@ -14,20 +14,22 @@ extension AppModel {
         }
         var choices = [
             AudioExportChoice(
-                id: 0, title: String(localized: "Aktueller Subtune"),
+                id: 0, title: AppLocalization.string("Aktueller Subtune"),
                 sources: [AudioExportSource(url: url, subtune: coordinator.currentSubtune)],
                 slice: coordinator.playbackLoop.range),
             AudioExportChoice(
-                id: 1, title: String(localized: "Alle Subtunes dieses Titels"), sources: [AudioExportSource(url: url)]),
+                id: 1, title: AppLocalization.string("Alle Subtunes dieses Titels"),
+                sources: [AudioExportSource(url: url)]),
         ]
         if let queue = listening.queue, !queue.items.isEmpty {
             choices.append(
-                AudioExportChoice(id: 2, title: String(localized: "Hörfolge"), sources: sources(queue.items)))
+                AudioExportChoice(id: 2, title: AppLocalization.string("Hörfolge"), sources: sources(queue.items)))
         }
         let visible = listeningEntries(scope: .visible(searchText: searchText, favoritesOnly: favoritesOnly))
         if !visible.isEmpty {
             choices.append(
-                AudioExportChoice(id: 3, title: String(localized: "Sichtbare Bibliothek"), sources: sources(visible)))
+                AudioExportChoice(
+                    id: 3, title: AppLocalization.string("Sichtbare Bibliothek"), sources: sources(visible)))
         }
         return AudioExportPresentation(
             choices: choices,

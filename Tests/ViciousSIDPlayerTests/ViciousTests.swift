@@ -421,7 +421,9 @@ final class ViciousTests: XCTestCase {
         let processor = ViciousProcessor(sampleRate: 44100.0)
         let loadResult = processor.loadSID(sidFile: sid)  // klemmt die 2 ueberstehenden Bytes ab
         XCTAssertEqual(loadResult.diagnostics.count, 1)
-        XCTAssertTrue(loadResult.diagnostics[0].contains("2 Byte(s)"))
+        let warning = try XCTUnwrap(loadResult.diagnostics.first)
+        XCTAssertTrue(warning.contains("$FFFE + 4"))
+        XCTAssertTrue(warning.hasSuffix(CoreLocalization.languageCode == "de" ? "2 Byte." : "2 bytes."))
         processor.initSubtune(sub: 0)
         processor.setVolume(vol: 1.0)
         for _ in 0..<1000 { _ = processor.play() }

@@ -1,5 +1,5 @@
 <div class="player" id="player">
-  <div class="drop-overlay">DROP .SID FILE</div>
+  <div class="drop-overlay" data-l10n>DROP .SID FILE</div>
 
   <!-- ─── Titlebar (macOS Style) ─────────────────────────────────── -->
   <div class="titlebar">
@@ -15,20 +15,20 @@
   <!-- ─── Controls ───────────────────────────────────────────── -->
   <div class="controls">
     <div class="group">
-      <span>TUNE:</span>
-      <select id="track-select" aria-label="Selected SID file">
+      <span data-l10n>TUNE:</span>
+      <select id="track-select" aria-label="Selected SID file" data-l10n-attrs="aria-label">
         <!-- Playlist option entries -->
       </select>
-      <button class="file-btn" id="load-sid" type="button" aria-label="Load SID files">LOAD .SID</button>
+      <button class="file-btn" id="load-sid" type="button" aria-label="Load SID files" data-l10n-attrs="aria-label" data-l10n>LOAD .SID</button>
       <input type="file" id="file-input" accept=".sid" multiple hidden>
-      <button class="file-btn" id="folder-label" type="button" aria-label="Load a SID folder">FOLDER</button>
+      <button class="file-btn" id="folder-label" type="button" aria-label="Load a SID folder" data-l10n-attrs="aria-label" data-l10n>FOLDER</button>
       <input type="file" id="folder-input" multiple hidden>
       <label id="playlist-label">
         <input type="checkbox" id="auto-next" checked>
-        <span>AUTO NEXT</span>
+        <span data-l10n>AUTO NEXT</span>
       </label>
-      <label for="clock-mode">CLOCK:</label>
-      <select id="clock-mode" aria-label="C64 clock">
+      <label for="clock-mode" data-l10n>CLOCK:</label>
+      <select id="clock-mode" aria-label="C64 clock" data-l10n-attrs="aria-label">
         <option value="auto">AUTO</option>
         <option value="pal">PAL</option>
         <option value="ntsc">NTSC</option>
@@ -36,81 +36,81 @@
     </div>
     <div class="group">
       <div id="subtune-controls" style="display: none; align-items: center; gap: 6px; margin-right: 8px;">
-        <button id="prev-subtune" aria-label="Previous subtune" aria-describedby="subtune-label">◀</button>
+        <button id="prev-subtune" aria-label="Previous subtune" aria-describedby="subtune-label" data-l10n-attrs="aria-label">◀</button>
         <span id="subtune-label" style="font-size: 12px; color: var(--text-primary);">SUBTUNE: 1/1</span>
-        <button id="next-subtune" aria-label="Next subtune" aria-describedby="subtune-label">▶</button>
+        <button id="next-subtune" aria-label="Next subtune" aria-describedby="subtune-label" data-l10n-attrs="aria-label">▶</button>
       </div>
-      <button id="previous-track" aria-label="Previous listening entry">⏮</button>
-      <button id="next-track" aria-label="Next listening entry">⏭</button>
-      <label><input type="checkbox" id="listening-shuffle"> Shuffle</label>
-      <button id="play-btn" disabled>▶ PLAY</button>
+      <button id="previous-track" aria-label="Previous listening entry" data-l10n-attrs="aria-label">⏮</button>
+      <button id="next-track" aria-label="Next listening entry" data-l10n-attrs="aria-label">⏭</button>
+      <label data-l10n><input type="checkbox" id="listening-shuffle"> Shuffle</label>
+      <button id="play-btn" disabled data-l10n>▶ PLAY</button>
     </div>
   </div>
 
   <!-- ─── Timeline / Scrubber ─────────────────────────────────── -->
   <div class="timeline-container">
     <span class="scrub-lbl" id="time-current">0:00</span>
-    <input type="range" id="position-scrubber" aria-label="Playback position" min="0" max="360" value="0" disabled>
+    <input type="range" id="position-scrubber" aria-label="Playback position" min="0" max="360" value="0" disabled data-l10n-attrs="aria-label">
     <span class="scrub-lbl" id="time-total">6:00</span>
-    <span class="scrub-lbl" style="margin-left: 8px;">VOL:</span>
-    <input type="range" id="volume-slider" aria-label="Volume" min="0" max="1" step="0.05" value="0.3" style="width: 70px;">
+    <span class="scrub-lbl" style="margin-left: 8px;" data-l10n>VOL:</span>
+    <input type="range" id="volume-slider" aria-label="Volume" min="0" max="1" step="0.05" value="0.3" style="width: 70px;" data-l10n-attrs="aria-label">
   </div>
 
   <!-- ─── Main Content Area ───────────────────────────────────── -->
   <div class="main">
     <!-- Sidebar / Playlist -->
     <div class="sidebar">
-      <div class="sidebar-tabs" role="tablist" aria-label="Collection view">
-        <button id="tab-library" role="tab" aria-controls="library-panel" tabindex="0">Music</button>
-        <button id="tab-lists" role="tab" aria-controls="lists-panel" tabindex="-1">Lists</button>
-        <button id="tab-queue" role="tab" aria-controls="queue-panel" tabindex="-1">Queue</button>
-        <button id="tab-history" role="tab" aria-controls="history-panel" tabindex="-1">History</button>
+      <div class="sidebar-tabs" role="tablist" aria-label="Collection view" data-l10n-attrs="aria-label">
+        <button id="tab-library" role="tab" aria-controls="library-panel" tabindex="0" data-l10n>Music</button>
+        <button id="tab-lists" role="tab" aria-controls="lists-panel" tabindex="-1" data-l10n>Lists</button>
+        <button id="tab-queue" role="tab" aria-controls="queue-panel" tabindex="-1" data-l10n>Queue</button>
+        <button id="tab-history" role="tab" aria-controls="history-panel" tabindex="-1" data-l10n>History</button>
       </div>
       <div id="listening-status" class="listening-status" role="status"></div>
       <div class="collection-panel" id="library-panel" role="tabpanel" aria-labelledby="tab-library">
-        <div class="sidebar-tools" id="collection-actions"><button id="collection-open">Import / export personal collection</button><button id="audit-open">Check collection / find missing files</button></div>
+        <div class="sidebar-tools" id="collection-actions"><button id="collection-open" data-l10n>Import / export personal collection</button><button id="audit-open" data-l10n>Check collection / find missing files</button></div>
         <div class="sidebar-tools" id="library-tools">
-          <input id="library-search" type="search" placeholder="Search titles or folders" aria-label="Search titles or folders">
-          <label><input type="checkbox" id="favorites-only"> Favorites only</label>
-          <label><input type="checkbox" id="never-heard"> Never heard</label>
-          <div class="tool-row"><button id="play-library">Play all</button><button id="play-selection">Play results</button><button id="play-favorites">Favorites</button></div>
-          <div class="tool-row"><input id="folder-path" placeholder="Folder path" aria-label="Folder path"><button id="play-folder">Play folder</button></div>
-          <div class="tool-row"><button id="save-selection">Save results</button><button id="clear-library">Clear</button></div>
-          <select id="append-list" aria-label="List for adding tracks"><option value="">Add tracks to a list…</option></select>
+          <input id="library-search" type="search" placeholder="Search titles or folders" aria-label="Search titles or folders" data-l10n-attrs="placeholder aria-label">
+          <label data-l10n><input type="checkbox" id="favorites-only"> Favorites only</label>
+          <label data-l10n><input type="checkbox" id="never-heard"> Never heard</label>
+          <div class="tool-row"><button id="play-library" data-l10n>Play all</button><button id="play-selection" data-l10n>Play results</button><button id="play-favorites" data-l10n>Favorites</button></div>
+          <div class="tool-row"><input id="folder-path" placeholder="Folder path" aria-label="Folder path" data-l10n-attrs="placeholder aria-label"><button id="play-folder" data-l10n>Play folder</button></div>
+          <div class="tool-row"><button id="save-selection" data-l10n>Save results</button><button id="clear-library" data-l10n>Clear</button></div>
+          <select id="append-list" aria-label="List for adding tracks" data-l10n-attrs="aria-label"><option value="" data-l10n>Add tracks to a list…</option></select>
         </div>
         <div class="track-list" id="track-list">
           <!-- Javascript renders track rows here -->
         </div>
-        <div class="tool-row pagination" id="entries-pagination"><button id="entries-previous" aria-label="Previous page">‹</button><span id="entries-page"></span><button id="entries-next" aria-label="Next page">›</button></div>
+        <div class="tool-row pagination" id="entries-pagination"><button id="entries-previous" aria-label="Previous page" data-l10n-attrs="aria-label">‹</button><span id="entries-page"></span><button id="entries-next" aria-label="Next page" data-l10n-attrs="aria-label">›</button></div>
       </div>
       <div class="collection-panel" id="lists-panel" role="tabpanel" aria-labelledby="tab-lists" hidden>
         <div class="sidebar-tools" id="lists-tools" hidden>
-          <select id="list-picker" aria-label="Saved listening list"></select>
-          <div class="tool-row"><button id="new-list">New</button><button id="rename-list">Rename</button><button id="delete-list">Delete</button></div>
-          <div class="tool-row"><button id="play-list">Play list</button><button id="append-subtune">Add current subtune</button></div>
-          <small>List changes apply the next time you start it.</small>
+          <select id="list-picker" aria-label="Saved listening list" data-l10n-attrs="aria-label"></select>
+          <div class="tool-row"><button id="new-list" data-l10n>New</button><button id="rename-list" data-l10n>Rename</button><button id="delete-list" data-l10n>Delete</button></div>
+          <div class="tool-row"><button id="play-list" data-l10n>Play list</button><button id="append-subtune" data-l10n>Add current subtune</button></div>
+          <small data-l10n>List changes apply the next time you start it.</small>
         </div>
       </div>
       <div class="collection-panel" id="queue-panel" role="tabpanel" aria-labelledby="tab-queue" hidden>
         <div class="sidebar-tools" id="queue-tools" hidden>
           <strong id="queue-title"></strong><span id="queue-position"></span>
-          <div class="tool-row"><button id="save-queue">Save as list</button><button id="end-queue">End queue</button></div>
+          <div class="tool-row"><button id="save-queue" data-l10n>Save as list</button><button id="end-queue" data-l10n>End queue</button></div>
         </div>
       </div>
       <div class="collection-panel" id="history-panel" role="tabpanel" aria-labelledby="tab-history" hidden>
         <div class="sidebar-tools" id="history-tools" hidden>
-          <select id="history-section" aria-label="Personal data view"><option value="events">Listening history</option><option value="bookmarks">Bookmarks</option><option value="notes">Personal notes</option></select>
-          <div class="tool-row"><button id="add-bookmark">Bookmark</button><button id="add-note">Note</button><button id="clear-history">Clear history</button></div>
-          <small>Up to 2,000 plays / 180 days. Heard status stays until you clear history.</small>
+          <select id="history-section" aria-label="Personal data view" data-l10n-attrs="aria-label"><option value="events" data-l10n>Listening history</option><option value="bookmarks" data-l10n>Bookmarks</option><option value="notes" data-l10n>Personal notes</option></select>
+          <div class="tool-row"><button id="add-bookmark" data-l10n>Bookmark</button><button id="add-note" data-l10n>Note</button><button id="clear-history" data-l10n>Clear history</button></div>
+          <small data-l10n>Up to 2,000 plays / 180 days. Heard status stays until you clear history.</small>
           <div id="history-status" role="status"></div>
         </div>
       </div>
-      <div class="status" tabindex="0" role="group" aria-label="Current SID information">
-        <div class="line"><span>TITLE:</span><span id="meta-title">---</span></div>
-        <div class="line"><span>COMPOSER:</span><span id="meta-author">---</span></div>
+      <div class="status" tabindex="0" role="group" aria-label="Current SID information" data-l10n-attrs="aria-label">
+        <div class="line"><span data-l10n>TITLE:</span><span id="meta-title">---</span></div>
+        <div class="line"><span data-l10n>COMPOSER:</span><span id="meta-author">---</span></div>
         <div class="line"><span>INFO:</span><span id="meta-info">---</span></div>
-        <div class="line"><span>CLOCK:</span><span id="meta-clock">PAL (AUTO)</span></div>
-        <button id="favorite-subtune" disabled>☆ Favorite subtune</button>
+        <div class="line"><span data-l10n>CLOCK:</span><span id="meta-clock">PAL (AUTO)</span></div>
+        <button id="favorite-subtune" disabled data-l10n>☆ Favorite subtune</button>
         <div id="error-display" role="alert" class="error-msg" style="display: none;"></div>
         <p id="drop-warning" role="status" class="error-msg" hidden></p>
       </div>
@@ -118,94 +118,94 @@
 
     <!-- Visualizer Container -->
     <div class="visualizer-container" id="visualizer-container">
-      <div class="scope-toolbar"><label id="scope-chip-label">Scope <select id="scope-chip" aria-label="Displayed SID chip"></select></label><span id="scope-model"></span><label>View <select id="analysis-view" aria-label="Analysis view"><option value="scope">Scope</option><option value="piano">Piano / Hz</option><option value="registers">Registers</option></select></label><button id="analysis-open">Mix / Solo</button></div>
-      <div class="loop-controls"><button id="loop-a">Set A</button><button id="loop-b">Set B</button><label><input id="loop-enabled" type="checkbox"> A/B</label><button id="loop-clear" aria-label="Clear A/B markers">Clear</button><span id="loop-markers"></span><small id="loop-status"></small></div>
+      <div class="scope-toolbar"><label id="scope-chip-label" data-l10n>Scope <select id="scope-chip" aria-label="Displayed SID chip" data-l10n-attrs="aria-label"></select></label><span id="scope-model"></span><label data-l10n>View <select id="analysis-view" aria-label="Analysis view" data-l10n-attrs="aria-label"><option value="scope" data-l10n>Scope</option><option value="piano" data-l10n>Piano / Hz</option><option value="registers" data-l10n>Registers</option></select></label><button id="analysis-open" data-l10n>Mix / Solo</button></div>
+      <div class="loop-controls"><button id="loop-a" data-l10n>Set A</button><button id="loop-b" data-l10n>Set B</button><label><input id="loop-enabled" type="checkbox"> A/B</label><button id="loop-clear" aria-label="Clear A/B markers" data-l10n-attrs="aria-label" data-l10n>Clear</button><span id="loop-markers"></span><small id="loop-status"></small></div>
       <div id="analysis-values" hidden></div>
-      <div class="scope-canvas" id="scope-canvas"><canvas id="oscilloscope"></canvas></div>
+      <div class="scope-canvas" id="scope-canvas"><canvas id="oscilloscope" role="img" aria-label="SID oscilloscope" data-l10n-attrs="aria-label"></canvas></div>
     </div>
   </div>
 
   <dialog id="list-name-dialog" aria-labelledby="list-name-heading">
-    <form id="list-name-form"><h3 id="list-name-heading">Save listening list</h3>
+    <form id="list-name-form"><h3 id="list-name-heading" data-l10n>Save listening list</h3>
       <label>Name <input id="list-name" required maxlength="200"></label>
-      <div class="tool-row"><button type="button" id="cancel-list-name">Cancel</button><button type="submit">Save</button></div>
+      <div class="tool-row"><button type="button" id="cancel-list-name" data-l10n>Cancel</button><button type="submit" data-l10n>Save</button></div>
     </form>
   </dialog>
   <dialog id="entry-subtune-dialog" aria-labelledby="entry-subtune-heading">
-    <form id="entry-subtune-form"><h3 id="entry-subtune-heading">Choose subtune</h3>
+    <form id="entry-subtune-form"><h3 id="entry-subtune-heading" data-l10n>Choose subtune</h3>
       <label>Subtune <input id="entry-subtune" type="number" min="1" max="256" required></label>
-      <div class="tool-row"><button type="button" id="cancel-entry-subtune">Cancel</button><button type="submit">Apply</button></div>
+      <div class="tool-row"><button type="button" id="cancel-entry-subtune" data-l10n>Cancel</button><button type="submit" data-l10n>Apply</button></div>
     </form>
   </dialog>
 
   <!-- ─── Footer ─────────────────────────────────────────────── -->
   <div class="footer">
     <div>
-      <button id="theme-btn">DARK</button>
+      <button id="theme-btn" data-l10n>DARK</button>
       <span>VICIOUS SID PLAYER // VERSION {{VERSION}}</span>
     </div>
-    <div id="footer-state">■ IDLE</div>
+    <div id="footer-state" data-l10n>■ IDLE</div>
   </div>
 </div>
 
 <dialog id="history-editor" aria-labelledby="history-editor-title">
   <form id="history-editor-form">
-    <h2 id="history-editor-title">Personal note</h2>
+    <h2 id="history-editor-title" data-l10n>Personal note</h2>
     <p id="history-editor-reference"></p>
-    <label id="history-note-scope-label">Applies to <select id="history-note-scope"><option value="subtune">This subtune</option><option value="file">Whole file</option></select></label>
-    <label for="history-editor-text">Name or note</label>
+    <label id="history-note-scope-label" data-l10n>Applies to <select id="history-note-scope"><option value="subtune" data-l10n>This subtune</option><option value="file" data-l10n>Whole file</option></select></label>
+    <label for="history-editor-text" data-l10n>Name or note</label>
     <textarea id="history-editor-text" rows="7" maxlength="16000"></textarea>
-    <div class="tool-row"><button type="button" id="history-editor-cancel">Cancel</button><button type="submit">Save</button></div>
+    <div class="tool-row"><button type="button" id="history-editor-cancel" data-l10n>Cancel</button><button type="submit" data-l10n>Save</button></div>
   </form>
 </dialog>
 
 <dialog id="analysis-dialog" aria-labelledby="analysis-heading">
   <div class="analysis-layout">
-    <div class="analysis-chip-header"><h2 id="analysis-heading">SID mix</h2><button id="analysis-close">Close</button></div>
+    <div class="analysis-chip-header"><h2 id="analysis-heading" data-l10n>SID mix</h2><button id="analysis-close" data-l10n>Close</button></div>
     <div id="analysis-groups"></div>
-    <button id="analysis-clear-solo">Clear solos</button>
-    <p>Multiple solos play together. Voice and chip mutes stay active and take priority. Solos on inactive chips do not silence the current tune.</p>
+    <button id="analysis-clear-solo" data-l10n>Clear solos</button>
+    <p data-l10n>Multiple solos play together. Voice and chip mutes stay active and take priority. Solos on inactive chips do not silence the current tune.</p>
   </div>
 </dialog>
 
 <dialog id="audit-dialog" aria-labelledby="audit-heading">
   <div class="collection-layout">
-    <div class="collection-heading"><h2 id="audit-heading">Check collection</h2><button id="audit-close" type="button">Close</button></div>
-    <p>Checks the files selected in this session. Reopen files or a folder to find saved references again. A browser cannot prove that an unselected file was deleted. Music files are never modified or deleted.</p>
-    <p>STIL and native song-length databases are unavailable in the web player.</p>
-    <div class="tool-row"><button id="audit-start" type="button">Check selected files</button><button id="audit-cancel" type="button" hidden>Cancel check</button><button id="audit-export" type="button" disabled>Save report</button></div>
-    <progress id="audit-progress" hidden value="0" max="1"></progress>
+    <div class="collection-heading"><h2 id="audit-heading" data-l10n>Check collection</h2><button id="audit-close" type="button" data-l10n>Close</button></div>
+    <p data-l10n>Checks the files selected in this session. Reopen files or a folder to find saved references again. A browser cannot prove that an unselected file was deleted. Music files are never modified or deleted.</p>
+    <p data-l10n>STIL and native song-length databases are unavailable in the web player.</p>
+    <div class="tool-row"><button id="audit-start" type="button" data-l10n>Check selected files</button><button id="audit-cancel" type="button" hidden data-l10n>Cancel check</button><button id="audit-export" type="button" disabled data-l10n>Save report</button></div>
+    <progress id="audit-progress" hidden value="0" max="1" aria-label="Collection check progress" data-l10n-attrs="aria-label"></progress>
     <p id="audit-status" role="status" aria-live="polite"></p>
-    <label>Findings <select id="audit-filter"><option value="">All findings</option><option value="damaged">Damaged or unreadable</option><option value="unsupported">Unsupported</option><option value="duplicate">Identical contents</option><option value="missingLength">Unknown duration</option><option value="missing">Unavailable reference</option><option value="moved">Found again</option><option value="ambiguous">Ambiguous association</option><option value="changed">Changed contents</option><option value="unverified">Unknown identity</option></select></label>
+    <label data-l10n>Findings <select id="audit-filter"><option value="" data-l10n>All findings</option><option value="damaged" data-l10n>Damaged or unreadable</option><option value="unsupported" data-l10n>Unsupported</option><option value="duplicate" data-l10n>Identical contents</option><option value="missingLength" data-l10n>Unknown duration</option><option value="missing" data-l10n>Unavailable reference</option><option value="moved" data-l10n>Found again</option><option value="ambiguous" data-l10n>Ambiguous association</option><option value="changed" data-l10n>Changed contents</option><option value="unverified" data-l10n>Unknown identity</option></select></label>
     <div id="audit-rows"></div>
-    <div class="tool-row collection-pagination"><button id="audit-previous" type="button">Previous</button><span id="audit-page"></span><button id="audit-next" type="button">Next</button></div>
+    <div class="tool-row collection-pagination"><button id="audit-previous" type="button" data-l10n>Previous</button><span id="audit-page"></span><button id="audit-next" type="button" data-l10n>Next</button></div>
     <p id="audit-selection"></p>
-    <button id="audit-apply" type="button" disabled>Update selected references</button>
+    <button id="audit-apply" type="button" disabled data-l10n>Update selected references</button>
   </div>
 </dialog>
 <dialog id="collection-dialog" aria-labelledby="collection-heading">
   <div class="collection-layout">
-    <div class="collection-heading"><h2 id="collection-heading">Personal collection</h2><button id="collection-close" type="button">Close</button></div>
-    <p>Exchange favorites, lists, bookmarks and notes with the Mac and iPhone apps. Music files and file permissions are never included.</p>
+    <div class="collection-heading"><h2 id="collection-heading" data-l10n>Personal collection</h2><button id="collection-close" type="button" data-l10n>Close</button></div>
+    <p data-l10n>Exchange favorites, lists, bookmarks and notes with the Mac and iPhone apps. Music files and file permissions are never included.</p>
     <p id="collection-protection" class="collection-warning" role="status"></p>
-    <label>Action <select id="collection-mode"><option value="import">Import collection file</option><option value="export">Export this browser's collection</option></select></label>
+    <label data-l10n>Action <select id="collection-mode"><option value="import" data-l10n>Import collection file</option><option value="export" data-l10n>Export this browser's collection</option></select></label>
     <div id="collection-import-controls">
-      <label>Collection JSON file <input id="collection-file" type="file" accept=".json,application/json"></label>
+      <label data-l10n>Collection JSON file <input id="collection-file" type="file" accept=".json,application/json"></label>
     </div>
-    <fieldset id="collection-areas"><legend>Included data</legend></fieldset>
+    <fieldset id="collection-areas"><legend data-l10n>Included data</legend></fieldset>
     <p id="collection-unsupported"></p>
     <div id="collection-preview" hidden>
-      <div class="tool-row"><button id="collection-refresh" type="button">Refresh preview</button><button id="collection-original" type="button">Save original file</button></div>
+      <div class="tool-row"><button id="collection-refresh" type="button" data-l10n>Refresh preview</button><button id="collection-original" type="button" data-l10n>Save original file</button></div>
       <p id="collection-summary" role="status"></p>
       <div id="collection-rows"></div>
-      <div class="tool-row collection-pagination"><button id="collection-previous" type="button">Previous</button><span id="collection-page"></span><button id="collection-next" type="button">Next</button></div>
+      <div class="tool-row collection-pagination"><button id="collection-previous" type="button" data-l10n>Previous</button><span id="collection-page"></span><button id="collection-next" type="button" data-l10n>Next</button></div>
       <label id="collection-skip-row" hidden><input id="collection-skip" type="checkbox"><span id="collection-skip-label"></span></label>
-      <button id="collection-apply" type="button" disabled>Import selected data</button>
+      <button id="collection-apply" type="button" disabled data-l10n>Import selected data</button>
     </div>
     <div id="collection-export-controls" hidden>
       <p id="collection-export-report"></p>
-      <label id="collection-export-ack-row" hidden><input id="collection-export-ack" type="checkbox">Export this partial or unverified collection; keep all unresolved data in this browser.</label>
-      <button id="collection-export" type="button">Download collection JSON</button>
+      <label id="collection-export-ack-row" hidden data-l10n><input id="collection-export-ack" type="checkbox">Export this partial or unverified collection; keep all unresolved data in this browser.</label>
+      <button id="collection-export" type="button" data-l10n>Download collection JSON</button>
     </div>
     <p id="collection-error" role="status" aria-live="polite"></p>
   </div>

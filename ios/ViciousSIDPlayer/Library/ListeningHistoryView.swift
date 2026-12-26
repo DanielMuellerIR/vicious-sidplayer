@@ -93,7 +93,7 @@ struct ListeningHistoryView: View {
                         }
                     }
                 }
-                .navigationTitle(target.position == nil ? "Notiz" : "Lesezeichen")
+                .navigationTitle(target.position == nil ? Text("Notiz") : Text("Lesezeichen"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { editor = nil } }
@@ -118,8 +118,9 @@ struct ListeningHistoryView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(event.title).font(.headline)
                 detail(event.reference)
-                Text(event.lastHeardAt, format: .dateTime.day().month().hour().minute()).font(.caption).foregroundStyle(
-                    .secondary)
+                Text(event.lastHeardAt, format: .dateTime.day().month().hour().minute().locale(AppLocalization.locale))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Text("\(PlaytimeFormat.string(event.heardSeconds)) gehört").font(.caption).foregroundStyle(.secondary)
                 playButtons(event.reference, position: event.lastPosition)
             }.padding(.vertical, 4)
@@ -163,7 +164,7 @@ struct ListeningHistoryView: View {
         HistoryReferenceLabel(reference).font(.caption).foregroundStyle(.secondary)
     }
 
-    private func empty(_ title: String, _ message: String) -> some View {
+    private func empty(_ title: LocalizedStringKey, _ message: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.headline)
             Text(message).foregroundStyle(.secondary)

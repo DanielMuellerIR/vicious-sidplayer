@@ -327,12 +327,8 @@ struct OscilloscopeView: View {
 
     private func drawHUD(context: inout GraphicsContext, width: CGFloat, height: CGFloat) {
         let model = coordinator.modelForChip(displayedChip) == 8580 ? "8580" : "6581"
-        // Ueber eine String-Variable statt direkt als Literal: `Text` mit einem
-        // Literal wuerde den Text als Uebersetzungsschluessel behandeln, und
-        // Chipbezeichnungen uebersetzt man nicht.
-        let hudLine = "CHIP: C64 " + model + " // 3 TRACE"
         let resolved = context.resolve(
-            Text(hudLine)
+            Text("CHIP: C64 \(model) // 3 KURVEN")
                 .font(.system(size: 9, design: .monospaced))
                 .foregroundColor(palette.scopeHUD)
         )

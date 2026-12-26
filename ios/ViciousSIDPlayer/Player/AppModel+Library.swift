@@ -59,7 +59,7 @@ extension AppModel {
         guard !collectionTransfer.isApplying else { return }
         let services = self.services
         guard let library = services.library else {
-            errorMessage = "Der Musikordner der App ist nicht erreichbar."
+            errorMessage = AppLocalization.string("Der Musikordner der App ist nicht erreichbar.")
             return
         }
         // Waehrend "Bibliothek zuruecksetzen" laeuft, keinen Abgleich starten:
@@ -164,7 +164,7 @@ extension AppModel {
         guard SidFileType.matches(url) else {
             // Sollte nicht vorkommen — die App registriert nur den SID-Typ.
             // Trotzdem sauber melden statt still zu schlucken.
-            errorMessage = "\(url.lastPathComponent) ist keine SID-Datei."
+            errorMessage = AppLocalization.string("\(url.lastPathComponent) ist keine SID-Datei.")
             return
         }
         let inbox = services.library?.root
@@ -211,14 +211,15 @@ extension AppModel {
     private func startImport(_ job: PendingImportJob) -> Bool {
         guard !collectionTransfer.isApplying else { return false }
         guard let library = services.library else {
-            errorMessage = "Der Musikordner der App ist nicht erreichbar."
+            errorMessage = AppLocalization.string("Der Musikordner der App ist nicht erreichbar.")
             return false
         }
         // Fail-closed: waehrend "Bibliothek zuruecksetzen" laeuft, startet kein
         // Import. Sonst kopierte er in einen Ordner, den der Reset gerade
         // leert — die frisch importierten Dateien waeren sofort wieder weg.
         guard services.resetTask == nil else {
-            errorMessage = "Die Bibliothek wird gerade zurückgesetzt. Bitte danach erneut importieren."
+            errorMessage = AppLocalization.string(
+                "Die Bibliothek wird gerade zurückgesetzt. Bitte danach erneut importieren.")
             return false
         }
         // Zwei Importe gleichzeitig waeren nicht falsch, aber unuebersichtlich:
@@ -283,7 +284,7 @@ extension AppModel {
         case .finished(let report):
             services.importTally.add(report)
         case .failed(let message):
-            errorMessage = "Import fehlgeschlagen: \(message)"
+            errorMessage = AppLocalization.string("Import fehlgeschlagen: \(message)")
             services.importTally.hadFailure = true
         }
 
@@ -368,7 +369,7 @@ extension AppModel {
     func resetLibrary(keepFavorites: Bool) {
         guard !collectionTransfer.isApplying else { return }
         guard let library = services.library else {
-            errorMessage = "Der Musikordner der App ist nicht erreichbar."
+            errorMessage = AppLocalization.string("Der Musikordner der App ist nicht erreichbar.")
             return
         }
         // Zuruecksetzen ist eine exklusive Operation und darf sich nicht selbst
@@ -378,7 +379,7 @@ extension AppModel {
         // die Sperren in `startImport` und `reloadLibrary` saehen dann keinen
         // laufenden Reset mehr.
         guard services.resetTask == nil else {
-            errorMessage = "Die Bibliothek wird bereits zurückgesetzt."
+            errorMessage = AppLocalization.string("Die Bibliothek wird bereits zurückgesetzt.")
             return
         }
 
@@ -427,7 +428,8 @@ extension AppModel {
                 self.services.resetTask = nil
                 switch outcome {
                 case .failure(let error):
-                    self.errorMessage = "Zurücksetzen fehlgeschlagen: \(error.localizedDescription)"
+                    self.errorMessage = AppLocalization.string(
+                        "Zurücksetzen fehlgeschlagen: \(error.localizedDescription)")
                     self.metadataIndex.refresh(library: library)
                     self.resolveComputedLengthIfNeeded()
                     self.syncPlaybackLoop()
@@ -448,8 +450,8 @@ extension AppModel {
                     self.applyLibrary(tracks: [], folderTree: AppModel.emptyFolderTree)
                     if !keepFavorites { self.setFavorites([]) }
                     if !report.retainedCleanupDirectories.isEmpty {
-                        self.errorMessage =
-                            "Bibliothek zurückgesetzt. Speicher konnte nicht vollständig freigegeben werden."
+                        self.errorMessage = AppLocalization.string(
+                            "Bibliothek zurückgesetzt. Speicher konnte nicht vollständig freigegeben werden.")
                     }
                     self.reloadLibrary(restoreSession: false)
                 }

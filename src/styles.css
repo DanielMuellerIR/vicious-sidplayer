@@ -487,6 +487,7 @@ select {
 .sidebar-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
 .sidebar-tools { display: flex; flex-direction: column; padding: 6px 10px; gap: 6px; border-bottom: 1px solid var(--border); }
 [hidden] { display: none !important; }
+.sidebar-tools button, dialog button { height: auto; min-height: 28px; }
 .sidebar-tools input:not([type="checkbox"]), dialog input { width: 100%; min-width: 0; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: 4px; padding: 6px; }
 .tool-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .tool-row button { font-size: 11px; padding: 4px 7px; }

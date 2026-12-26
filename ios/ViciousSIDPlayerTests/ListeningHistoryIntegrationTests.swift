@@ -406,7 +406,10 @@ final class ListeningHistoryIntegrationTests: XCTestCase {
         XCTAssertFalse(model.coordinator.isPlaying)
         try Data("changed".utf8).write(to: directory.appendingPathComponent("Documents/Tune.sid"))
         model.playHistoryReference(reference, position: 0)
-        XCTAssertEqual(model.errorMessage, "Der Titel fehlt oder sein Inhalt wurde geändert.")
+        let expectedMessage =
+            CoreLocalization.languageCode == "de"
+            ? "Der Titel fehlt oder sein Inhalt wurde geändert." : "The tune is missing or its contents have changed."
+        XCTAssertEqual(model.errorMessage, expectedMessage)
         XCTAssertFalse(model.coordinator.isPlaying)
     }
 

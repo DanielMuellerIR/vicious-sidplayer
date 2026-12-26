@@ -11,6 +11,8 @@ from PySide6.QtDBus import (
     QDBusObjectPath,
 )
 
+from .localization import tr
+
 ROOT = "org.mpris.MediaPlayer2"
 PLAYER = ROOT + ".Player"
 PATH = "/org/mpris/MediaPlayer2"
@@ -164,7 +166,11 @@ class MPRIS:
                 if not self.active:
                     self.bus.unregisterService(self.service)
         if not self.active:
-            qWarning("MPRIS registration failed; desktop media controls are unavailable")
+            qWarning(
+                tr(
+                    "MPRIS-Registrierung fehlgeschlagen. Die Mediensteuerung des Desktops ist nicht verfügbar."
+                )
+            )
             return
         window.engine.stateChanged.connect(self.changed)
         window.engine.libraryChanged.connect(self.changed)

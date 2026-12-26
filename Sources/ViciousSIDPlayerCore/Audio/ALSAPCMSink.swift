@@ -179,7 +179,7 @@
                 // pausiert oder durch, wird nicht erneut gestartet, sondern ein neuer
                 // gebaut. Das ist ein Programmierfehler des Aufrufers und kein
                 // Geraeteproblem — deshalb `.invalidState` und nicht `.ioFailure`.
-                throw PCMSinkError.invalidState("ALSAPCMSink wurde bereits gestartet.")
+                throw PCMSinkError.invalidState(CoreLocalization.string("ALSAPCMSink wurde bereits gestartet."))
             }
             // Aufbau und Zustandswechsel bleiben zusammen gesperrt: stop() und ein
             // zweiter start() dürfen kein halb geöffnetes Gerät übernehmen.
@@ -374,7 +374,7 @@
                 // Sollte nicht vorkommen: `start()` setzt beides, bevor der Thread
                 // losfaehrt. Trotzdem einen Grund hinterlassen, damit ein Warter nicht
                 // faelschlich `.notStarted` gemeldet bekommt.
-                setFailure("Wiedergabe-Thread ohne geoeffnetes Geraet gestartet.")
+                setFailure(CoreLocalization.string("Wiedergabe-Thread ohne geöffnetes Gerät gestartet."))
                 finish(drain: false)
                 return
             }
@@ -546,8 +546,9 @@
                     let rc = snd_pcm_prepare(handle)
                     if rc < 0 {
                         setFailure(
-                            "Neustart nach Underrun fehlgeschlagen: "
-                                + ALSAPCMSink.alsaMessage(rc))
+                            String(
+                                format: CoreLocalization.string("Neustart nach Underrun fehlgeschlagen: %@"),
+                                ALSAPCMSink.alsaMessage(rc)))
                         return false
                     }
                     continue
@@ -562,7 +563,7 @@
                     if rc == -EAGAIN {
                         resumeAttempts += 1
                         if resumeAttempts > 100 {  // ~10 s Geduld
-                            setFailure("Geraet ist nach Suspend nicht aufgewacht.")
+                            setFailure(CoreLocalization.string("Gerät ist nach Standby nicht aufgewacht."))
                             return false
                         }
                         Thread.sleep(forTimeInterval: 0.1)
@@ -574,8 +575,9 @@
                         let prepared = snd_pcm_prepare(handle)
                         if prepared < 0 {
                             setFailure(
-                                "Neustart nach Suspend fehlgeschlagen: "
-                                    + ALSAPCMSink.alsaMessage(prepared))
+                                String(
+                                    format: CoreLocalization.string("Neustart nach Standby fehlgeschlagen: %@"),
+                                    ALSAPCMSink.alsaMessage(prepared)))
                             return false
                         }
                     }
@@ -594,8 +596,9 @@
                 }
 
                 setFailure(
-                    "Schreiben ans Audiogeraet fehlgeschlagen: "
-                        + ALSAPCMSink.alsaMessage(err))
+                    String(
+                        format: CoreLocalization.string("Schreiben ans Audiogerät fehlgeschlagen: %@"),
+                        ALSAPCMSink.alsaMessage(err)))
                 return false
             }
             return true
@@ -692,7 +695,7 @@
         /// den normalen errno-Werten auch die ALSA-eigenen Codes.
         private static func alsaMessage(_ code: Int32) -> String {
             guard let text = snd_strerror(code) else {
-                return "unbekannter ALSA-Fehler (\(code))"
+                return String(format: CoreLocalization.string("unbekannter ALSA-Fehler (%d)"), code)
             }
             return String(cString: text)
         }

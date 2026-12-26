@@ -231,7 +231,8 @@ final class DesktopAudio {
         preparedLoop = prepared
         if let processor, !processor.installLoop(prepared) {
             loop.setEnabled(false)
-            throw PCMSinkError.invalidState("Die A/B-Schleife passt nicht mehr zur aktuellen Wiedergabe.")
+            throw PCMSinkError.invalidState(
+                CoreLocalization.string("Die A/B-Schleife passt nicht mehr zur aktuellen Wiedergabe."))
         }
     }
     func cancelLoopPreparation() {

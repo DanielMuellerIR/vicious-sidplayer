@@ -16,7 +16,8 @@ struct DesktopMain {
                 argument("--support-dir").map({ URL(fileURLWithPath: $0, isDirectory: true) })
                 ?? MusicLibraryLocation.support()
         else {
-            output.write(.error("Der Ordner für die Desktop-Einstellungen ist nicht verfügbar."))
+            output.write(
+                .error(CoreLocalization.string("Der Ordner für die Desktop-Einstellungen ist nicht verfügbar.")))
             return
         }
         let engine = DesktopEngine(support: support, root: argument("--root"), output: output)
@@ -167,7 +168,8 @@ final class DesktopEngine {
             } catch {
                 settingsWritable = false
                 errorMessage =
-                    "Die Desktop-Einstellungen sind nicht lesbar. Die vorhandene Datei bleibt erhalten."
+                    CoreLocalization.string(
+                        "Die Desktop-Einstellungen sind nicht lesbar. Die vorhandene Datei bleibt erhalten.")
             }
         }
         self.root = URL(
@@ -462,7 +464,7 @@ final class DesktopEngine {
     func makeDefaultQueue(at index: Int) {
         listening.setQueue(
             ListeningQueue(
-                libraryID: libraryID, name: "Bibliothek", kind: .library,
+                libraryID: libraryID, name: CoreLocalization.string("Bibliothek"), kind: .library,
                 entries: playlist.tracks.map { ListeningEntry(trackID: $0.id) }, startingAt: index,
                 shuffled: shuffle, wraps: playlist.count > 1))
     }

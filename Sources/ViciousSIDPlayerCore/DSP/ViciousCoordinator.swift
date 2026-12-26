@@ -236,7 +236,10 @@ public struct VoiceVisuals: Sendable, Equatable {
             let deviceRate = mixer.outputFormat(forBus: 0).sampleRate
             let sampleRate = deviceRate.isFinite && deviceRate > 0 ? deviceRate : 44_100
             guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else {
-                logger.error("Stereoformat für Samplerate \(sampleRate, privacy: .public) fehlt")
+                let message = String(
+                    format: CoreLocalization.string("Stereoformat für Samplerate %@ Hz fehlt."),
+                    String(sampleRate))
+                logger.error("\(message, privacy: .public)")
                 playbackError = .invalidFormat
                 return
             }
@@ -314,8 +317,9 @@ public struct VoiceVisuals: Sendable, Equatable {
         }
 
         private func report(_ failure: PlaybackError, underlying: Error) {
+            let heading = CoreLocalization.string("Wiedergabefehler")
             logger.error(
-                "Wiedergabefehler \(String(describing: failure), privacy: .public): \(String(describing: underlying), privacy: .private)"
+                "\(heading, privacy: .public) \(String(describing: failure), privacy: .public): \(String(describing: underlying), privacy: .private)"
             )
             playbackError = failure
         }
@@ -547,9 +551,9 @@ public struct VoiceVisuals: Sendable, Equatable {
                     guard let self, self.loopGeneration == generation else { return }
                     self.playbackLoop.setEnabled(false)
                     self.cancelLoopPreparation()
-                    self.logger.error(
-                        "Loop-Vorbereitung fehlgeschlagen: \(String(describing: error), privacy: .private)")
-                    self.loopError = CoreLocalization.string("A/B-Schleife konnte nicht vorbereitet werden.")
+                    let message = CoreLocalization.string("A/B-Schleife konnte nicht vorbereitet werden.")
+                    self.logger.error("\(message, privacy: .public) \(String(describing: error), privacy: .private)")
+                    self.loopError = message
                 }
             }
         }

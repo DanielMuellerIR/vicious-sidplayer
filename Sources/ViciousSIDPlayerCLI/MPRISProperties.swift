@@ -1,4 +1,6 @@
 #if os(Linux)
+    import ViciousSIDPlayerCore
+
     struct MPRISProperties {
         let controller: PlayerController
 
@@ -57,7 +59,7 @@
             let trackID = "/org/mpris/MediaPlayer2/vicious_sid/subtune\(subtune)"
 
             var title = controller.metadata.title
-            if title.isEmpty { title = "Unbekannter Titel" }
+            if title.isEmpty { title = CoreLocalization.string("Unbekannter Titel") }
             if count > 1 {
                 title += " (Subtune \(subtune + 1)/\(count))"
             }

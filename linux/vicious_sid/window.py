@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
 )
 
+from .localization import tr
 from .bridge import Engine
 from .sidebar import Sidebar
 from .snapshot import Snapshot
@@ -159,16 +160,16 @@ class PlayerWindow(QMainWindow):
     def open_files(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
             self,
-            "SID-Dateien öffnen",
+            tr("SID-Dateien öffnen"),
             self.settings.get("root", str(Path.home())),
-            "SID-Musik (*.sid *.SID)",
+            tr("SID-Musik (*.sid *.SID)"),
         )
         if paths:
             self.send("open", paths=paths)
 
     def open_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(
-            self, "SID-Ordner öffnen", self.settings.get("root", str(Path.home()))
+            self, tr("SID-Ordner öffnen"), self.settings.get("root", str(Path.home()))
         )
         if folder:
             self.send("open", paths=[folder])

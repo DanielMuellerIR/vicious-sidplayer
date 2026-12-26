@@ -36,7 +36,7 @@ public enum SidClockPreference: UInt8, Codable, Sendable {
 
     public var label: String {
         switch self {
-        case .unknown: return "Keine Taktangabe"
+        case .unknown: return CoreLocalization.string("Keine Taktangabe")
         case .pal: return "PAL"
         case .ntsc: return "NTSC"
         case .both: return "PAL/NTSC"

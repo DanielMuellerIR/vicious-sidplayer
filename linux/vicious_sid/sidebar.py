@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from .layout import line, row_widget
+from .localization import tr
 from .playtime import format_playtime
 from .snapshot import Snapshot
 from .widgets import (
@@ -78,7 +79,7 @@ class Sidebar(QWidget):
         titles = QVBoxLayout()
         titles.setSpacing(2)
         titles.addWidget(label("Vicious SID Player", 15, True))
-        titles.addWidget(label("Native Linux App", 11, secondary=True))
+        titles.addWidget(label(tr("Native Linux-App"), 11, secondary=True))
         h.addLayout(titles)
         h.addStretch()
         layout.addWidget(header)
@@ -87,14 +88,14 @@ class Sidebar(QWidget):
         tabs_layout = QVBoxLayout(tabs_widget)
         tabs_layout.setContentsMargins(10, 10, 10, 0)
         self.tabs = Segments(
-            ["Musik", "Listen", "Folge", "Verlauf"],
+            [tr("Musik"), tr("Listen"), tr("Folge"), tr("Verlauf")],
             self.change_page,
             symbols=["music-list", "list-box", "queue", "history"],
         )
         self.tabs.setObjectName("library-sidebar-tabs")
         tabs_layout.addWidget(self.tabs)
         layout.addWidget(tabs_widget)
-        collection = QPushButton("⇄  Sammlungsdaten …")
+        collection = QPushButton(tr("⇄  Sammlungsdaten …"))
         collection.setProperty("plain", True)
         collection.setStyleSheet("text-align: left; padding: 6px 12px; font-size: 11px;")
         collection.clicked.connect(self.window.show_collection)
@@ -111,9 +112,13 @@ class Sidebar(QWidget):
         meta.setContentsMargins(12, 12, 12, 12)
         meta.setSpacing(6)
         self.metadata_labels = {}
-        for title in ["TITLE", "COMPOSER", "INFO"]:
+        for field, title in [
+            ("title", tr("TITEL:")),
+            ("composer", tr("KOMPONIST:")),
+            ("info", "INFO:"),
+        ]:
             widget, r = row_widget(4)
-            key = label(title + ":", 11, True, secondary=True)
+            key = label(title, 11, True, secondary=True)
             key.setFixedWidth(80)
             r.addWidget(key)
             value = ElidingLabel("—")
@@ -122,8 +127,8 @@ class Sidebar(QWidget):
             value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             r.addWidget(value, 1)
             meta.addWidget(widget)
-            self.metadata_labels[title] = value
-        self.sub_favorite = QPushButton("☆  Subtune 1 merken")
+            self.metadata_labels[field] = value
+        self.sub_favorite = QPushButton("☆  " + tr("Subtune {number} merken", number=1))
         self.sub_favorite.setProperty("plain", True)
         self.sub_favorite.setStyleSheet("text-align:left; font-size:11px;")
         self.sub_favorite.clicked.connect(lambda: self.window.send("subtuneFavorite"))
@@ -152,15 +157,15 @@ class Sidebar(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         head, h = row_widget(4, (16, 10, 12, 6))
-        self.library_title = label("BIBLIOTHEK", 11, True, True)
+        self.library_title = label(tr("BIBLIOTHEK"), 11, True, True)
         h.addWidget(self.library_title)
         h.addStretch()
         self.library_controls = []
         self.folder_controls = []
         for name, text, op in [
-            ("list", "Ordneransicht", "folders"),
-            ("down", "Alle Ordner aufklappen", "expandAll"),
-            ("up", "Alle Ordner zuklappen", "collapseAll"),
+            ("list", tr("Ordneransicht"), "folders"),
+            ("down", tr("Alle Ordner aufklappen"), "expandAll"),
+            ("up", tr("Alle Ordner zuklappen"), "collapseAll"),
         ]:
             control = tool(
                 name, text, lambda checked=False, action=op: self.window.send(action), size=19
@@ -170,9 +175,11 @@ class Sidebar(QWidget):
                 self.folder_controls.append(control)
                 control.hide()
             h.addWidget(control)
-        self.favorites_button = tool("star", "Nur Favoriten zeigen", self.toggle_favorites, size=19)
+        self.favorites_button = tool(
+            "star", tr("Nur Favoriten zeigen"), self.toggle_favorites, size=19
+        )
         h.addWidget(self.favorites_button)
-        clear = tool("trash", "Playlist leeren", lambda: self.window.send("clear"), size=19)
+        clear = tool("trash", tr("Playlist leeren"), lambda: self.window.send("clear"), size=19)
         h.addWidget(clear)
         self.library_controls.extend([self.favorites_button, clear])
         layout.addWidget(head)
@@ -180,43 +187,43 @@ class Sidebar(QWidget):
         sw = QVBoxLayout(search_wrap)
         sw.setContentsMargins(12, 0, 12, 6)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Suchen")
+        self.search.setPlaceholderText(tr("Suchen"))
         self.search.setClearButtonEnabled(True)
-        self.search.setAccessibleName("Titel oder Ordner suchen")
+        self.search.setAccessibleName(tr("Titel oder Ordner suchen"))
         self.search.setFixedHeight(27)
         self.search.textChanged.connect(lambda: self.search_timer.start())
         sw.addWidget(self.search)
         layout.addWidget(search_wrap)
         helpers, hr = row_widget(10, (12, 0, 12, 6))
-        self.saved_button = QPushButton("Suchansichten")
+        self.saved_button = QPushButton(tr("Suchansichten"))
         self.saved_button.setStyleSheet("font-size:11px; padding:0 4px;")
         self.saved_menu = QMenu(self.saved_button)
         self.saved_button.setMenu(self.saved_menu)
         hr.addWidget(self.saved_button, 1)
-        help_button = QPushButton("Suchhilfe")
+        help_button = QPushButton(tr("Suchhilfe"))
         help_button.setStyleSheet("font-size:11px; padding:0 4px;")
         help_button.clicked.connect(self.search_help)
         help_button.setFixedWidth(74)
         hr.addWidget(help_button)
         layout.addWidget(helpers)
         actions, ar = row_widget(0, (12, 0, 12, 6))
-        selection = QPushButton("Auswahl")
+        selection = QPushButton(tr("Auswahl"))
         selection.setStyleSheet("font-size:11px; text-align:left;")
         selection_menu = QMenu(selection)
         selection_menu.addAction(
-            "Gesamte Bibliothek abspielen",
+            tr("Gesamte Bibliothek abspielen"),
             lambda: self.window.send("queueScope", scope="library"),
         )
         selection_menu.addAction(
-            "Sichtbare Auswahl abspielen", lambda: self.window.send("queueSelection")
+            tr("Sichtbare Auswahl abspielen"), lambda: self.window.send("queueSelection")
         )
         selection_menu.addAction(
-            "Favoriten abspielen", lambda: self.window.send("queueScope", scope="favorites")
+            tr("Favoriten abspielen"), lambda: self.window.send("queueScope", scope="favorites")
         )
         selection_menu.addSeparator()
-        selection_menu.addAction("Sichtbare Auswahl als Hörfolge sichern …", self.create_list)
+        selection_menu.addAction(tr("Sichtbare Auswahl als Hörfolge sichern …"), self.create_list)
         selection_menu.addAction(
-            "Aktuellen Ordner abspielen",
+            tr("Aktuellen Ordner abspielen"),
             lambda: self.window.send("queueScope", scope="folder"),
         )
         selection.setMenu(selection_menu)
@@ -231,18 +238,18 @@ class Sidebar(QWidget):
         self.track_view.setModel(self.track_model)
         self.track_view.setItemDelegate(TrackDelegate(self.window))
         self.track_view.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
-        self.track_view.setAccessibleName("Bibliothek")
+        self.track_view.setAccessibleName(tr("Bibliothek"))
         self.track_view.setObjectName("track-list")
         self.track_view.clicked.connect(self.select_track)
         self.track_view.activated.connect(self.select_track)
         self.track_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.track_view.customContextMenuRequested.connect(self.track_menu)
         layout.addWidget(self.track_view, 1)
-        self.empty = label("Keine Treffer.", 12, secondary=True)
+        self.empty = label(tr("Keine Treffer."), 12, secondary=True)
         self.empty.setParent(self.track_view.viewport())
         self.empty.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.empty.setGeometry(0, 12, 240, 40)
-        self.library_count = label("0 Titel", 10, secondary=True)
+        self.library_count = label(tr("{total} Titel", total=0), 10, secondary=True)
         self.library_count.setContentsMargins(12, 5, 12, 6)
         self.library_count.hide()
         layout.addWidget(self.library_count)
@@ -255,15 +262,17 @@ class Sidebar(QWidget):
         layout.setContentsMargins(10, 10, 10, 0)
         layout.setSpacing(8)
         head, h = row_widget(6)
-        h.addWidget(label("HÖRFOLGEN", 11, True, True))
+        h.addWidget(label(tr("HÖRFOLGEN"), 11, True, True))
         h.addStretch()
         new = QPushButton("+")
+        new.setAccessibleName(tr("Neue Hörfolge"))
+        new.setToolTip(tr("Neue Hörfolge"))
         new.setFixedWidth(24)
         new.clicked.connect(lambda: self.create_list(empty=True))
         h.addWidget(new)
         layout.addWidget(head)
         self.lists_view = QComboBox()
-        self.lists_view.setAccessibleName("Hörfolge")
+        self.lists_view.setAccessibleName(tr("Hörfolge"))
         self.lists_view.currentIndexChanged.connect(self.show_list_entries)
         layout.addWidget(self.lists_view)
         self.list_controls = QWidget()
@@ -271,21 +280,24 @@ class Sidebar(QWidget):
         controls.setContentsMargins(0, 0, 0, 0)
         controls.setSpacing(8)
         row, r = row_widget(8)
-        play = QPushButton("Abspielen")
+        play = QPushButton(tr("Abspielen"))
         play.clicked.connect(lambda: self.list_action("playList"))
         self.list_play = play
         r.addWidget(play)
         r.addStretch()
         rename = QPushButton("✎")
         rename.setFixedWidth(22)
-        rename.setToolTip("Hörfolge umbenennen")
+        rename.setAccessibleName(tr("Hörfolge umbenennen"))
+        rename.setToolTip(tr("Hörfolge umbenennen"))
         rename.clicked.connect(self.rename_list)
         self.list_rename = rename
         r.addWidget(rename)
-        delete = tool("trash", "Hörfolge löschen", lambda: self.list_action("deleteList"), size=22)
+        delete = tool(
+            "trash", tr("Hörfolge löschen"), lambda: self.list_action("deleteList"), size=22
+        )
         r.addWidget(delete)
         controls.addWidget(row)
-        append = QPushButton("Aktuellen Subtune hinzufügen")
+        append = QPushButton(tr("Aktuellen Subtune hinzufügen"))
         append.clicked.connect(lambda: self.list_action("appendCurrent"))
         self.list_append = append
         controls.addWidget(append)
@@ -294,7 +306,9 @@ class Sidebar(QWidget):
         controls.addWidget(self.list_detail)
         layout.addWidget(self.list_controls)
         self.list_empty = label(
-            "Noch keine Hörfolgen\n\nSpeichere eine Auswahl aus der Bibliothek oder lege mit + eine Liste an.",
+            tr(
+                "Noch keine Hörfolgen\n\nSpeichere eine Auswahl aus der Bibliothek oder lege mit + eine Liste an."
+            ),
             11,
             secondary=True,
         )
@@ -302,7 +316,7 @@ class Sidebar(QWidget):
         layout.addWidget(self.list_empty)
         self.list_entries = ListeningView(self.window)
         self.list_entries.setFrameShape(QListWidget.Shape.NoFrame)
-        self.list_entries.setAccessibleName("Einträge der Hörfolge")
+        self.list_entries.setAccessibleName(tr("Einträge der Hörfolge"))
         self.list_entries.itemClicked.connect(self.play_list_entry)
         self.list_entries.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list_entries.customContextMenuRequested.connect(self.list_entry_menu)
@@ -313,22 +327,24 @@ class Sidebar(QWidget):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(12, 8, 12, 8)
-        self.queue_title = label("WARTESCHLANGE", 11, True, True)
+        self.queue_title = label(tr("WARTESCHLANGE"), 11, True, True)
         layout.addWidget(self.queue_title)
         self.queue_name = label("", 13, True)
         layout.addWidget(self.queue_name)
         self.queue_detail = label("", 10, secondary=True)
         layout.addWidget(self.queue_detail)
         controls, c = row_widget(8)
-        save = QPushButton("Als Liste sichern")
+        save = QPushButton(tr("Als Liste sichern"))
         save.clicked.connect(self.save_queue)
         c.addWidget(save)
         c.addStretch()
-        c.addWidget(tool("stop", "Hörfolge beenden", lambda: self.window.send("queueEnd"), size=22))
+        c.addWidget(
+            tool("stop", tr("Hörfolge beenden"), lambda: self.window.send("queueEnd"), size=22)
+        )
         layout.addWidget(controls)
         self.queue_view = ListeningView(self.window, queue=True)
         self.queue_view.setFrameShape(QListWidget.Shape.NoFrame)
-        self.queue_view.setAccessibleName("Aktive Hörfolge")
+        self.queue_view.setAccessibleName(tr("Aktive Hörfolge"))
         self.queue_view.itemClicked.connect(
             lambda item: self.window.send("queuePlay", id=item.data(Qt.ItemDataRole.UserRole)["id"])
         )
@@ -341,56 +357,62 @@ class Sidebar(QWidget):
         layout.setContentsMargins(12, 10, 12, 0)
         layout.setSpacing(8)
         header, h = row_widget(8)
-        h.addWidget(label("VERLAUF", 11, True, True))
+        h.addWidget(label(tr("VERLAUF"), 11, True, True))
         h.addStretch()
         manage = QPushButton("⋯")
+        manage.setAccessibleName(tr("Verlauf verwalten"))
+        manage.setToolTip(tr("Verlauf verwalten"))
         manage.setFixedWidth(24)
         menu = QMenu(manage)
         menu.addAction(
-            "Noch nie gehört",
+            tr("Noch nie gehört"),
             lambda: (self.focus_search(), self.search.setText("heard:never")),
         )
-        menu.addAction("Verlauf leeren …", self.clear_history)
+        menu.addAction(tr("Verlauf leeren …"), self.clear_history)
         manage.setMenu(menu)
         h.addWidget(manage)
         layout.addWidget(header)
         controls, c = row_widget(8)
-        self.bookmark_button = QPushButton("Marke")
+        self.bookmark_button = QPushButton(tr("Marke"))
         self.bookmark_button.clicked.connect(self.add_bookmark)
         c.addWidget(self.bookmark_button)
-        self.note_button = QPushButton("Notiz")
+        self.note_button = QPushButton(tr("Notiz"))
         notes = QMenu(self.note_button)
-        notes.addAction("Notiz zum Subtune", lambda: self.edit_note(False))
-        notes.addAction("Notiz zur Datei", lambda: self.edit_note(True))
+        notes.addAction(tr("Notiz zum Subtune"), lambda: self.edit_note(False))
+        notes.addAction(tr("Notiz zur Datei"), lambda: self.edit_note(True))
         self.note_button.setMenu(notes)
         c.addWidget(self.note_button)
         c.addStretch()
         layout.addWidget(controls)
-        self.history_tabs = Segments(["Hören", "Marken", "Notizen"], lambda i: self.show_history(i))
+        self.history_tabs = Segments(
+            [tr("Hören"), tr("Marken"), tr("Notizen")], lambda i: self.show_history(i)
+        )
         layout.addWidget(self.history_tabs)
         self.history_view = QListWidget()
         self.history_view.setFrameShape(QListWidget.Shape.NoFrame)
         self.history_view.setWordWrap(True)
         self.history_view.setStyleSheet("background:transparent; border:0;")
-        self.history_view.setAccessibleName("Hörverlauf und Lesezeichen")
+        self.history_view.setAccessibleName(tr("Hörverlauf und Lesezeichen"))
         self.history_view.itemDoubleClicked.connect(self.play_history_item)
         self.history_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.history_view.customContextMenuRequested.connect(self.history_menu)
         layout.addWidget(self.history_view, 1)
-        layout.addWidget(label("Bis zu 2.000 Wiedergaben · 180 Tage", 10, secondary=True))
+        layout.addWidget(label(tr("Bis zu 2.000 Wiedergaben · 180 Tage"), 10, secondary=True))
         self.sidebar_pages.addWidget(page)
         self.history_page = 0
 
     def refresh(self, state: Snapshot, old_state: Snapshot) -> None:
-        for key, value in [
-            ("TITLE", state.get("title", "—")),
-            ("COMPOSER", state.get("composer", "—")),
-            ("INFO", state.get("info", "—")),
-        ]:
-            self.metadata_labels[key].setText(value)
-        self.sub_favorite.setText(
-            f"{'★' if state.get('subtuneFavorite') else '☆'}  Subtune {state.get('subtune', 0) + 1} {'gemerkt' if state.get('subtuneFavorite') else 'merken'}"
+        for key, value in self.metadata_labels.items():
+            value.setText(state.get(key, "—"))
+        number = state.get("subtune", 0) + 1
+        favorite = state.get("subtuneFavorite")
+        text = (
+            tr("Subtune {number} gemerkt", number=number)
+            if favorite
+            else tr("Subtune {number} merken", number=number)
         )
+        self.sub_favorite.setText(("★  " if favorite else "☆  ") + text)
+        self.sub_favorite.setAccessibleName(text)
         self.sub_favorite.setVisible(bool(state.get("trackID")))
         if state.get("stil") != old_state.get("stil"):
             self.stil.setText(
@@ -400,7 +422,7 @@ class Sidebar(QWidget):
                 )
             )
             self.stil_scroll.setVisible(bool(state.get("stil")))
-        self.library_title.setText("BIBLIOTHEK" + ("  ◌" if state.get("scanning") else ""))
+        self.library_title.setText(tr("BIBLIOTHEK") + ("  ◌" if state.get("scanning") else ""))
         if state.get("error"):
             self.show_error(state["error"])
         elif self.error.isVisible():
@@ -436,20 +458,27 @@ class Sidebar(QWidget):
         for control in self.folder_controls:
             control.setVisible(self.total > 0 and value.get("folders", False))
         self.empty.setVisible(self.total == 0)
+        visible = value.get("visible", self.total)
         self.library_count.setText(
-            f"{value.get('visible', 0)} / {self.total} Titel"
-            if value.get("visible") != self.total
-            else f"{self.total} Titel"
+            tr("{visible} / {total} Titel", visible=visible, total=self.total)
+            if visible != self.total
+            else tr("1 Titel")
+            if self.total == 1
+            else tr("{total} Titel", total=self.total)
         )
         status = value.get("queryError", "") or (
-            f"Metadaten: {value.get('indexed', 0)}/{value.get('total', 0)}"
+            tr(
+                "Metadaten: {indexed}/{total}",
+                indexed=value.get("indexed", 0),
+                total=value.get("total", 0),
+            )
             if value.get("indexing")
             else ""
         )
         self.query_status.setText(status)
         self.query_status.setVisible(bool(status))
         self.saved_menu.clear()
-        self.saved_menu.addAction("Aktuelle Suche sichern …", self.save_search)
+        self.saved_menu.addAction(tr("Aktuelle Suche sichern …"), self.save_search)
         for search in value.get("saved", {}).get("searches", []):
             self.saved_menu.addAction(
                 search["name"], lambda checked=False, s=search: self.restore_search(s)
@@ -470,25 +499,27 @@ class Sidebar(QWidget):
         if row.get("folderRow"):
             return
         menu = QMenu(self.window)
-        menu.addAction("Als Nächstes", lambda: self.window.send("enqueueNext", trackID=row["id"]))
-        lists = menu.addMenu("Zu Hörfolge hinzufügen")
+        menu.addAction(
+            tr("Als Nächstes"), lambda: self.window.send("enqueueNext", trackID=row["id"])
+        )
+        lists = menu.addMenu(tr("Zu Hörfolge hinzufügen"))
         for value in self.window.state.get("listening", {}).get("lists", []):
             lists.addAction(
-                value["name"],
+                self.list_name(value),
                 lambda checked=False, v=value: self.window.send(
                     "appendTrack", id=v["id"], trackID=row["id"]
                 ),
             )
         menu.addAction(
-            "Neue Hörfolge mit diesem Titel …",
+            tr("Neue Hörfolge mit diesem Titel …"),
             lambda: self.create_list(track_id=row["id"]),
         )
         menu.addAction(
-            "Favorit entfernen" if row.get("favorite") else "Als Favorit merken",
+            tr("Favorit entfernen") if row.get("favorite") else tr("Als Favorit merken"),
             lambda: self.window.send("favorite", id=row["id"]),
         )
         menu.addAction(
-            "Abspielen",
+            tr("Abspielen"),
             lambda: (self.window.send("select", index=row["index"]), self.window.send("play")),
         )
         menu.exec(self.track_view.viewport().mapToGlobal(point))
@@ -507,12 +538,14 @@ class Sidebar(QWidget):
     def search_help(self) -> None:
         QMessageBox.information(
             self.window,
-            "Suchhilfe",
-            'Wörter durchsuchen Dateiname, Ordner und Metadaten.\n\nFelder: title:, author:, released:, chips:, model:\nDauer von Subtune 1: min:1:00 max:3:00\nHörstatus: heard:never heard:yes heard:unknown\nUnbekannt: duration:unknown model:unknown metadata:unknown\n\nBegriffe gelten zusammen. Leerzeichen: author:"Rob Hubbard"',
+            tr("Suchhilfe"),
+            tr(
+                'Wörter durchsuchen Dateiname, Ordner und Metadaten.\n\nFelder: title:, author:, released:, chips:, model:\nDauer von Subtune 1: min:1:00 max:3:00\nHörstatus: heard:never heard:yes heard:unknown\nUnbekannt: duration:unknown model:unknown metadata:unknown\n\nBegriffe gelten zusammen. Leerzeichen: author:"Rob Hubbard"'
+            ),
         )
 
     def save_search(self) -> None:
-        name, ok = QInputDialog.getText(self.window, "Suchansicht sichern", "Name")
+        name, ok = QInputDialog.getText(self.window, tr("Suchansicht sichern"), "Name")
         if ok and name.strip():
             self.window.send("saveSearch", name=name)
 
@@ -539,7 +572,7 @@ class Sidebar(QWidget):
         self.lists_view.blockSignals(True)
         self.lists_view.clear()
         for value in doc.get("lists", []):
-            self.lists_view.addItem(value["name"], value)
+            self.lists_view.addItem(self.list_name(value), value)
         for index in range(self.lists_view.count()):
             if self.lists_view.itemData(index)["id"] == selected_id:
                 self.lists_view.setCurrentIndex(index)
@@ -552,13 +585,17 @@ class Sidebar(QWidget):
         selected = self.queue_view.currentItem()
         selected_id = selected.data(Qt.ItemDataRole.UserRole)["id"] if selected else None
         self.queue_view.clear()
-        self.queue_name.setText(queue.get("name", "Noch keine Hörfolge"))
+        name = queue.get("name", tr("Noch keine Hörfolge"))
+        if queue.get("kind") == "library" and name in ("Bibliothek", "Library"):
+            name = tr("Bibliothek")
+        self.queue_name.setText(name)
         items = queue.get("items", [])
         position = next((i + 1 for i, value in enumerate(items) if value["id"] == current), 0)
         self.queue_detail.setText(
-            f"{position} / {len(items)} · " + ("Zufall" if queue.get("shuffled") else "Reihenfolge")
+            f"{position} / {len(items)} · "
+            + (tr("Zufall") if queue.get("shuffled") else tr("Reihenfolge"))
             if items
-            else "Starte eine Auswahl in der Bibliothek oder eine gespeicherte Liste."
+            else tr("Starte eine Auswahl in der Bibliothek oder eine gespeicherte Liste.")
         )
         for entry in queue.get("items", []):
             item = QListWidgetItem(
@@ -570,6 +607,14 @@ class Sidebar(QWidget):
                 self.queue_view.setCurrentItem(item)
         self.show_list_entries()
 
+    def list_name(self, entry: Snapshot) -> str:
+        if entry.get("kind") == "subtuneFavorites" and entry["name"] in (
+            "Lieblings-Subtunes",
+            "Favorite subtunes",
+        ):
+            return tr("Lieblings-Subtunes")
+        return entry["name"]
+
     def entry_title(self, entry: Snapshot) -> str:
         return (
             Path(entry["trackID"]).stem
@@ -577,7 +622,7 @@ class Sidebar(QWidget):
             + (
                 f"Subtune {entry['subtune'] + 1}"
                 if entry.get("subtune") is not None
-                else "Alle Subtunes"
+                else tr("Alle Subtunes")
             )
         )
 
@@ -594,7 +639,11 @@ class Sidebar(QWidget):
             self.list_rename.setVisible(current.get("kind") == "regular")
             entries = current.get("entries", [])
             self.list_detail.setText(
-                f"{len(entries)} Einträge · Änderungen gelten beim nächsten Start"
+                tr("1 Eintrag · Änderungen gelten beim nächsten Start")
+                if len(entries) == 1
+                else tr(
+                    "{count} Einträge · Änderungen gelten beim nächsten Start", count=len(entries)
+                )
             )
             for entry in entries:
                 item = QListWidgetItem(self.entry_title(entry))
@@ -620,17 +669,19 @@ class Sidebar(QWidget):
         entry = item.data(Qt.ItemDataRole.UserRole)
         args = dict(id=entry["id"], listID=current["id"])
         menu = QMenu(self.window)
-        menu.addAction("Nach oben", lambda: self.window.send("listMove", offset=-1, **args))
-        menu.addAction("Nach unten", lambda: self.window.send("listMove", offset=1, **args))
-        menu.addAction("Entfernen", lambda: self.window.send("listRemove", **args))
+        menu.addAction(tr("Nach oben"), lambda: self.window.send("listMove", offset=-1, **args))
+        menu.addAction(tr("Nach unten"), lambda: self.window.send("listMove", offset=1, **args))
+        menu.addAction(tr("Entfernen"), lambda: self.window.send("listRemove", **args))
         menu.addSeparator()
-        menu.addAction("Alle Subtunes", lambda: self.window.send("listSubtune", value=None, **args))
+        menu.addAction(
+            tr("Alle Subtunes"), lambda: self.window.send("listSubtune", value=None, **args)
+        )
 
         def choose_subtune():
             value, ok = QInputDialog.getInt(
                 self.window,
-                "Subtune auswählen",
-                "Subtune (ab 1)",
+                tr("Subtune auswählen"),
+                tr("Subtune (ab 1)"),
                 (entry.get("subtune") or 0) + 1,
                 1,
                 256,
@@ -638,7 +689,7 @@ class Sidebar(QWidget):
             if ok:
                 self.window.send("listSubtune", value=value - 1, **args)
 
-        menu.addAction("Subtune auswählen …", choose_subtune)
+        menu.addAction(tr("Subtune auswählen …"), choose_subtune)
         menu.exec(self.list_entries.mapToGlobal(point))
 
     def list_action(self, op: str, **values: Any) -> None:
@@ -648,8 +699,8 @@ class Sidebar(QWidget):
                 op == "deleteList"
                 and QMessageBox.question(
                     self.window,
-                    "Liste löschen?",
-                    "Die gespeicherte Hörfolge löschen? Die Musikdateien bleiben erhalten.",
+                    tr("Liste löschen?"),
+                    tr("Die gespeicherte Hörfolge löschen? Die Musikdateien bleiben erhalten."),
                 )
                 != QMessageBox.StandardButton.Yes
             ):
@@ -663,7 +714,9 @@ class Sidebar(QWidget):
 
     def create_list(self, empty: bool = False, track_id: str | None = None) -> None:
         name, ok = QInputDialog.getText(
-            self.window, "Neue Hörfolge" if empty else "Auswahl als Hörfolge sichern", "Name"
+            self.window,
+            tr("Neue Hörfolge") if empty else tr("Auswahl als Hörfolge sichern"),
+            "Name",
         )
         if ok and name.strip():
             values = dict(name=name, empty=empty)
@@ -675,13 +728,13 @@ class Sidebar(QWidget):
         current = self.lists_view.currentData()
         if current:
             name, ok = QInputDialog.getText(
-                self.window, "Hörfolge umbenennen", "Name", text=current["name"]
+                self.window, tr("Hörfolge umbenennen"), "Name", text=current["name"]
             )
             if ok and name.strip():
                 self.list_action("renameList", name=name)
 
     def save_queue(self) -> None:
-        name, ok = QInputDialog.getText(self.window, "Hörfolge sichern", "Name")
+        name, ok = QInputDialog.getText(self.window, tr("Hörfolge sichern"), "Name")
         if ok and name.strip():
             self.window.send("saveQueue", name=name)
 
@@ -732,7 +785,10 @@ class Sidebar(QWidget):
             "",
         )
         text, ok = QInputDialog.getMultiLineText(
-            self.window, "Notiz zum Subtune", self.window.state.get("title", ""), note
+            self.window,
+            tr("Notiz zur Datei") if file else tr("Notiz zum Subtune"),
+            self.window.state.get("title", ""),
+            note,
         )
         if ok:
             self.window.send("noteReference", text=text, reference=target)
@@ -742,8 +798,8 @@ class Sidebar(QWidget):
         position = self.window.state.get("elapsed", 0)
         name, ok = QInputDialog.getText(
             self.window,
-            "Lesezeichen",
-            "Position " + format_playtime(position),
+            tr("Lesezeichen"),
+            tr("Position {time}", time=format_playtime(position)),
             text=self.window.state.get("title", ""),
         )
         if ok and name.strip():
@@ -757,7 +813,7 @@ class Sidebar(QWidget):
         reference = entry["reference"]
         menu = QMenu(self.window)
         menu.addAction(
-            "Abspielen",
+            tr("Abspielen"),
             lambda: self.window.send(
                 "playReference",
                 reference=reference,
@@ -766,12 +822,15 @@ class Sidebar(QWidget):
         )
         if self.history_page != 2:
             menu.addAction(
-                "Ab " + format_playtime(entry.get("position", entry.get("lastPosition", 0))),
+                tr(
+                    "Ab {time}",
+                    time=format_playtime(entry.get("position", entry.get("lastPosition", 0))),
+                ),
                 lambda: self.play_history_item(item),
             )
         if self.history_page == 1:
             menu.addAction(
-                "Lesezeichen löschen",
+                tr("Lesezeichen löschen"),
                 lambda: self.window.send("removeBookmark", id=entry["id"]),
             )
         if self.history_page == 2:
@@ -779,22 +838,24 @@ class Sidebar(QWidget):
             def edit():
                 text, ok = QInputDialog.getMultiLineText(
                     self.window,
-                    "Persönliche Notiz",
+                    tr("Persönliche Notiz"),
                     Path(reference["trackID"]).stem,
                     entry.get("text", ""),
                 )
                 if ok:
                     self.window.send("noteReference", reference=reference, text=text)
 
-            menu.addAction("Bearbeiten", edit)
+            menu.addAction(tr("Bearbeiten"), edit)
         menu.exec(self.history_view.mapToGlobal(point))
 
     def clear_history(self) -> None:
         if (
             QMessageBox.question(
                 self.window,
-                "Hörverlauf leeren",
-                "Den Hörverlauf und die Kennzeichnung „schon gehört“ zurücksetzen? Lesezeichen und Notizen bleiben erhalten.",
+                tr("Hörverlauf leeren"),
+                tr(
+                    "Den Hörverlauf und die Kennzeichnung „schon gehört“ zurücksetzen? Lesezeichen und Notizen bleiben erhalten."
+                ),
             )
             == QMessageBox.StandardButton.Yes
         ):

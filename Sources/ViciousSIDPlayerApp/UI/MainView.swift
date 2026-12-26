@@ -155,7 +155,7 @@ private struct MacPlayerView: View {
                 Color.black.opacity(0.8)
                     .edgesIgnoringSafeArea(.all)
                     .overlay(
-                        Text("DROP .SID FILE HERE")
+                        Text(CoreLocalization.string(".SID-DATEI HIER ABLEGEN"))
                             .font(.system(size: 20, weight: .bold, design: .monospaced))
                             .foregroundColor(accentCol)
                             .padding()
@@ -190,7 +190,7 @@ private struct MacPlayerView: View {
             case .success(let urls):
                 model.handleDroppedURLs(urls)
             case .failure(let error):
-                model.errorMessage = "Importfehler: \(error.localizedDescription)"
+                model.errorMessage = CoreLocalization.format("Importfehler: %@", error.localizedDescription)
             }
         }
         .disabled(model.isImportApplying || !model.didFinishCollectionStartup)
@@ -276,7 +276,7 @@ private struct MacPlayerView: View {
         .onReceive(Self.menuEvents.receive(on: DispatchQueue.main), perform: handleMenuCommand)
         .onReceive(coordinator.$playbackError) { playbackFailure = $0 }
         .alert(
-            "Audioausgabe",
+            CoreLocalization.string("Audioausgabe"),
             isPresented: Binding(
                 get: { playbackFailure != nil },
                 set: { presented in if !presented { playbackFailure = nil } }
@@ -440,7 +440,7 @@ private struct MacPlayerView: View {
 
     private func exportCurrentTrackAsAudio() {
         guard let track = model.playlist.track(at: model.currentTrackIdx) else {
-            model.errorMessage = "Kein Track für den Audio-Export ausgewählt."
+            model.errorMessage = CoreLocalization.string("Kein Track für den Audio-Export ausgewählt.")
             return
         }
         func sources(_ entries: [ListeningEntry]) -> [AudioExportSource] {
@@ -452,16 +452,16 @@ private struct MacPlayerView: View {
         }
         var choices = [
             AudioExportChoice(
-                id: 0, title: String(localized: "Aktueller Subtune"),
+                id: 0, title: CoreLocalization.string("Aktueller Subtune"),
                 sources: [AudioExportSource(url: track.url, subtune: coordinator.currentSubtune)],
                 slice: coordinator.playbackLoop.range),
             AudioExportChoice(
-                id: 1, title: String(localized: "Alle Subtunes dieses Titels"),
+                id: 1, title: CoreLocalization.string("Alle Subtunes dieses Titels"),
                 sources: [AudioExportSource(url: track.url)]),
         ]
         if let queue = listening.queue, !queue.items.isEmpty {
             choices.append(
-                AudioExportChoice(id: 2, title: String(localized: "Hörfolge"), sources: sources(queue.items)))
+                AudioExportChoice(id: 2, title: CoreLocalization.string("Hörfolge"), sources: sources(queue.items)))
         }
         let visible = LibrarySearchSelection.entries(
             in: model.playlist, scope: .visible(searchText: searchText, favoritesOnly: favoritesOnly),
@@ -469,10 +469,11 @@ private struct MacPlayerView: View {
             heard: { history.hasHeard(md5: $0.md5) })
         if !visible.isEmpty {
             choices.append(
-                AudioExportChoice(id: 3, title: String(localized: "Sichtbare Bibliothek"), sources: sources(visible)))
+                AudioExportChoice(
+                    id: 3, title: CoreLocalization.string("Sichtbare Bibliothek"), sources: sources(visible)))
         }
         if let id = selectedListeningListID, let list = listening.activeLists.first(where: { $0.id == id }) {
-            choices.append(AudioExportChoice(id: 4, title: list.name, sources: sources(list.entries)))
+            choices.append(AudioExportChoice(id: 4, title: list.displayName, sources: sources(list.entries)))
         }
         audioExportPresentation = AudioExportPresentation(
             choices: choices,

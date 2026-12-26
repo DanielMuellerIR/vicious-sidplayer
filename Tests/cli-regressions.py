@@ -14,6 +14,34 @@ import time
 
 cli = Path(sys.argv[1]).resolve()
 checker = Path(sys.argv[2]).resolve()
+
+if sys.platform == "linux":
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"}
+    }
+    for locale, preferences, help_prefix, error_prefix in [
+        ("de_DE.UTF-8", "", "Aufruf:", "Fehler:"),
+        ("en_US.UTF-8", "", "Usage:", "Error:"),
+        ("fr_FR.UTF-8", "fr:de", "Usage:", "Error:"),
+        ("C", "", "Usage:", "Error:"),
+    ]:
+        env = dict(environment, LANG=locale, LANGUAGE=preferences)
+        help_result = subprocess.run([cli, "--help"], env=env, capture_output=True, timeout=5)
+        assert help_result.returncode == 0 and not help_result.stdout, locale
+        help_text = help_result.stderr.decode()
+        assert help_text.startswith(f"{help_prefix} vicious-sid "), help_text
+        bad_option = "--does-not-exist"
+        invalid_result = subprocess.run([cli, bad_option], env=env, capture_output=True, timeout=5)
+        assert invalid_result.returncode == 1 and not invalid_result.stdout, locale
+        invalid_line = invalid_result.stderr.decode().splitlines()[0]
+        assert invalid_line.startswith(error_prefix) and bad_option in invalid_line, invalid_line
+        checker_result = subprocess.run([checker], env=env, capture_output=True, timeout=5)
+        assert checker_result.returncode == 2 and not checker_result.stdout, locale
+        checker_help = checker_result.stderr.decode()
+        assert checker_help.startswith(f"{help_prefix} sidcheck "), checker_help
+
 with tempfile.TemporaryDirectory(prefix="vicious-cli-regressions-") as temporary:
     root = Path(temporary)
     data = bytearray(0x7C)

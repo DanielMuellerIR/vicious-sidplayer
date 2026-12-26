@@ -46,7 +46,9 @@ struct MetadataSearchTools: View {
         .sheet(item: $editorRequest) { request in
             NavigationStack {
                 Form { TextField("Name", text: $name).accessibilityIdentifier("saved-search-name") }
-                    .navigationTitle(request.editingID == nil ? "Suchansicht sichern" : "Suchansicht umbenennen")
+                    .navigationTitle(
+                        request.editingID == nil ? Text("Suchansicht sichern") : Text("Suchansicht umbenennen")
+                    )
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { editorRequest = nil } }
                         ToolbarItem(placement: .confirmationAction) {

@@ -167,7 +167,10 @@ for module, directory in (
         desktop = f'''[Desktop Entry]
 Type=Application
 Name=Vicious SID Player
+GenericName=SID Music Player
+GenericName[de]=SID-Musikplayer
 Comment=Commodore 64 SID music player
+Comment[de]=Musikplayer für Commodore-64-SID-Dateien
 Exec="{executable}" %U
 Icon=vicious-sid-player
 Terminal=false

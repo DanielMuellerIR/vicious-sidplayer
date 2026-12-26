@@ -50,10 +50,12 @@ public struct SIDAnalysisPanel: View {
                                 HStack {
                                     Text(
                                         verbatim: pitch.map {
-                                            String(format: "%@ · %.1f Hz · %+.0f ct", $0.name, $0.hertz, $0.cents)
+                                            String(
+                                                format: "%@ · %.1f Hz · %+.0f ct", locale: CoreLocalization.locale,
+                                                $0.name, $0.hertz, $0.cents)
                                         }
                                             ?? String(
-                                                format: "— · %.1f Hz",
+                                                format: "— · %.1f Hz", locale: CoreLocalization.locale,
                                                 coordinator.effectiveClock.oscillatorFrequency(
                                                     registerValue: visuals.frequencies[voice]))
                                     )
@@ -81,15 +83,19 @@ public struct SIDAnalysisPanel: View {
                         .accessibilityElement(children: .combine)
                     }
                     Text(
-                        "Ungefähre Register-Tonhöhe, A4 = 440 Hz. Noise, kombinierte Wellenformen und Digi-Töne sind nicht verlässlich erkennbar."
+                        CoreLocalization.string(
+                            "Ungefähre Register-Tonhöhe, A4 = 440 Hz. Noise, kombinierte Wellenformen und Digi-Töne sind nicht verlässlich erkennbar."
+                        )
                     )
                     .font(caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }.padding(10)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
                     contextLabel
-                    Text("Geschriebene Register und emulierte OSC3/ENV3-Werte; nur Leseansicht.")
-                        .font(caption).foregroundStyle(.secondary)
+                    Text(
+                        CoreLocalization.string("Geschriebene Register und emulierte OSC3/ENV3-Werte; nur Leseansicht.")
+                    )
+                    .font(caption).foregroundStyle(.secondary)
                     ScrollView {
                         LazyVStack(spacing: 3) {
                             ForEach(SIDRegister.offsets, id: \.self) { offset in

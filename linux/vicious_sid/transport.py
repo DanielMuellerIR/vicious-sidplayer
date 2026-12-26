@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from .layout import line, row_widget
+from .localization import tr
 from .playtime import playtime_text
 from .scope import Analysis
 from .snapshot import Snapshot
@@ -43,22 +44,22 @@ class TransportPanel(QWidget):
         t = QHBoxLayout(track)
         t.setContentsMargins(0, 0, 0, 0)
         t.setSpacing(10)
-        t.addWidget(label("TUNE:", 12, True, True))
-        self.tune_button = QPushButton("— Auswählen —")
+        t.addWidget(label(tr("TITEL:"), 12, True, True))
+        self.tune_button = QPushButton(tr("— Auswählen —"))
         self.tune_button.setFixedWidth(150)
         track.tune_menu = self.tune_button
         self.tune_menu = QMenu(self.tune_button)
         self.tune_menu.aboutToShow.connect(self.populate_tune_menu)
         self.tune_button.setMenu(self.tune_menu)
         t.addWidget(self.tune_button)
-        open_button = QPushButton("Öffnen…")
+        open_button = QPushButton(tr("Öffnen…"))
         open_button.clicked.connect(self.window.open_files)
         t.addWidget(open_button)
-        self.auto_next = QCheckBox("AUTO NEXT")
+        self.auto_next = QCheckBox(tr("AUTOMATISCH WEITER"))
         self.auto_next.setChecked(True)
         self.auto_next.toggled.connect(lambda value: self.window.change_setting("autoNext", value))
         t.addWidget(self.auto_next)
-        options = tool("settings", "Wiedergabeoptionen", self.window.show_playback, size=20)
+        options = tool("settings", tr("Wiedergabeoptionen"), self.window.show_playback, size=20)
         options.setFixedWidth(40)
         options.setProperty("plain", False)
         t.addWidget(options)
@@ -67,7 +68,7 @@ class TransportPanel(QWidget):
         self.model_box = QComboBox()
         self.model_box.addItems(["SID: Auto", "6581", "8580"])
         self.model_box.setFixedWidth(110)
-        self.model_box.setAccessibleName("SID-Chip-Modell")
+        self.model_box.setAccessibleName(tr("SID-Chip-Modell"))
         self.model_box.currentIndexChanged.connect(
             lambda i: self.window.send("model", value=[0, 6581, 8580][i])
         )
@@ -75,7 +76,7 @@ class TransportPanel(QWidget):
         self.clock_box = QComboBox()
         self.clock_box.addItems(["Auto: PAL", "PAL", "NTSC"])
         self.clock_box.setFixedWidth(120)
-        self.clock_box.setAccessibleName("C64-Takt")
+        self.clock_box.setAccessibleName(tr("C64-Takt"))
         self.clock_box.currentIndexChanged.connect(
             lambda i: self.window.send("clock", value=["auto", "pal", "ntsc"][i])
         )
@@ -83,25 +84,25 @@ class TransportPanel(QWidget):
         flow.addWidget(sound)
         self.subtune_widget, st = row_widget(8)
         self.sub_prev = tool(
-            "previous", "Vorheriger Subtune", lambda: self.window.subtune(-1), "#007aff", 20
+            "previous", tr("Vorheriger Subtune"), lambda: self.window.subtune(-1), "#007aff", 20
         )
         st.addWidget(self.sub_prev)
         self.subtune_label = label("1/1", 12, True)
         st.addWidget(self.subtune_label)
         st.addWidget(
-            tool("next", "Nächster Subtune", lambda: self.window.subtune(1), "#007aff", 20)
+            tool("next", tr("Nächster Subtune"), lambda: self.window.subtune(1), "#007aff", 20)
         )
         flow.addWidget(self.subtune_widget)
-        transport, tr = row_widget(12)
+        transport, controls = row_widget(12)
         self.transport_buttons = {}
         for name, text, op in [
-            ("shuffle", "Zufallswiedergabe", None),
-            ("previous", "Vorheriger Eintrag der Hörfolge", "previous"),
-            ("back15", "15 Sekunden zurück", None),
-            ("play", "Wiedergabe", "toggle"),
-            ("forward30", "30 Sekunden vor", None),
-            ("next", "Nächster Eintrag der Hörfolge", "next"),
-            ("stop", "Stopp", "stop"),
+            ("shuffle", tr("Zufallswiedergabe"), None),
+            ("previous", tr("Vorheriger Eintrag der Hörfolge"), "previous"),
+            ("back15", tr("15 Sekunden zurück"), None),
+            ("play", tr("Abspielen"), "toggle"),
+            ("forward30", tr("30 Sekunden vor"), None),
+            ("next", tr("Nächster Eintrag der Hörfolge"), "next"),
+            ("stop", tr("Stopp"), "stop"),
         ]:
             cb = (
                 (lambda checked=False, action=op: self.window.send(action))
@@ -114,7 +115,7 @@ class TransportPanel(QWidget):
             )
             button = tool(name, text, cb, size=20)
             self.transport_buttons[name] = button
-            tr.addWidget(button)
+            controls.addWidget(button)
         flow.addWidget(transport)
         layout.addWidget(toolbar)
         layout.addWidget(line())
@@ -127,7 +128,7 @@ class TransportPanel(QWidget):
         sc.addWidget(self.elapsed)
         self.seek_slider = QSlider(Qt.Orientation.Horizontal)
         self.seek_slider.setRange(0, 360000)
-        self.seek_slider.setAccessibleName("Wiedergabeposition")
+        self.seek_slider.setAccessibleName(tr("Wiedergabeposition"))
         self.seek_slider.sliderReleased.connect(
             lambda: self.window.send("seek", seconds=self.seek_slider.value() / 1000)
         )
@@ -137,12 +138,12 @@ class TransportPanel(QWidget):
         self.duration.setMinimumWidth(44)
         self.duration.setStyleSheet('font-family: "Liberation Mono"; font-size:12px;')
         sc.addWidget(self.duration)
-        sc.addWidget(label("VOL:", 12, True, True))
+        sc.addWidget(label(tr("LAUTST.:"), 12, True, True))
         self.volume = QSlider(Qt.Orientation.Horizontal)
         self.volume.setRange(0, 100)
         self.volume.setValue(100)
         self.volume.setFixedWidth(70)
-        self.volume.setAccessibleName("Lautstärke")
+        self.volume.setAccessibleName(tr("Lautstärke"))
         self.volume.valueChanged.connect(lambda v: self.window.send("volume", value=v / 100))
         sc.addWidget(self.volume)
         layout.addWidget(scrubber)
@@ -155,19 +156,19 @@ class TransportPanel(QWidget):
         lp.setContentsMargins(16, 8, 16, 8)
         lp.setSpacing(6)
         buttons, br = row_widget(8)
-        self.loop_a = QPushButton("A setzen")
+        self.loop_a = QPushButton(tr("A setzen"))
         self.loop_a.clicked.connect(lambda: self.window.send("loopA"))
-        self.loop_b = QPushButton("B setzen")
+        self.loop_b = QPushButton(tr("B setzen"))
         self.loop_b.clicked.connect(lambda: self.window.send("loopB"))
         br.addWidget(self.loop_a)
         br.addWidget(self.loop_b)
         self.loop_toggle = QCheckBox("A/B")
-        self.loop_toggle.setAccessibleName("A/B-Schleife")
+        self.loop_toggle.setAccessibleName(tr("A/B-Schleife"))
         self.loop_toggle.clicked.connect(lambda: self.window.send("loopToggle"))
         br.addWidget(self.loop_toggle)
         br.addStretch()
         br.addWidget(
-            tool("close", "A/B-Marker löschen", lambda: self.window.send("loopClear"), size=20)
+            tool("close", tr("A/B-Marker löschen"), lambda: self.window.send("loopClear"), size=20)
         )
         lp.addWidget(buttons)
         self.loop_label = label("A — · B —", 12, secondary=True)
@@ -175,12 +176,12 @@ class TransportPanel(QWidget):
         lp.addWidget(self.loop_label)
         lp.addWidget(
             label(
-                "Mindestens 0,25 s. Ein Sprung außerhalb A/B schaltet die Schleife aus.",
+                tr("Mindestens 0,25 s. Ein Sprung außerhalb A/B schaltet die Schleife aus."),
                 11,
                 secondary=True,
             )
         )
-        self.loop_status = label("Schleife wird vorbereitet …", 11, secondary=True)
+        self.loop_status = label(tr("Schleife wird vorbereitet …"), 11, secondary=True)
         self.loop_status.hide()
         lp.addWidget(self.loop_status)
         layout.addWidget(loopbar)
@@ -190,7 +191,7 @@ class TransportPanel(QWidget):
 
     def refresh(self, state: Snapshot) -> None:
         title = state.get("title", "—")
-        tune_name = state.get("filename", "— Auswählen —")
+        tune_name = state.get("filename", tr("— Auswählen —"))
         self.tune_button.setText(
             self.tune_button.fontMetrics().elidedText(
                 tune_name,
@@ -201,7 +202,14 @@ class TransportPanel(QWidget):
         self.tune_button.setToolTip(title)
         self.elapsed.setText(playtime_text(state, "elapsed"))
         self.duration.setText(playtime_text(state, "duration"))
-        self.duration.setToolTip("Songlänge: " + state.get("durationSource", "fallback"))
+        source = {
+            "personal": tr("Eigene Vorgabe"),
+            "database": tr("HVSC-Datenbank"),
+            "embedded": tr("In Datei gespeichert"),
+            "computed": tr("Berechnet"),
+            "fallback": tr("Standarddauer"),
+        }.get(state.get("durationSource"), tr("Standarddauer"))
+        self.duration.setToolTip(tr("Songlänge: {source}", source=source))
         if not self.seek_slider.isSliderDown():
             self.seek_slider.blockSignals(True)
             self.seek_slider.setMaximum(round(state.get("duration", 360) * 1000))
@@ -240,7 +248,9 @@ class TransportPanel(QWidget):
             )
             button.setIcon(icon(draw_name, color))
             if name == "play":
-                button.setAccessibleName("Pause" if active else "Wiedergabe")
+                text = "Pause" if active else tr("Abspielen")
+                button.setAccessibleName(text)
+                button.setToolTip(text)
         a, b = state.get("loopA"), state.get("loopB")
         self.loop_label.setText(
             f"A {str(round(a, 2)) + ' s' if a is not None else '—'} · B {str(round(b, 2)) + ' s' if b is not None else '—'}"
@@ -261,7 +271,9 @@ class TransportPanel(QWidget):
                 lambda checked=False, r=row: self.window.send("select", index=r["index"]),
             )
         if self.window.sidebar.total > 300:
-            self.tune_menu.addAction("Weitere Titel: links in der Liste suchen").setEnabled(False)
+            self.tune_menu.addAction(tr("Weitere Titel: links in der Liste suchen")).setEnabled(
+                False
+            )
 
     def seek_action(self, _action: int) -> None:
         if not self.seek_slider.isSliderDown():
@@ -300,11 +312,13 @@ class MiniPlayer(QWidget):
         self.time = label("0:00 / 6:00", 11, secondary=True)
         self.time.setStyleSheet('font-family: "Liberation Mono"; font-size:11px;')
         r.addWidget(self.time)
-        self.play = tool("play", "Wiedergabe / Pause", lambda: window.send("toggle"), size=20)
-        r.addWidget(tool("previous", "Vorheriger Titel", lambda: window.send("previous"), size=20))
+        self.play = tool("play", tr("Wiedergabe / Pause"), lambda: window.send("toggle"), size=20)
+        r.addWidget(
+            tool("previous", tr("Vorheriger Titel"), lambda: window.send("previous"), size=20)
+        )
         r.addWidget(self.play)
-        r.addWidget(tool("next", "Nächster Titel", lambda: window.send("next"), size=20))
-        r.addWidget(tool("mini", "Vollansicht", window.toggle_mini, size=20))
+        r.addWidget(tool("next", tr("Nächster Titel"), lambda: window.send("next"), size=20))
+        r.addWidget(tool("mini", tr("Vollansicht"), window.toggle_mini, size=20))
 
     def refresh(self, state: Snapshot, play_icon: QIcon) -> None:
         title = state.get("title", "—")

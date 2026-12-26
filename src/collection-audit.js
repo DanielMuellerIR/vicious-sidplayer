@@ -1,3 +1,4 @@
+const { t, webProblem } = require('./localization.js');
 const collectionData = require('./collection.js');
 const listeningData = require('./listening.js');
 const personalStorage = require('./personal-storage.js');
@@ -89,8 +90,8 @@ async function auditWebCollection(
         paths: [path],
         detail:
           bytes.byteLength > auditMaximumFileBytes
-            ? 'SID files larger than 32 MiB are unsupported.'
-            : diagnostic?.message || 'The selected file has no readable SID header.',
+            ? t('SID files larger than 32 MiB are unsupported.')
+            : webProblem(diagnostic, 'The selected file has no readable SID header.'),
         canRepair: false,
       });
     } else {
@@ -104,7 +105,10 @@ async function auditWebCollection(
           id: 'length:' + file.id,
           kind: 'missingLength',
           paths: [path],
-          detail: `Only the fallback duration is known for ${unknown} of ${header.subtunesCount} subtunes. Native databases are unavailable here.`,
+          detail: t(
+            'Only the fallback duration is known for {unknown} of {total} subtunes. Native databases are unavailable here.',
+            { unknown, total: header.subtunesCount }
+          ),
           canRepair: false,
         });
     }
@@ -117,7 +121,7 @@ async function auditWebCollection(
         id: 'duplicate:' + digest,
         kind: 'duplicate',
         paths: paths.sort(),
-        detail: 'Complete file contents are identical. All files are kept.',
+        detail: t('Complete file contents are identical. All files are kept.'),
         canRepair: false,
       });
   const byID = new Map(tracks.map((t) => [t.id, t]));
@@ -160,12 +164,16 @@ async function auditWebCollection(
       proposedPath: target?.path || null,
       canRepair: !!target,
       detail: target
-        ? `Identical file content found: ${target.path}`
+        ? t('Identical file content found: {path}', { path: target.path })
         : missingSubtune
-          ? `Subtune ${ref.subtune + 1} is not contained in the selected file. No association is changed.`
+          ? t('Subtune {index} is not contained in the selected file. No association is changed.', {
+              index: ref.subtune + 1,
+            })
           : kind === 'ambiguous'
-            ? 'Several selected files have this content. No automatic association is made.'
-            : 'This reference is unavailable or has no verified identity. Reopen its files or folder; this browser cannot prove that a file was deleted.',
+            ? t('Several selected files have this content. No automatic association is made.')
+            : t(
+                'This reference is unavailable or has no verified identity. Reopen its files or folder; this browser cannot prove that a file was deleted.'
+              ),
     });
   }
   return {

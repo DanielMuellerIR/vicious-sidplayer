@@ -17,7 +17,7 @@ import ViciousSIDPlayerCore
 extension AppModel {
 
     /// Text ohne importierte Datei.
-    static var missingSTILStatus: String { "Keine STIL-Datei importiert" }
+    static var missingSTILStatus: String { AppLocalization.string("Keine STIL-Datei importiert") }
 
     /// Ablageort der importierten STIL.txt.
     ///
@@ -39,7 +39,7 @@ extension AppModel {
     /// Generation darf Status setzen und laden.
     func importSTIL(from url: URL) {
         guard let destination = stilFileURL else {
-            errorMessage = "Der interne Ordner der App ist nicht erreichbar."
+            errorMessage = AppLocalization.string("Der interne Ordner der App ist nicht erreichbar.")
             return
         }
         services.stilLoadTask?.cancel()
@@ -49,7 +49,7 @@ extension AppModel {
         services.stilImportGeneration &+= 1
         let generation = services.stilImportGeneration
         let importDataLoader = services.importDataLoader
-        setSTILStatus("Datei wird übernommen …")
+        setSTILStatus(AppLocalization.string("Datei wird übernommen …"))
 
         services.stilImportTask = Task.detached(priority: .utility) { [self] in
             // Erst wenn der abgebrochene Vorgaenger wirklich durch ist, darf
@@ -71,7 +71,7 @@ extension AppModel {
                     guard self.services.stilImportGeneration == generation else { return }
                     self.services.stilImportTask = nil
                     self.setSTILStatus(AppModel.missingSTILStatus)
-                    self.errorMessage = "STIL-Datei konnte nicht übernommen werden: \(message)"
+                    self.errorMessage = AppLocalization.string("STIL-Datei konnte nicht übernommen werden: \(message)")
                 }
                 return
             }
@@ -108,10 +108,10 @@ extension AppModel {
             stilDB = database
 
             guard let database else {
-                setSTILStatus("Datei konnte nicht gelesen werden")
+                setSTILStatus(AppLocalization.string("Datei konnte nicht gelesen werden"))
                 return
             }
-            setSTILStatus("\(database.count) Titel, \(database.folderCount) Ordner")
+            setSTILStatus(AppLocalization.string("Titel: \(database.count) · Ordner: \(database.folderCount)"))
         }
     }
 

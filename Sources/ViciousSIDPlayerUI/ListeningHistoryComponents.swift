@@ -36,9 +36,9 @@ public struct HistoryReferenceLabel: View {
 
     private var title: String {
         if let subtune = reference.subtune {
-            return String(localized: "\(reference.trackID) · Subtune \(subtune + 1)")
+            return "\(reference.trackID) · Subtune \(subtune + 1)"
         }
-        return String(localized: "\(reference.trackID) · ganze Datei")
+        return CoreLocalization.format("%@ · ganze Datei", reference.trackID)
     }
 
     public var body: some View {
@@ -74,12 +74,15 @@ public struct HistoryPlaybackControls: View {
                     } label: {
                         Image(systemName: "play.fill")
                     }
-                    .help("Von Anfang abspielen").accessibilityLabel("Von Anfang abspielen")
+                    .help(CoreLocalization.string("Von Anfang abspielen")).accessibilityLabel(
+                        CoreLocalization.string("Von Anfang abspielen"))
                 #else
-                    Button("Von Anfang") { onPlay(reference, 0) }
+                    Button(CoreLocalization.string("Von Anfang")) { onPlay(reference, 0) }
                 #endif
-                Button("Ab \(PlaytimeFormat.string(position))") { onPlay(reference, position) }
-                    .disabled(isBeyondLimit)
+                Button(CoreLocalization.format("Ab %@", PlaytimeFormat.string(position))) {
+                    onPlay(reference, position)
+                }
+                .disabled(isBeyondLimit)
             }
             #if os(macOS)
                 .controlSize(.small)
@@ -87,7 +90,7 @@ public struct HistoryPlaybackControls: View {
                 .buttonStyle(.borderless)
             #endif
             if isBeyondLimit {
-                Text("Positionssprünge sind bis 20:00 min möglich.")
+                Text(CoreLocalization.string("Positionssprünge sind bis 20:00 min möglich."))
                     .font(caption).foregroundStyle(secondary)
             }
         }

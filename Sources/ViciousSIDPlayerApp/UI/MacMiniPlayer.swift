@@ -49,8 +49,8 @@ struct MacMiniPlayer: View {
                 .buttonStyle(BorderlessButtonStyle())
                 .foregroundColor(canNavigateListeningEntries ? textCol : textSecCol.opacity(0.35))
                 .disabled(!canNavigateListeningEntries)
-                .accessibilityLabel("Vorheriger Eintrag der Hörfolge")
-                .help("Vorheriger Eintrag der Hörfolge (⌘←)")
+                .accessibilityLabel(CoreLocalization.string("Vorheriger Eintrag der Hörfolge"))
+                .help(CoreLocalization.string("Vorheriger Eintrag der Hörfolge (⌘←)"))
 
                 Button(action: { model.togglePlayPause() }) {
                     Image(systemName: coordinator.isPlaying ? "pause.fill" : "play.fill")
@@ -58,8 +58,8 @@ struct MacMiniPlayer: View {
                 }
                 .buttonStyle(BorderlessButtonStyle())
                 .foregroundColor(coordinator.isPlaying ? accentCol : .green)
-                .accessibilityLabel(coordinator.isPlaying ? "Pause" : "Wiedergabe")
-                .help(coordinator.isPlaying ? "Pause" : "Wiedergabe")
+                .accessibilityLabel(coordinator.isPlaying ? "Pause" : CoreLocalization.string("Abspielen"))
+                .help(coordinator.isPlaying ? "Pause" : CoreLocalization.string("Abspielen"))
 
                 Button(action: { model.playNextTrack() }) {
                     Image(systemName: "forward.end.fill").font(.system(size: 13))
@@ -67,8 +67,8 @@ struct MacMiniPlayer: View {
                 .buttonStyle(BorderlessButtonStyle())
                 .foregroundColor(canNavigateListeningEntries ? textCol : textSecCol.opacity(0.35))
                 .disabled(!canNavigateListeningEntries)
-                .accessibilityLabel("Nächster Eintrag der Hörfolge")
-                .help("Nächster Eintrag der Hörfolge (⌘→)")
+                .accessibilityLabel(CoreLocalization.string("Nächster Eintrag der Hörfolge"))
+                .help(CoreLocalization.string("Nächster Eintrag der Hörfolge (⌘→)"))
             }
 
             Button(action: { toggleMiniPlayer() }) {
@@ -77,8 +77,8 @@ struct MacMiniPlayer: View {
             }
             .buttonStyle(BorderlessButtonStyle())
             .foregroundColor(textSecCol)
-            .accessibilityLabel("Volles Fenster anzeigen")
-            .help("Zurück zum vollen Fenster (⌘⌥M)")
+            .accessibilityLabel(CoreLocalization.string("Volles Fenster anzeigen"))
+            .help(CoreLocalization.string("Zurück zum vollen Fenster (⌘⌥M)"))
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

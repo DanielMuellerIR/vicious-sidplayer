@@ -141,7 +141,7 @@ struct AudioExportView: View {
                 filterEnabled.toggle()
             } label: {
                 Label(
-                    filterEnabled ? String(localized: "Filter an") : String(localized: "Filter aus"),
+                    filterEnabled ? AppLocalization.string("Filter an") : AppLocalization.string("Filter aus"),
                     systemImage: "waveform.path"
                 )
                 .frame(maxWidth: .infinity, minHeight: 44)

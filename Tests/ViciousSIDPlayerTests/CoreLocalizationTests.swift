@@ -4,17 +4,49 @@ import XCTest
 
 final class CoreLocalizationTests: XCTestCase {
     func testBundledEnglishGermanAndLanguageFallback() throws {
-        let english = try XCTUnwrap(CoreLocalization.languageBundle(preferences: ["fr-FR", "en-GB", "de"]))
+        let english = try XCTUnwrap(CoreLocalization.languageBundle(preferences: ["en-GB", "de"]))
         let german = try XCTUnwrap(CoreLocalization.languageBundle(preferences: ["de-CH", "en-US"]))
-        let fallback = try XCTUnwrap(CoreLocalization.languageBundle(preferences: ["ja"]))
+
         let key = "Unbekannter Titel"
         XCTAssertEqual(english.localizedString(forKey: key, value: "", table: nil), "Unknown title")
         XCTAssertEqual(german.localizedString(forKey: key, value: "", table: nil), key)
-        XCTAssertEqual(fallback.localizedString(forKey: key, value: "", table: nil), key)
+        for languages in [["fr-FR", "de"], ["ja"], ["C"], ["deu"], []] {
+            let fallback = try XCTUnwrap(CoreLocalization.languageBundle(preferences: languages))
+            XCTAssertEqual(fallback.localizedString(forKey: key, value: "", table: nil), "Unknown title")
+        }
         XCTAssertEqual(
             english.localizedString(forKey: "Lesezeichen", value: "", table: nil),
             "Bookmarks"
         )
+    }
+
+    func testBothCatalogsCoverTheSameMessagesAndFormatArguments() throws {
+        func catalog(_ language: String) throws -> [String: String] {
+            let bundle = try XCTUnwrap(CoreLocalization.languageBundle(preferences: [language]))
+            let url = bundle.bundleURL.appendingPathComponent("Localizable.strings")
+            let table = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)
+            return try XCTUnwrap(table as? [String: String])
+        }
+
+        let german = try catalog("de")
+        let english = try catalog("en")
+        XCTAssertEqual(Set(german.keys), Set(english.keys))
+        for (key, translation) in english {
+            XCTAssertFalse(translation.isEmpty, key)
+            XCTAssertEqual(german[key], key)
+            let placeholder = #/%(?:@|lld|d|04X)/#
+            XCTAssertEqual(
+                key.matches(of: placeholder).map { $0.output },
+                translation.matches(of: placeholder).map { $0.output }, key)
+        }
+    }
+
+    func testFormatPreservesContentsOfNames() {
+        let name = "50% – %@ / %d"
+        let message = CoreLocalization.format("Titel nicht erreichbar: %@", name)
+        XCTAssertEqual(
+            message,
+            CoreLocalization.languageCode == "de" ? "Titel nicht erreichbar: " + name : "Tune unavailable: " + name)
     }
 
     func testLinuxEnvironmentUsesMessageLocaleAndLanguageList() {

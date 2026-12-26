@@ -1,3 +1,4 @@
+const { t, webProblem, webStorageProblem } = require('./localization.js');
 const accessibility = require('./accessibility.js');
 const application = require('./app.js');
 const audioAssets = require('./audio-assets');
@@ -10,16 +11,16 @@ const libraryView = require('./listening-ui.js');
 let webAuditImportIssues = [];
 const auditUI = { controller: null, report: null, selected: new Set(), page: 0, applying: false };
 const auditLabels = {
-  damaged: 'Damaged or unreadable',
-  unsupported: 'Unsupported',
-  duplicate: 'Identical contents',
-  missingSTIL: 'No STIL association',
-  missingLength: 'Unknown duration',
-  missing: 'Unavailable reference',
-  moved: 'Found again',
-  ambiguous: 'Ambiguous association',
-  changed: 'Changed contents',
-  unverified: 'Unknown identity',
+  damaged: t('Damaged or unreadable'),
+  unsupported: t('Unsupported'),
+  duplicate: t('Identical contents'),
+  missingSTIL: t('No STIL association'),
+  missingLength: t('Unknown duration'),
+  missing: t('Unavailable reference'),
+  moved: t('Found again'),
+  ambiguous: t('Ambiguous association'),
+  changed: t('Changed contents'),
+  unverified: t('Unknown identity'),
 };
 function initializeAuditUI() {
   application.$('audit-open').addEventListener('click', () => {
@@ -56,7 +57,7 @@ function initializeAuditUI() {
     const { tracks, baseline, ...report } = auditUI.report;
     collectionView.downloadCollection(
       JSON.stringify(report, null, 2),
-      'Collection-check.vicious-audit.json'
+      t('Collection-check.vicious-audit.json')
     );
   });
 }
@@ -67,7 +68,7 @@ async function startWebAudit() {
   auditUI.report = null;
   auditUI.selected.clear();
   auditUI.page = 0;
-  application.$('audit-status').textContent = 'Checking selected files…';
+  application.$('audit-status').textContent = t('Checking selected files…');
   renderAuditUI();
   try {
     const documents = [application.webListeningStore, historyView.webHistoryStore].map((store) =>
@@ -79,7 +80,10 @@ async function startWebAudit() {
       progress: (count, total) => {
         application.$('audit-progress').max = Math.max(1, total);
         application.$('audit-progress').value = count;
-        application.$('audit-status').textContent = `Checked ${count} of ${total} selected files`;
+        application.$('audit-status').textContent = t('Checked {count} of {total} selected files', {
+          count,
+          total,
+        });
       },
     });
     if (
@@ -89,14 +93,16 @@ async function startWebAudit() {
     )
       return;
     auditUI.report = report;
-    application.$('audit-status').textContent =
-      `${report.fileCount} files checked, ${report.validCount} readable SID files, ${report.issues.length} findings.`;
+    application.$('audit-status').textContent = t(
+      'Files checked: {total} · Readable SID files: {valid} · Findings: {count}',
+      { total: report.fileCount, valid: report.validCount, count: report.issues.length }
+    );
   } catch (error) {
     if (auditUI.controller === controller && application.$('audit-dialog').open)
       application.$('audit-status').textContent =
         error.name === 'AbortError'
-          ? 'Check cancelled. Personal data and music files are unchanged.'
-          : error.message;
+          ? t('Check cancelled. Personal data and music files are unchanged.')
+          : webProblem(error, 'The collection check failed.');
   } finally {
     if (auditUI.controller === controller) auditUI.controller = null;
     renderAuditUI();
@@ -115,8 +121,10 @@ function renderAuditUI() {
     collectionView.webCollectionBusy ||
     collectionView.webPersonalStorage.readOnly ||
     !auditUI.selected.size;
-  application.$('audit-selection').textContent =
-    `${auditUI.selected.size} associations selected. Only personal references are updated; the active queue keeps its order and position.`;
+  application.$('audit-selection').textContent = t(
+    'Selected associations: {count}. Only personal references are updated; the active queue keeps its order and position.',
+    { count: auditUI.selected.size }
+  );
   const values = (report?.issues || []).filter(
     (issue) =>
       !application.$('audit-filter').value || issue.kind === application.$('audit-filter').value
@@ -139,9 +147,11 @@ function renderAuditUI() {
     const detail = document.createElement('small');
     detail.textContent =
       issue.detail +
-      (issue.reference?.subtune != null ? ` · Subtune ${issue.reference.subtune + 1}` : '') +
+      (issue.reference?.subtune != null
+        ? t(' · Subtune {index}', { index: issue.reference.subtune + 1 })
+        : '') +
       (issue.paths.length > 3
-        ? ` · ${issue.paths.length - 3} further paths in the saved report`
+        ? t(' · Additional paths in the saved report: {count}', { count: issue.paths.length - 3 })
         : '');
     row.append(detail);
     if (issue.canRepair) {
@@ -155,12 +165,12 @@ function renderAuditUI() {
         else auditUI.selected.delete(issue.id);
         renderAuditUI();
       });
-      label.append(input, document.createTextNode('Use this association'));
+      label.append(input, document.createTextNode(t('Use this association')));
       row.append(label);
     }
     rows.append(row);
   }
-  if (report && !values.length) rows.textContent = 'No findings in this selection.';
+  if (report && !values.length) rows.textContent = t('No findings in this selection.');
   application.$('audit-page').textContent =
     `${values.length ? offset + 1 : 0}–${Math.min(offset + 20, values.length)} / ${values.length}`;
   application.$('audit-previous').disabled = running || !offset;
@@ -213,12 +223,13 @@ async function applyWebAudit() {
     historyView.lastHistoryObservation = -1;
     auditUI.report = null;
     auditUI.selected.clear();
-    application.$('audit-status').textContent =
-      'Selected personal references updated. Music files are unchanged.';
+    application.$('audit-status').textContent = t(
+      'Selected personal references updated. Music files are unchanged.'
+    );
   } catch (error) {
     application.$('audit-status').textContent = collectionView.webPersonalStorage.readOnly
-      ? collectionView.webPersonalStorage.error
-      : error.message;
+      ? webStorageProblem(collectionView.webPersonalStorage.error)
+      : webProblem(error, 'The collection check failed.');
   } finally {
     if (paused && wasPlaying) {
       try {
@@ -226,7 +237,8 @@ async function applyWebAudit() {
         application.setPlayingUI(application.player.playing);
       } catch (error) {
         application.setPlayingUI(false);
-        application.$('audit-status').textContent += ` Playback could not resume: ${error.message}`;
+        application.$('audit-status').textContent +=
+          ' ' + webProblem(error, 'Playback could not resume.');
       }
     }
     collectionView.webCollectionBusy = false;

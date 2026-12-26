@@ -8,6 +8,7 @@ Quelldateien:
     sid-player-worklet.js       AudioWorklet-CPU- & SID-Emulator
     src/styles.css              UI-Styles
     src/body.html               Body-Markup
+    src/localization.js         Sprachwahl und Übersetzungen der Oberfläche
     src/listening.js            Hoerfolgen und lokale Metadatenablage
     src/history.js              Verlauf, Lesezeichen und persoenliche Notizen
     src/collection.js           Portables Sammlungsformat, Identitaet und Merge

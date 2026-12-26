@@ -1,3 +1,4 @@
+const { listDisplayName, t } = require('./localization.js');
 const historyData = require('./history.js');
 const personalStorage = require('./personal-storage.js');
 
@@ -522,10 +523,10 @@ function exportWebCollection(listening, history, tracks, includeHistory = false,
 }
 function collectionListValue(list, pathsByID) {
   return [
-    `${list.name} · ${list.entries.length} entries`,
+    t('{name} · Entries: {count}', { name: listDisplayName(list), count: list.entries.length }),
     ...list.entries.map(
       (entry, index) =>
-        `${index + 1}. ${pathsByID.get(entry.trackID) || entry.trackID} · ${entry.subtune == null ? 'File entry' : `Subtune ${entry.subtune + 1}`}`
+        `${index + 1}. ${pathsByID.get(entry.trackID) || entry.trackID} · ${entry.subtune == null ? t('File entry') : t('Subtune {index}', { index: entry.subtune + 1 })}`
     ),
   ].join('\n');
 }
@@ -697,7 +698,7 @@ function mergeWebCollection(
         else if (
           useImported(
             `list:${list.id}`,
-            list.name,
+            listDisplayName(list),
             collectionListValue(old, pathsByID),
             collectionListValue(incoming, pathsByID),
             old.kind === list.kind,
@@ -753,7 +754,7 @@ function mergeWebCollection(
         else if (
           useImported(
             `note:${key}`,
-            `${reference.path} · ${reference.subtune == null ? 'whole file' : `subtune ${reference.subtune + 1}`}`,
+            `${reference.path} · ${reference.subtune == null ? t('whole file') : t('Subtune {index}', { index: reference.subtune + 1 })}`,
             old.text,
             item.text
           )
@@ -773,7 +774,7 @@ function mergeWebCollection(
           useImported(
             `note-id:${item.id}`,
             reference.path,
-            'This ID already belongs to another note. That note will be kept.',
+            t('This ID already belongs to another note. That note will be kept.'),
             item.text
           )
         ) {
@@ -829,8 +830,11 @@ function mergeWebCollection(
         useImported(
           `event:${item.id}`,
           item.title,
-          `${old.reference.path || old.reference.trackID} · ${old.heardSeconds}s heard`,
-          `${item.reference.path} · ${item.heardSeconds}s heard`
+          t('{path} · {seconds} s heard', {
+            path: old.reference.path || old.reference.trackID,
+            seconds: old.heardSeconds,
+          }),
+          t('{path} · {seconds} s heard', { path: item.reference.path, seconds: item.heardSeconds })
         )
       ) {
         history.events[index] = { ...incoming, id: old.id };

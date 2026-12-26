@@ -52,11 +52,14 @@ struct MacPlayerSurface: View {
                     ), in: 0...model.currentDuration
                 )
                 .accentColor(accentCol)
-                .accessibilityLabel("Wiedergabeposition")
+                .accessibilityLabel(CoreLocalization.string("Wiedergabeposition"))
                 .accessibilityValue(
-                    "\(formatTime(coordinator.elapsedSeconds)) von \(formatTime(model.currentDuration))"
+                    CoreLocalization.format(
+                        "%@ von %@", formatTime(coordinator.elapsedSeconds), formatTime(model.currentDuration))
                 )
-                .help("Position — auch im pausierten oder gestoppten Zustand nutzbar; Play startet dann von hier")
+                .help(
+                    CoreLocalization.string(
+                        "Position — auch im pausierten oder gestoppten Zustand nutzbar; Play startet dann von hier"))
 
                 // Bekannte Songlänge aus persönlicher Vorgabe, HVSC, Datei oder Berechnung.
                 Text(formatTime(model.currentDuration))
@@ -72,15 +75,15 @@ struct MacPlayerSurface: View {
                     .foregroundColor(textSecCol)
 
                 Slider(value: $volume, in: 0...1.0)
-                    .accessibilityLabel("Lautstärke")
-                    .accessibilityValue("\(Int(volume * 100)) Prozent")
+                    .accessibilityLabel(CoreLocalization.string("Lautstärke"))
+                    .accessibilityValue(CoreLocalization.format("%@ Prozent", Int(volume * 100)))
                     .accentColor(accentCol)
                     .frame(width: 70)
                     .onChange(of: volume) { val in
                         model.volume = val
                         coordinator.setVolume(val)
                     }
-                    .help("Lautstärke")
+                    .help(CoreLocalization.string("Lautstärke"))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -113,7 +116,7 @@ struct MacPlayerSurface: View {
 
     @ViewBuilder private func trackHeaderControls(textCol: Color, textSecCol: Color) -> some View {
         HStack(spacing: 10) {
-            Text("TUNE:")
+            Text(CoreLocalization.string("TITEL:"))
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundColor(textSecCol)
                 .fixedSize()
@@ -129,18 +132,20 @@ struct MacPlayerSurface: View {
                 if model.playlist.count > PlaylistMenuWindow.defaultLimit {
                     Divider()
                     Text(
-                        "… \(model.playlist.count - PlaylistMenuWindow.defaultLimit) weitere Titel: links in der Liste suchen"
+                        CoreLocalization.format(
+                            "… %@ weitere Titel: links in der Liste suchen",
+                            model.playlist.count - PlaylistMenuWindow.defaultLimit)
                     )
                 }
             } label: {
-                Text(model.playlist.track(at: model.currentTrackIdx)?.name ?? "— Auswählen —")
+                Text(model.playlist.track(at: model.currentTrackIdx)?.name ?? CoreLocalization.string("— Auswählen —"))
                     .lineLimit(1)
             }
             // Der Titel darf nachgeben; Beschriftungen und Aktionsknöpfe bleiben vollständig.
             .frame(minWidth: 150, idealWidth: 260, maxWidth: 260)
-            .help("Titel wählen")
+            .help(CoreLocalization.string("Titel wählen"))
 
-            Button("Öffnen…") {
+            Button(CoreLocalization.string("Öffnen…")) {
                 showFileImporter = true
             }
             .font(.system(size: 12, weight: .medium))
@@ -148,13 +153,16 @@ struct MacPlayerSurface: View {
             // Beschriftung nie wegkuerzen: Ein Knopf ohne Aufschrift
             // sagt nichts mehr.
             .fixedSize()
-            .help("SID-Datei(en) öffnen")
+            .help(CoreLocalization.string("SID-Datei(en) öffnen"))
 
-            Toggle("AUTO NEXT", isOn: $autoNext)
+            Toggle(CoreLocalization.string("AUTO WEITER"), isOn: $autoNext)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundColor(textCol)
                 .fixedSize()  // "AUTO NEXT" einzeilig, kein haesslicher Umbruch
-                .help("Am Ende zum nächsten Eintrag der Hörfolge. Dateieinträge spielen vorher ihre weiteren Subtunes.")
+                .help(
+                    CoreLocalization.string(
+                        "Am Ende zum nächsten Eintrag der Hörfolge. Dateieinträge spielen vorher ihre weiteren Subtunes."
+                    ))
 
             Button {
                 playbackOptionsPresentation = PlaybackOptionsPresentation(
@@ -165,9 +173,9 @@ struct MacPlayerSurface: View {
             } label: {
                 Image(systemName: "slider.horizontal.3").frame(width: 24, height: 24)
             }
-            .accessibilityLabel("Wiedergabeoptionen")
+            .accessibilityLabel(CoreLocalization.string("Wiedergabeoptionen"))
             .accessibilityIdentifier("playback-options")
-            .help("Repeat, Fadeout, eigene Endzeiten und Einschlaftimer")
+            .help(CoreLocalization.string("Repeat, Fadeout, eigene Endzeiten und Einschlaftimer"))
             .popover(item: $playbackOptionsPresentation) { presentation in
                 PlaybackOptionsView(controller: model.playbackOptions, target: presentation.target)
             }
@@ -196,11 +204,11 @@ struct MacPlayerSurface: View {
             }
             .pickerStyle(DefaultPickerStyle())
             .frame(width: 110)
-            .accessibilityLabel("SID-Chip-Modell")
-            .help("SID-Chip-Modell — Auto folgt der Datei")
+            .accessibilityLabel(CoreLocalization.string("SID-Chip-Modell"))
+            .help(CoreLocalization.string("SID-Chip-Modell — Auto folgt der Datei"))
 
             Picker(
-                "C64-Takt",
+                CoreLocalization.string("C64-Takt"),
                 selection: Binding(
                     get: { coordinator.clockMode },
                     set: {
@@ -216,7 +224,9 @@ struct MacPlayerSurface: View {
             .labelsHidden()
             .frame(width: 120)
             .accessibilityIdentifier("clock-mode")
-            .help("C64-Takt — Datei: \(coordinator.clockPreference.label). Auto verwendet bei unklarer Angabe PAL.")
+            .help(
+                CoreLocalization.format(
+                    "C64-Takt — Datei: %@. Auto verwendet bei unklarer Angabe PAL.", coordinator.clockPreference.label))
 
         }
     }
@@ -236,15 +246,18 @@ struct MacPlayerSurface: View {
                 }
                 .buttonStyle(BorderlessButtonStyle())
                 .foregroundColor(accentCol)
-                .accessibilityLabel("Vorheriger Subtune")
-                .accessibilityValue("Subtune \(coordinator.currentSubtune + 1) von \(coordinator.subtunesCount)")
-                .help("Vorheriger Subtune")
+                .accessibilityLabel(CoreLocalization.string("Vorheriger Subtune"))
+                .accessibilityValue(
+                    CoreLocalization.format(
+                        "Subtune %@ von %@", coordinator.currentSubtune + 1, coordinator.subtunesCount)
+                )
+                .help(CoreLocalization.string("Vorheriger Subtune"))
 
                 Text("\(coordinator.currentSubtune + 1)/\(coordinator.subtunesCount)")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundColor(textCol)
                     .fixedSize()  // Zahl nie wegkuerzen, auch bei engem Balken
-                    .help("Subtune — ein Song innerhalb dieser SID-Datei")
+                    .help(CoreLocalization.string("Subtune — ein Song innerhalb dieser SID-Datei"))
 
                 Button(action: {
                     let next = (coordinator.currentSubtune + 1) % coordinator.subtunesCount
@@ -255,9 +268,12 @@ struct MacPlayerSurface: View {
                 }
                 .buttonStyle(BorderlessButtonStyle())
                 .foregroundColor(accentCol)
-                .accessibilityLabel("Nächster Subtune")
-                .accessibilityValue("Subtune \(coordinator.currentSubtune + 1) von \(coordinator.subtunesCount)")
-                .help("Nächster Subtune")
+                .accessibilityLabel(CoreLocalization.string("Nächster Subtune"))
+                .accessibilityValue(
+                    CoreLocalization.format(
+                        "Subtune %@ von %@", coordinator.currentSubtune + 1, coordinator.subtunesCount)
+                )
+                .help(CoreLocalization.string("Nächster Subtune"))
             }
             .padding(.horizontal, 4)
         }
@@ -273,10 +289,14 @@ struct MacPlayerSurface: View {
             }
             .buttonStyle(BorderlessButtonStyle())
             .foregroundColor(shuffle ? accentCol : textSecCol)
-            .help(shuffle ? "Zufallswiedergabe: an" : "Zufallswiedergabe: aus")
+            .help(
+                shuffle
+                    ? CoreLocalization.string("Zufallswiedergabe: an")
+                    : CoreLocalization.string("Zufallswiedergabe: aus")
+            )
             .accessibilityIdentifier("listening-shuffle")
-            .accessibilityLabel("Zufallswiedergabe")
-            .accessibilityValue(shuffle ? "An" : "Aus")
+            .accessibilityLabel(CoreLocalization.string("Zufallswiedergabe"))
+            .accessibilityValue(shuffle ? CoreLocalization.string("An") : CoreLocalization.string("Aus"))
 
             Button(action: { model.playPreviousTrack() }) {
                 Image(systemName: "backward.end.fill").font(.system(size: 14))
@@ -284,8 +304,8 @@ struct MacPlayerSurface: View {
             .buttonStyle(BorderlessButtonStyle())
             .foregroundColor(canNavigateListeningEntries ? textCol : textSecCol.opacity(0.35))
             .disabled(!canNavigateListeningEntries)
-            .accessibilityLabel("Vorheriger Eintrag der Hörfolge")
-            .help("Vorheriger Eintrag der Hörfolge (⌘←)")
+            .accessibilityLabel(CoreLocalization.string("Vorheriger Eintrag der Hörfolge"))
+            .help(CoreLocalization.string("Vorheriger Eintrag der Hörfolge (⌘←)"))
             .accessibilityIdentifier("previous-listening-entry")
 
             Button(action: { model.skip(by: -15) }) {
@@ -293,8 +313,8 @@ struct MacPlayerSurface: View {
             }
             .buttonStyle(BorderlessButtonStyle())
             .foregroundColor(textCol)
-            .accessibilityLabel("15 Sekunden zurück")
-            .help("15 Sekunden zurück")
+            .accessibilityLabel(CoreLocalization.string("15 Sekunden zurück"))
+            .help(CoreLocalization.string("15 Sekunden zurück"))
 
             Button(action: { model.togglePlayPause() }) {
                 Image(systemName: coordinator.isPlaying ? "pause.fill" : "play.fill")
@@ -302,16 +322,16 @@ struct MacPlayerSurface: View {
             }
             .buttonStyle(BorderlessButtonStyle())
             .foregroundColor(coordinator.isPlaying ? accentCol : .green)
-            .accessibilityLabel(coordinator.isPlaying ? "Pause" : "Wiedergabe")
-            .help(coordinator.isPlaying ? "Pause" : "Wiedergabe")
+            .accessibilityLabel(coordinator.isPlaying ? "Pause" : CoreLocalization.string("Abspielen"))
+            .help(coordinator.isPlaying ? "Pause" : CoreLocalization.string("Abspielen"))
 
             Button(action: { model.skip(by: 30) }) {
                 Image(systemName: "goforward.30").font(.system(size: 16))
             }
             .buttonStyle(BorderlessButtonStyle())
             .foregroundColor(textCol)
-            .accessibilityLabel("30 Sekunden vor")
-            .help("30 Sekunden vor")
+            .accessibilityLabel(CoreLocalization.string("30 Sekunden vor"))
+            .help(CoreLocalization.string("30 Sekunden vor"))
 
             Button(action: { model.playNextTrack() }) {
                 Image(systemName: "forward.end.fill").font(.system(size: 14))
@@ -319,8 +339,8 @@ struct MacPlayerSurface: View {
             .buttonStyle(BorderlessButtonStyle())
             .foregroundColor(canNavigateListeningEntries ? textCol : textSecCol.opacity(0.35))
             .disabled(!canNavigateListeningEntries)
-            .accessibilityLabel("Nächster Eintrag der Hörfolge")
-            .help("Nächster Eintrag der Hörfolge (⌘→)")
+            .accessibilityLabel(CoreLocalization.string("Nächster Eintrag der Hörfolge"))
+            .help(CoreLocalization.string("Nächster Eintrag der Hörfolge (⌘→)"))
             .accessibilityIdentifier("next-listening-entry")
 
             Button(action: { model.stopPlayback() }) {
@@ -330,8 +350,8 @@ struct MacPlayerSurface: View {
             }
             .buttonStyle(BorderlessButtonStyle())
             .foregroundColor(.red)
-            .accessibilityLabel("Stopp")
-            .help("Stopp (zurück an den Anfang)")
+            .accessibilityLabel(CoreLocalization.string("Stopp"))
+            .help(CoreLocalization.string("Stopp (zurück an den Anfang)"))
         }
     }
     private func formatTime(_ sec: Double) -> String {

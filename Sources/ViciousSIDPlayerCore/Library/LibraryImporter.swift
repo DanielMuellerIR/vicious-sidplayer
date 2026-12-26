@@ -145,9 +145,10 @@ extension LibraryImportError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .sourceUnreadable(let name):
-            return "Der Ordner „\(name)“ lässt sich nicht durchsuchen."
+            return String(format: CoreLocalization.string("Der Ordner „%@“ lässt sich nicht durchsuchen."), name)
         case .destinationUnavailable(let message):
-            return "Der Musikordner der App lässt sich nicht anlegen: \(message)"
+            return String(
+                format: CoreLocalization.string("Der Musikordner der App lässt sich nicht anlegen: %@"), message)
         }
     }
 }
@@ -427,7 +428,8 @@ public struct LibraryImporter: Sendable {
         } catch is PlaceholderNotMaterializedError {
             return .failed(
                 .notMaterialized,
-                "Der File Provider hat die Datei nicht innerhalb der Wartezeit bereitgestellt.")
+                CoreLocalization.string(
+                    "Der File Provider hat die Datei nicht innerhalb der Wartezeit bereitgestellt."))
         } catch let error as LibraryImportError {
             // Erreichbar ueber `coordinatedRead`: liefert `NSFileCoordinator`
             // weder Inhalt noch Fehler, wirft es `sourceUnreadable`. Das ist ein
@@ -441,7 +443,7 @@ public struct LibraryImporter: Sendable {
         // 2. Zielpfad bestimmen und dabei entscheiden: schon da, oder Kollision?
         let destination = library.url(forRelativePath: job.relativePath)
         guard LibraryPath.isContained(destination, in: library.root) else {
-            return .failed(.copyFailed, "Der Zielpfad liegt ausserhalb der Bibliothek.")
+            return .failed(.copyFailed, CoreLocalization.string("Der Zielpfad liegt außerhalb der Bibliothek."))
         }
         switch resolveDestination(destination, sourceData: data, destinations: destinations) {
         case .duplicate:
@@ -455,7 +457,8 @@ public struct LibraryImporter: Sendable {
                     at: target.deletingLastPathComponent(),
                     withIntermediateDirectories: true)
                 guard LibraryPath.isContained(target, in: library.root) else {
-                    return .failed(.copyFailed, "Der Zielpfad liegt ausserhalb der Bibliothek.")
+                    return .failed(
+                        .copyFailed, CoreLocalization.string("Der Zielpfad liegt außerhalb der Bibliothek."))
                 }
                 try data.write(to: target, options: .atomic)
                 destinations.record(target)
@@ -465,7 +468,7 @@ public struct LibraryImporter: Sendable {
             let rootComponents = LibraryPath.normalizedComponents(library.root)
             let relative = LibraryPath.relativePath(of: target, underRootComponents: rootComponents)
             guard let relative else {
-                return .failed(.copyFailed, "Der Zielpfad liegt ausserhalb der Bibliothek.")
+                return .failed(.copyFailed, CoreLocalization.string("Der Zielpfad liegt außerhalb der Bibliothek."))
             }
             return .imported(relative)
         }

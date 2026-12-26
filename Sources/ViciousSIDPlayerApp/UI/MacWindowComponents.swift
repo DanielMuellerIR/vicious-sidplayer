@@ -1,3 +1,4 @@
+import ViciousSIDPlayerCore
 import AppKit
 import SwiftUI
 
@@ -92,7 +93,7 @@ struct SidebarSplitter: View {
                 }
             #endif
         }
-        .help("Ziehen, um die Playlist-Breite anzupassen (Doppelklick zum Zurücksetzen)")
+        .help(CoreLocalization.string("Ziehen, um die Playlist-Breite anzupassen (Doppelklick zum Zurücksetzen)"))
         .frame(width: thickness)
     }
 }

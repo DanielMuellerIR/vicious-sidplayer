@@ -35,7 +35,7 @@ extension AppModel {
     func loadTrack(id: String, autoplay: Bool, subtune: Int = 0, updateListeningQueue: Bool = true) -> Bool {
         guard !collectionTransfer.isApplying else { return false }
         guard let fileURL = trackURL(for: id) else {
-            errorMessage = "Der Titel ist nicht mehr vorhanden."
+            errorMessage = AppLocalization.string("Der Titel ist nicht mehr vorhanden.")
             return false
         }
 
@@ -66,11 +66,10 @@ extension AppModel {
             updateNowPlaying(force: true)
             return true
         } catch PlaybackTrack.LoadError.invalidSubtune {
-            errorMessage = String(localized: "Der gewählte Subtune ist nicht vorhanden.")
+            errorMessage = AppLocalization.string("Der gewählte Subtune ist nicht vorhanden.")
             return false
         } catch {
-            errorMessage = String(
-                format: String(localized: "Datei konnte nicht gelesen werden: %@"), error.localizedDescription)
+            errorMessage = AppLocalization.string("Datei konnte nicht gelesen werden: \(error.localizedDescription)")
             return false
         }
     }
@@ -202,8 +201,7 @@ extension AppModel {
         do {
             try services.audioSession.activate()
         } catch {
-            errorMessage = String(
-                format: String(localized: "Audio konnte nicht gestartet werden: %@"), error.localizedDescription)
+            errorMessage = AppLocalization.string("Audio konnte nicht gestartet werden: \(error.localizedDescription)")
             return
         }
         coordinator.play()
@@ -332,8 +330,7 @@ extension AppModel {
     }
 
     private func reportAudioConfigurationError(_ error: Error) {
-        errorMessage = String(
-            format: String(localized: "Audio konnte nicht gestartet werden: %@"), error.localizedDescription)
+        errorMessage = AppLocalization.string("Audio konnte nicht gestartet werden: \(error.localizedDescription)")
     }
 
     func restoreAfterMediaServicesReset(configuration: Result<Void, Error>) {
@@ -415,7 +412,8 @@ extension AppModel {
         let info = coordinator.info.trimmingCharacters(in: .whitespacesAndNewlines)
         if !info.isEmpty { parts.append(info) }
         if coordinator.subtunesCount > 1 {
-            parts.append("Subtune \(coordinator.currentSubtune + 1)/\(coordinator.subtunesCount)")
+            parts.append(
+                AppLocalization.string("Subtune \(coordinator.currentSubtune + 1) / \(coordinator.subtunesCount)"))
         }
         return parts.joined(separator: " · ")
     }
@@ -423,7 +421,9 @@ extension AppModel {
     // MARK: - Songlaengen
 
     /// Text ohne importierte Datenbank.
-    static var missingSonglengthsStatus: String { "Keine Songlängen-Datenbank importiert" }
+    static var missingSonglengthsStatus: String {
+        AppLocalization.string("Keine Songlängen-Datenbank importiert")
+    }
 
     /// Ablageort der importierten HVSC-Datenbank.
     ///
@@ -438,7 +438,7 @@ extension AppModel {
     /// Uebernimmt eine vom Nutzer gewaehlte `Songlengths.md5` in die App.
     func importSonglengths(from url: URL) {
         guard let destination = songlengthsFileURL else {
-            errorMessage = "Der interne Ordner der App ist nicht erreichbar."
+            errorMessage = AppLocalization.string("Der interne Ordner der App ist nicht erreichbar.")
             return
         }
         services.songlengthLoadTask?.cancel()
@@ -450,7 +450,7 @@ extension AppModel {
         services.songlengthImportGeneration &+= 1
         let generation = services.songlengthImportGeneration
         let importDataLoader = services.importDataLoader
-        setSonglengthsStatus("Datenbank wird übernommen …")
+        setSonglengthsStatus(AppLocalization.string("Datenbank wird übernommen …"))
 
         services.songlengthImportTask = Task.detached(priority: .utility) { [self] in
             await previous?.value
@@ -470,7 +470,8 @@ extension AppModel {
                     guard self.services.songlengthImportGeneration == generation else { return }
                     self.services.songlengthImportTask = nil
                     self.setSonglengthsStatus(AppModel.missingSonglengthsStatus)
-                    self.errorMessage = "Songlängen-Datenbank konnte nicht übernommen werden: \(message)"
+                    self.errorMessage = AppLocalization.string(
+                        "Songlängen-Datenbank konnte nicht übernommen werden: \(message)")
                 }
                 return
             }
@@ -507,10 +508,10 @@ extension AppModel {
             songlengthDB = database
 
             guard let database else {
-                setSonglengthsStatus("Datenbank konnte nicht gelesen werden")
+                setSonglengthsStatus(AppLocalization.string("Datenbank konnte nicht gelesen werden"))
                 return
             }
-            setSonglengthsStatus("\(database.count) Einträge")
+            setSonglengthsStatus(AppLocalization.string("\(database.count) Einträge"))
             if let md5 = currentMD5 {
                 currentTrackLengths = database.lengths(forMD5: md5)
                 resolveComputedLengthIfNeeded()

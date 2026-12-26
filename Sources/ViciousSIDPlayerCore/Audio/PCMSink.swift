@@ -28,15 +28,17 @@ public enum PCMSinkError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .deviceUnavailable(let detail):
-            return "Audio-Ausgabe nicht verfügbar: \(detail)"
+            return String(format: CoreLocalization.string("Audio-Ausgabe nicht verfügbar: %@"), detail)
         case .unsupportedFormat(let format):
-            // Gerade ungültige Raten (NaN, unendlich, außerhalb von Int) müssen
-            // als Fehler beschreibbar sein, ohne beim Umwandeln abzustürzen.
-            return "Audio-Format nicht unterstützt: \(format.sampleRate) Hz, \(format.channels) Kanäle"
+            // String(Double) gibt auch ungültige Raten (NaN, unendlich, außerhalb von Int) unverändert wieder.
+            return String(
+                format: CoreLocalization.string("Audio-Format nicht unterstützt: %@ Hz, %lld Kanäle"),
+                String(format.sampleRate), Int64(format.channels))
         case .ioFailure(let detail):
-            return "Audio-Ausgabefehler: \(detail)"
+            return String(format: CoreLocalization.string("Audio-Ausgabefehler: %@"), detail)
         case .invalidState(let detail):
-            return "Ungültiger Zustandswechsel der Audio-Ausgabe: \(detail)"
+            return String(
+                format: CoreLocalization.string("Ungültiger Zustandswechsel der Audio-Ausgabe: %@"), detail)
         }
     }
 }

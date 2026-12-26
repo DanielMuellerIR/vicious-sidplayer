@@ -224,7 +224,8 @@ extension DesktopEngine {
             case .queueSelection:
                 let entries = visibleTracks.map { ListeningEntry(trackID: $0.id) }
                 let queue = ListeningQueue(
-                    libraryID: libraryID, name: query.isEmpty ? "Bibliothek" : query, kind: .selection,
+                    libraryID: libraryID, name: query.isEmpty ? CoreLocalization.string("Bibliothek") : query,
+                    kind: .selection,
                     entries: entries, shuffled: shuffle)
                 listening.setQueue(queue)
                 if let entry = queue.current { try playEntry(entry) }
@@ -266,7 +267,7 @@ extension DesktopEngine {
                 if let id, let list = listening.activeLists.first(where: { $0.id == id }) {
                     let start = entryID.flatMap { id in list.entries.firstIndex { $0.id == id } } ?? 0
                     let queue = ListeningQueue(
-                        libraryID: libraryID, name: list.name, kind: .savedList, entries: list.entries,
+                        libraryID: libraryID, name: list.displayName, kind: .savedList, entries: list.entries,
                         startingAt: start, shuffled: shuffle)
                     listening.setQueue(queue)
                     if let entry = queue.current { try playEntry(entry) }
@@ -322,7 +323,8 @@ extension DesktopEngine {
                 case .missing:
                     throw CocoaError(.fileNoSuchFile)
                 case .ambiguous:
-                    errorMessage = "Mehrere Dateien haben denselben Inhalt. Den Titel in der Bibliothek auswählen."
+                    errorMessage = CoreLocalization.string(
+                        "Mehrere Dateien haben denselben Inhalt. Den Titel in der Bibliothek auswählen.")
                 }
             case .saveSearch(let name):
                 saved.save(name: name, query: query, favoritesOnly: favoritesOnly)
@@ -381,7 +383,7 @@ extension DesktopEngine {
                     if let data = collection.exportData {
                         do {
                             try data.write(to: destination, options: .atomic)
-                            collectionExportNotice = "Sammlungsdaten exportiert."
+                            collectionExportNotice = CoreLocalization.string("Sammlungsdaten exportiert.")
                         } catch { report(error) }
                     }
                 }

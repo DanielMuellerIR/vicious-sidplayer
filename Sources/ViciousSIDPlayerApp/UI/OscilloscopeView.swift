@@ -36,7 +36,7 @@ public struct OscilloscopeView: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 if coordinator.activeSIDChips.count > 1 {
-                    Picker("Angezeigter SID-Chip", selection: $selectedChip) {
+                    Picker(CoreLocalization.string("Angezeigter SID-Chip"), selection: $selectedChip) {
                         ForEach(coordinator.activeSIDChips, id: \.self) { chip in
                             Text(verbatim: "SID \(chip + 1)").tag(chip)
                         }
@@ -48,12 +48,12 @@ public struct OscilloscopeView: View {
                 }
                 Text(verbatim: "\(coordinator.modelForChip(displayedChip))").font(.caption.monospaced())
                 Spacer(minLength: 8)
-                Picker("Analyseansicht", selection: $analysisMode) {
-                    Text("Oszilloskop").tag(0)
+                Picker(CoreLocalization.string("Analyseansicht"), selection: $analysisMode) {
+                    Text(CoreLocalization.string("Oszilloskop")).tag(0)
                     Text("Piano / Hz").tag(1)
-                    Text("Register").tag(2)
+                    Text(CoreLocalization.string("Register")).tag(2)
                 }.labelsHidden().frame(width: 130).accessibilityIdentifier("analysis-view")
-                Button("Mischung …") { showsMixControls.toggle() }
+                Button(CoreLocalization.string("Mischung …")) { showsMixControls.toggle() }
                     .popover(isPresented: $showsMixControls) { mixControls }
             }
             .padding(8)
@@ -77,11 +77,18 @@ public struct OscilloscopeView: View {
                                 .foregroundColor(
                                     coordinator.analysisMix.channelMuted[channel] ? .red : traceColors[voice]
                                 )
-                                .accessibilityLabel(Text("SID \(displayedChip + 1), Stimme \(voice + 1) stummschalten"))
-                                .accessibilityValue(
-                                    coordinator.analysisMix.channelMuted[channel] ? Text("An") : Text("Aus")
+                                .accessibilityLabel(
+                                    Text(
+                                        CoreLocalization.format(
+                                            "SID %@, Stimme %@ stummschalten", displayedChip + 1, voice + 1))
                                 )
-                                .help("Stimmen-Mute umschalten; Solo und Chip-Mute bleiben erhalten")
+                                .accessibilityValue(
+                                    coordinator.analysisMix.channelMuted[channel]
+                                        ? Text(CoreLocalization.string("An")) : Text(CoreLocalization.string("Aus"))
+                                )
+                                .help(
+                                    CoreLocalization.string(
+                                        "Stimmen-Mute umschalten; Solo und Chip-Mute bleiben erhalten"))
                                 Button {
                                     coordinator.toggleChannelSolo(channel)
                                 } label: {
@@ -93,11 +100,15 @@ public struct OscilloscopeView: View {
                                 .foregroundColor(
                                     coordinator.analysisMix.soloChannels.contains(channel) ? .orange : .secondary
                                 )
-                                .accessibilityLabel(Text("SID \(displayedChip + 1), Stimme \(voice + 1) Solo"))
-                                .accessibilityValue(
-                                    coordinator.analysisMix.soloChannels.contains(channel) ? Text("An") : Text("Aus")
+                                .accessibilityLabel(
+                                    Text(
+                                        CoreLocalization.format("SID %@, Stimme %@ Solo", displayedChip + 1, voice + 1))
                                 )
-                                .help("Solo umschalten; mehrere Solos wirken gemeinsam")
+                                .accessibilityValue(
+                                    coordinator.analysisMix.soloChannels.contains(channel)
+                                        ? Text(CoreLocalization.string("An")) : Text(CoreLocalization.string("Aus"))
+                                )
+                                .help(CoreLocalization.string("Solo umschalten; mehrere Solos wirken gemeinsam"))
                             }
                             .buttonStyle(.borderless)
                             .font(.system(size: 12, weight: .semibold))
@@ -107,15 +118,20 @@ public struct OscilloscopeView: View {
                         Button {
                             coordinator.toggleFilterEnabled()
                         } label: {
-                            Text(coordinator.filterEnabled ? "FILTER: ON" : "FILTER: OFF")
-                                .font(.system(size: 9, design: .monospaced))
-                                .foregroundColor(coordinator.filterEnabled ? traceColors[1] : .red)
-                                .frame(width: 100, height: 24)
+                            Text(
+                                coordinator.filterEnabled
+                                    ? CoreLocalization.string("FILTER: AN") : CoreLocalization.string("FILTER: AUS")
+                            )
+                            .font(.system(size: 9, design: .monospaced))
+                            .foregroundColor(coordinator.filterEnabled ? traceColors[1] : .red)
+                            .frame(width: 100, height: 24)
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel("SID-Filter")
-                        .accessibilityValue(coordinator.filterEnabled ? "An" : "Aus")
-                        .help("SID-Filter an/aus; der Filterzustand läuft weiter")
+                        .accessibilityLabel(CoreLocalization.string("SID-Filter"))
+                        .accessibilityValue(
+                            coordinator.filterEnabled ? CoreLocalization.string("An") : CoreLocalization.string("Aus")
+                        )
+                        .help(CoreLocalization.string("SID-Filter an/aus; der Filterzustand läuft weiter"))
                         .position(x: 52, y: geo.size.height - 12)
                     }
                 }
@@ -133,7 +149,7 @@ public struct OscilloscopeView: View {
 
     private var mixControls: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("SID-Mischung").font(.headline)
+            Text(CoreLocalization.string("SID-Mischung")).font(.headline)
             ForEach(coordinator.activeSIDChips, id: \.self) { chip in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -141,7 +157,7 @@ public struct OscilloscopeView: View {
                             .subheadline.weight(.semibold))
                         Spacer()
                         Toggle(
-                            "Chip stumm",
+                            CoreLocalization.string("Chip stumm"),
                             isOn: Binding(
                                 get: { coordinator.analysisMix.chipMuted[chip] },
                                 set: {
@@ -151,7 +167,7 @@ public struct OscilloscopeView: View {
                                 })
                         )
                         .toggleStyle(.checkbox)
-                        .accessibilityLabel(Text("SID \(chip + 1) Chip stumm"))
+                        .accessibilityLabel(Text(CoreLocalization.format("SID %@ Chip stumm", chip + 1)))
                     }
                     HStack(spacing: 12) {
                         ForEach(0..<3, id: \.self) { voice in
@@ -169,9 +185,15 @@ public struct OscilloscopeView: View {
                                         .frame(width: 30, height: 24)
                                     }
                                     .tint(coordinator.analysisMix.channelMuted[channel] ? .red : traceColors[voice])
-                                    .accessibilityLabel(Text("SID \(chip + 1), Stimme \(voice + 1) stummschalten"))
+                                    .accessibilityLabel(
+                                        Text(
+                                            CoreLocalization.format(
+                                                "SID %@, Stimme %@ stummschalten", chip + 1, voice + 1))
+                                    )
                                     .accessibilityValue(
-                                        coordinator.analysisMix.channelMuted[channel] ? Text("An") : Text("Aus"))
+                                        coordinator.analysisMix.channelMuted[channel]
+                                            ? Text(CoreLocalization.string("An")) : Text(CoreLocalization.string("Aus"))
+                                    )
                                     Button {
                                         coordinator.toggleChannelSolo(channel)
                                     } label: {
@@ -183,10 +205,13 @@ public struct OscilloscopeView: View {
                                             .frame(minWidth: 46, minHeight: 24)
                                     }
                                     .tint(coordinator.analysisMix.soloChannels.contains(channel) ? .orange : .secondary)
-                                    .accessibilityLabel(Text("SID \(chip + 1), Stimme \(voice + 1) Solo"))
+                                    .accessibilityLabel(
+                                        Text(CoreLocalization.format("SID %@, Stimme %@ Solo", chip + 1, voice + 1))
+                                    )
                                     .accessibilityValue(
                                         coordinator.analysisMix.soloChannels.contains(channel)
-                                            ? Text("An") : Text("Aus"))
+                                            ? Text(CoreLocalization.string("An")) : Text(CoreLocalization.string("Aus"))
+                                    )
                                 }
                             }
                             .frame(maxWidth: .infinity)
@@ -194,8 +219,9 @@ public struct OscilloscopeView: View {
                     }
                 }
             }
-            Button("Solos aufheben") { coordinator.clearSolos() }.disabled(coordinator.analysisMix.soloChannels.isEmpty)
-            Text("Mehrere Solos wirken gemeinsam. Stimmen- und Chip-Mute haben Vorrang.")
+            Button(CoreLocalization.string("Solos aufheben")) { coordinator.clearSolos() }.disabled(
+                coordinator.analysisMix.soloChannels.isEmpty)
+            Text(CoreLocalization.string("Mehrere Solos wirken gemeinsam. Stimmen- und Chip-Mute haben Vorrang."))
                 .font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(.bordered)
@@ -301,11 +327,11 @@ public struct OscilloscopeView: View {
                     context.stroke(wavePath, with: .color(color), style: StrokeStyle(lineWidth: gate != 0 ? 2.0 : 1.0))
 
                     // Draw overlays labels
-                    let gateStr = gate != 0 ? "GATE:ON " : "GATE:OFF"
+                    let gateStr = gate != 0 ? CoreLocalization.string("GATE:AN ") : CoreLocalization.string("GATE:AUS")
                     let freqStr = freqHz > 20.0 ? "\(Int(round(freqHz))) Hz" : "0 Hz"
                     let envStr = "\(Int(round(Double(env) * 100.0)))%"
                     let wfStr = wfName(wf)
-                    let mutedStr = isMuted ? " | MUTED" : ""
+                    let mutedStr = isMuted ? CoreLocalization.string(" | STUMM") : ""
                     let textInfo =
                         "SID \(displayedChip + 1) V\(c + 1) | \(wfStr) | [\(gateStr)] | Freq: \(freqStr) | Env: \(envStr)\(mutedStr)"
 
@@ -319,7 +345,7 @@ public struct OscilloscopeView: View {
 
                 // Draw bottom HUD label
                 let model = String(coordinator.modelForChip(displayedChip))
-                let hudText = "SID \(displayedChip + 1) · \(model) // 3 TRACE"
+                let hudText = CoreLocalization.format("SID %@ · %@ // 3 SPUREN", displayedChip + 1, model)
                 // HUD-Farbe passend zum Theme: halbtransparentes Neon-Gruen ist auf
                 // Weiss unsichtbar -> im Hell-Modus dunkleres Gruen, etwas kraeftiger.
                 let hudColor =

@@ -467,7 +467,10 @@ public final class MusicLibrary: @unchecked Sendable {
                 }
             )
         else {
-            throw MusicLibraryError.scanFailed("Der Ordner „\(root.lastPathComponent)“ konnte nicht geöffnet werden.")
+            throw MusicLibraryError.scanFailed(
+                String(
+                    format: CoreLocalization.string("Der Ordner „%@“ konnte nicht geöffnet werden."),
+                    root.lastPathComponent))
         }
 
         var result: [MusicLibraryEntry] = []

@@ -64,8 +64,10 @@ public final class ViciousProcessor: @unchecked Sendable {
         guard endAddr > 0x10000 else { return [] }
         let dropped = endAddr - 0x10000
         return [
-            "SID-Ladeadresse \(String(format: "$%04X", sidFile.loadAddr)) + \(count) Byte(s) "
-                + "ueberschreitet das 64-KB-C64-RAM — \(dropped) Byte(s) werden nicht geladen."
+            String(
+                format: CoreLocalization.string(
+                    "SID-Ladeadresse $%04X + %lld Byte überschreitet das 64-KB-C64-RAM. Nicht geladen: %lld Byte."),
+                UInt32(sidFile.loadAddr), Int64(count), Int64(dropped))
         ]
     }
 

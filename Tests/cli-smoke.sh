@@ -74,7 +74,7 @@ run --help
 [ "$rc" -eq 0 ] && ok "--help endet mit 0" || bad "--help endete mit $rc statt 0"
 [ ! -s "$work/out.bin" ] && ok "--help schreibt nichts nach stdout" \
     || bad "--help hat stdout beschrieben — dort gehoeren nur Audiodaten hin"
-grep -q 'usage' "$work/err.txt" && ok "--help erklaert sich auf stderr" \
+grep -Eq '^(Aufruf|Usage): vicious-sid' "$work/err.txt" && ok "--help erklaert sich auf stderr" \
     || bad "--help hat keine Hilfe auf stderr geschrieben"
 
 run
@@ -126,12 +126,12 @@ else
     [ "$size" -eq 176400 ] && ok "stdout traegt die erwarteten $size Byte PCM" \
         || bad "stdout traegt $size Byte, erwartet 176400"
     # Die eigentliche Disziplin-Frage: steht Menschenlesbares im Audiostrom?
-    if LC_ALL=C grep -q 'Titel\|Autor\|Ausgabe\|Fertig' "$work/out.bin"; then
+    if LC_ALL=C grep -Eaq '(Titel|Title|Autor|Author|Ausgabe|Output):|Fertig\.|Done\.' "$work/out.bin"; then
         bad "Menschenlesbarer Text ist im PCM-Strom gelandet"
     else
         ok "keine Meldungen im PCM-Strom"
     fi
-    grep -q 'Titel:' "$work/err.txt" && ok "Metadaten stehen auf stderr" \
+    grep -Eq '^(Titel|Title): +CLI Smoke$' "$work/err.txt" && ok "Metadaten stehen auf stderr" \
         || bad "Metadaten fehlen auf stderr"
 fi
 

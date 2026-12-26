@@ -3,18 +3,35 @@ import Foundation
 public enum CoreLocalization {
     private final class ResourceAnchor: NSObject {}
 
-    private static let localization: Bundle? = {
+    // Die erste Sprache entscheidet für den gesamten Prozess. Die übliche
+    // Bundle-Aushandlung würde bei Französisch vor Deutsch Deutsch wählen.
+    private static let preferences: [String] = {
         #if os(Linux)
             let languages = linuxLanguagePreferences(environment: ProcessInfo.processInfo.environment)
         #else
             let languages = Locale.preferredLanguages
         #endif
-        return languageBundle(preferences: languages)
+        return languages
     }()
+
+    public static let languageCode = languageCode(for: preferences)
+    public static let locale = Locale(identifier: languageCode)
+    private static let localization = languageBundle(preferences: preferences)
+
+    private static func languageCode(for preferences: [String]) -> String {
+        let language = preferences.first?.prefix { !"-_.@".contains($0) }
+        return language?.lowercased() == "de" ? "de" : "en"
+    }
 
     /// Sucht einen deutschen Quelltext in den Sprachressourcen des Players.
     public static func string(_ key: String) -> String {
         localization?.localizedString(forKey: key, value: key, table: nil) ?? key
+    }
+
+    /// Die Werte für %@ bleiben Daten, auch wenn etwa ein Dateiname selbst
+    /// Prozentzeichen oder Platzhalter enthält.
+    public static func format(_ key: StaticString, _ values: CustomStringConvertible...) -> String {
+        String(format: string(key.description), arguments: values.map(\.description))
     }
 
     static func languageBundle(preferences: [String]) -> Bundle? {
@@ -37,20 +54,11 @@ public enum CoreLocalization {
                 executableDirectory?.appendingPathComponent("\(name).bundle"),
             ]
         #endif
-        var preferred = "de"
-        for preference in preferences {
-            let parts = preference.split { "-_.@".contains($0) }
-            if let language = parts.first?.lowercased(), language == "de" || language == "en" {
-                preferred = language
-                break
-            }
-        }
+        let language = languageCode(for: preferences)
         for candidate in candidates.compactMap({ $0 }) {
             let resources = Bundle(url: candidate)?.resourceURL ?? candidate
-            for language in preferred == "de" ? ["de"] : [preferred, "de"] {
-                if let bundle = Bundle(url: resources.appendingPathComponent("\(language).lproj")) {
-                    return bundle
-                }
+            if let bundle = Bundle(url: resources.appendingPathComponent("\(language).lproj")) {
+                return bundle
             }
         }
         return nil

@@ -108,7 +108,7 @@ struct TrackListView: View {
                             accentCol: accentCol)
                     }
                     if !playlist.externalIndices.isEmpty {
-                        Text("GEÖFFNETE DATEIEN")
+                        Text(CoreLocalization.string("GEÖFFNETE DATEIEN"))
                             .font(.caption2.weight(.semibold))
                             .foregroundColor(textSecCol)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -118,7 +118,10 @@ struct TrackListView: View {
                         }
                     }
                 } else {
-                    if visible.isEmpty { Text("Keine Treffer.").font(.caption).foregroundColor(textSecCol).padding(12) }
+                    if visible.isEmpty {
+                        Text(CoreLocalization.string("Keine Treffer.")).font(.caption).foregroundColor(textSecCol)
+                            .padding(12)
+                    }
                     ForEach(visible, id: \.self) { idx in
                         row(idx, textCol: textCol, textSecCol: textSecCol, accentCol: accentCol)
                     }
@@ -166,8 +169,8 @@ struct TrackListView: View {
             .padding(.vertical, 5)
             .help(folder.path)
             .contextMenu {
-                Button("Ordner abspielen") { onPlayFolder(folder.path) }
-                Button("Ordner als Hörfolge sichern …") { onSaveFolder(folder.path) }
+                Button(CoreLocalization.string("Ordner abspielen")) { onPlayFolder(folder.path) }
+                Button(CoreLocalization.string("Ordner als Hörfolge sichern …")) { onSaveFolder(folder.path) }
             }
 
         case .track(let track):
@@ -182,7 +185,9 @@ struct TrackListView: View {
 
     private func metadataHelp(for track: PlaylistTrack) -> String {
         let path = track.folderPath.isEmpty ? track.name : "\(track.folderPath)/\(track.name)"
-        guard let metadata = metadataRecords[track.id]?.metadata else { return path + "\nMetadaten unbekannt" }
+        guard let metadata = metadataRecords[track.id]?.metadata else {
+            return path + CoreLocalization.string("\nMetadaten unbekannt")
+        }
         let seconds = lengthResolver.knownDuration(
             md5: metadata.md5, subtune: 0,
             databaseLengths: database?.lengths(forMD5: metadata.md5), clockMode: clockMode,
@@ -190,7 +195,11 @@ struct TrackListView: View {
             embeddedLengths: metadata.embeddedSongLengths)
         let duration = LibraryMetadata.durationDescription(seconds)
         return
-            "\(path)\n\(metadata.author ?? "Autor unbekannt")\n\(metadata.released ?? "Veröffentlichung unbekannt")\n\(metadata.chipCount) SID · \(metadata.modelDescription)\nDauer von Subtune 1: \(duration)"
+            CoreLocalization.format(
+                "%@\n%@\n%@\n%@ SID · %@\nDauer von Subtune 1: %@", path,
+                metadata.author ?? CoreLocalization.string("Autor unbekannt"),
+                metadata.released ?? CoreLocalization.string("Veröffentlichung unbekannt"), metadata.chipCount,
+                metadata.modelDescription, duration)
     }
 
     // Zeile = Auswahl-Button + separater Stern-Button (Favorit an/aus), beide
@@ -215,7 +224,9 @@ struct TrackListView: View {
                             Text(metadataRecords[track.id]?.metadata?.title ?? track.name)
                                 .font(.system(size: 13)).lineLimit(1)
                             Text(
-                                track.name + " · " + (metadataRecords[track.id]?.metadata?.author ?? "Autor unbekannt")
+                                track.name + " · "
+                                    + (metadataRecords[track.id]?.metadata?.author
+                                        ?? CoreLocalization.string("Autor unbekannt"))
                             )
                             .font(.system(size: 10)).lineLimit(1)
                             .foregroundColor(isActive ? .white : textSecCol)
@@ -236,7 +247,10 @@ struct TrackListView: View {
                                 : (isActive ? .white : textSecCol.opacity(0.45)))
                 }
                 .buttonStyle(PlainButtonStyle())
-                .help(isFavorite ? "Favorit entfernen" : "Als Favorit markieren")
+                .help(
+                    isFavorite
+                        ? CoreLocalization.string("Favorit entfernen")
+                        : CoreLocalization.string("Als Favorit markieren"))
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -244,14 +258,14 @@ struct TrackListView: View {
             .foregroundColor(isActive ? .white : textCol)
             .cornerRadius(6)
             .contextMenu {
-                Button("Als Nächstes") { onQueueNext(idx) }
-                Menu("Zu Hörfolge hinzufügen") {
-                    if listeningLists.isEmpty { Text("Noch keine Hörfolgen") }
+                Button(CoreLocalization.string("Als Nächstes")) { onQueueNext(idx) }
+                Menu(CoreLocalization.string("Zu Hörfolge hinzufügen")) {
+                    if listeningLists.isEmpty { Text(CoreLocalization.string("Noch keine Hörfolgen")) }
                     ForEach(listeningLists) { list in
-                        Button(list.name) { onAppendToList(idx, list.id) }
+                        Button(list.displayName) { onAppendToList(idx, list.id) }
                     }
                 }
-                Button("Neue Hörfolge mit diesem Titel …") { onSaveSingle(idx) }
+                Button(CoreLocalization.string("Neue Hörfolge mit diesem Titel …")) { onSaveSingle(idx) }
             }
         }
     }

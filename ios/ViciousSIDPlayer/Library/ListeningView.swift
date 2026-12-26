@@ -60,7 +60,7 @@ struct ListeningView: View {
                     ListeningListDetail(controller: controller, listID: list.id)
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(list.kind == .subtuneFavorites ? String(localized: "Lieblings-Subtunes") : list.name)
+                        Text(list.displayName)
                         Text("\(list.entries.count) Einträge").font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -76,11 +76,11 @@ struct ListeningView: View {
     @ViewBuilder private var queue: some View {
         if let queue = controller.queue, !queue.items.isEmpty {
             Section {
-                Text(queue.name).font(.headline)
+                Text(queue.displayName).font(.headline)
                 Text("\((queue.currentIndex ?? 0) + 1) / \(queue.items.count)")
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Als Liste sichern") {
-                    name = queue.name
+                    name = queue.displayName
                     entriesToSave = queue.items
                     showName = true
                 }.disabled(controller.isReadOnly)
@@ -163,9 +163,7 @@ private struct ListeningListDetail: View {
                 }
             }
         }
-        .navigationTitle(
-            list.map { $0.kind == .subtuneFavorites ? String(localized: "Lieblings-Subtunes") : $0.name } ?? ""
-        )
+        .navigationTitle(list?.displayName ?? "")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if list?.kind == .regular {

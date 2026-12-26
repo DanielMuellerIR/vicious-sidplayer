@@ -25,7 +25,8 @@ extension AppModel {
 
     func playHistoryReference(_ reference: ListeningPersonalReference, position: Double) {
         guard position <= ViciousProcessor.maximumSeekSeconds else {
-            errorMessage = "Positionssprünge sind bis 20:00 min möglich. Die gespeicherte Marke bleibt erhalten."
+            errorMessage = AppLocalization.string(
+                "Positionssprünge sind bis 20:00 min möglich. Die gespeicherte Marke bleibt erhalten.")
             return
         }
         var contents = metadataIndex.records.compactMapValues { $0.metadata?.md5 }
@@ -36,7 +37,7 @@ extension AppModel {
             guard let url = trackURL(for: id), let data = try? Data(contentsOf: url),
                 SonglengthDB.md5Hex(of: data) == reference.md5
             else {
-                errorMessage = "Der Titel fehlt oder sein Inhalt wurde geändert."
+                errorMessage = AppLocalization.string("Der Titel fehlt oder sein Inhalt wurde geändert.")
                 return
             }
             playbackOptions.acknowledgeManualPlayback()
@@ -46,9 +47,11 @@ extension AppModel {
             coordinator.seek(seconds: position)
             togglePlayPause()
         case .missing:
-            errorMessage = "Der Titel wurde in dieser Sammlung noch nicht gefunden. Den Bibliotheksabgleich abwarten."
+            errorMessage = AppLocalization.string(
+                "Der Titel wurde in dieser Sammlung noch nicht gefunden. Den Bibliotheksabgleich abwarten.")
         case .ambiguous:
-            errorMessage = "Mehrere Dateien haben denselben Inhalt. Den gewünschten Titel in der Bibliothek auswählen."
+            errorMessage = AppLocalization.string(
+                "Mehrere Dateien haben denselben Inhalt. Den gewünschten Titel in der Bibliothek auswählen.")
         }
     }
 }

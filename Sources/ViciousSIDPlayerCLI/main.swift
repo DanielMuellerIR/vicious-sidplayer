@@ -22,8 +22,9 @@ import ViciousSIDPlayerCore
 //   2 = I/O-Fehler (Datei nicht lesbar, Audio-Ausgabe kaputt, Platte voll)
 // ============================================================================
 
-let usage = """
-    usage: vicious-sid <datei.sid> [optionen]
+let usage = CoreLocalization.string(
+    """
+    Aufruf: vicious-sid <datei.sid> [optionen]
 
     Optionen:
       --subtune N     Subtune N abspielen (0-basiert, Default: 0)
@@ -44,7 +45,7 @@ let usage = """
       vicious-sid tune.sid --stdout | aplay -f S16_LE -r 44100 -c 2      # Linux
       vicious-sid tune.sid --stdout | ffplay -f s16le -ar 44100 -ac 2 -i -   # macOS
       vicious-sid tune.sid --wav out.wav --seconds 30
-    """
+    """)
 
 /// Schreibt eine Meldung nach stderr — niemals nach stdout, dort liegen die Audiodaten.
 func note(_ message: String) {
@@ -74,7 +75,9 @@ while argIndex < args.count {
     /// Holt den Wert hinter einer Option und meldet sauber, wenn er fehlt.
     func value(for option: String) -> String {
         guard argIndex + 1 < args.count else {
-            fail("Fehler: \(option) erwartet einen Wert.\n\n\(usage)", code: 1)
+            fail(
+                CoreLocalization.format("Fehler: %@ erwartet einen Wert.", option) + "\n\n" + usage,
+                code: 1)
         }
         argIndex += 1
         return args[argIndex]
@@ -87,7 +90,9 @@ while argIndex < args.count {
     case "--subtune":
         let raw = value(for: "--subtune")
         guard let parsed = Int(raw), parsed >= 0 else {
-            fail("Fehler: --subtune erwartet eine Zahl >= 0, bekam '\(raw)'.", code: 1)
+            fail(
+                CoreLocalization.format("Fehler: --subtune erwartet eine Zahl >= 0, bekam '%@'.", raw),
+                code: 1)
         }
         subtune = parsed
     case "--seconds":
@@ -98,7 +103,9 @@ while argIndex < args.count {
             parsed <= WavRenderer.maximumDurationSeconds
         else {
             fail(
-                "Fehler: --seconds erwartet eine Zahl zwischen 0 und \(Int(WavRenderer.maximumDurationSeconds)) Sekunden, bekam '\(raw)'.",
+                CoreLocalization.format(
+                    "Fehler: --seconds erwartet eine Zahl größer als 0 und höchstens %@, bekam '%@'.",
+                    Int(WavRenderer.maximumDurationSeconds), raw),
                 code: 1)
         }
         seconds = parsed
@@ -107,17 +114,22 @@ while argIndex < args.count {
     case "--clock":
         let raw = value(for: "--clock")
         guard let parsed = SidClockMode(rawValue: raw.lowercased()) else {
-            fail("Fehler: --clock erwartet auto, pal oder ntsc.", code: 1)
+            fail(CoreLocalization.string("Fehler: --clock erwartet auto, pal oder ntsc."), code: 1)
         }
         clockMode = parsed
     case "--stdout":
         useStdout = true
     default:
         guard !arg.hasPrefix("-") else {
-            fail("Fehler: unbekannte Option '\(arg)'.\n\n\(usage)", code: 1)
+            fail(
+                CoreLocalization.format("Fehler: unbekannte Option '%@'.", arg) + "\n\n" + usage,
+                code: 1)
         }
-        guard path == nil else {
-            fail("Fehler: mehr als eine Datei angegeben ('\(path!)' und '\(arg)').", code: 1)
+        if let previousPath = path {
+            fail(
+                CoreLocalization.format(
+                    "Fehler: mehr als eine Datei angegeben ('%@' und '%@').",
+                    previousPath, arg), code: 1)
         }
         path = arg
     }
@@ -131,7 +143,7 @@ guard let sidPath = path else {
 // --wav rendert in eine Datei, --stdout schreibt in die Pipe. Beides zusammen
 // waere zweideutig (welche Ausgabe gilt?) — lieber klar ablehnen als raten.
 if wavPath != nil && useStdout {
-    fail("Fehler: --wav und --stdout schließen sich gegenseitig aus.", code: 1)
+    fail(CoreLocalization.string("Fehler: --wav und --stdout schließen sich gegenseitig aus."), code: 1)
 }
 
 // MARK: - Datei laden und parsen
@@ -141,32 +153,42 @@ do {
     data = try Data(contentsOf: URL(fileURLWithPath: sidPath))
 } catch {
     // Datei nicht da/nicht lesbar ist ein Umweltproblem, kein Formatfehler.
-    fail("Fehler: '\(sidPath)' nicht lesbar — \(error.localizedDescription)", code: 2)
+    fail(
+        CoreLocalization.format("Fehler: '%@' nicht lesbar — %@", sidPath, error.localizedDescription),
+        code: 2)
 }
 
 let sid: SidFileData
 do {
     sid = try SidParser.parse(data: data)
 } catch {
-    fail("Fehler: '\(sidPath)' ist keine gültige SID-Datei — \(error)", code: 1)
+    fail(
+        CoreLocalization.format(
+            "Fehler: '%@' ist keine gültige SID-Datei — %@", sidPath,
+            error.localizedDescription), code: 1)
 }
 
 // Subtune-Nummer gegen die Datei pruefen, bevor irgendetwas klingt.
 guard subtune < sid.metadata.subtunesCount else {
     fail(
-        "Fehler: Subtune \(subtune) gibt es nicht — die Datei hat \(sid.metadata.subtunesCount) (0…\(sid.metadata.subtunesCount - 1)).",
+        CoreLocalization.format(
+            "Fehler: Subtune %@ gibt es nicht — die Datei hat %@ (0…%@).", subtune,
+            sid.metadata.subtunesCount, sid.metadata.subtunesCount - 1),
         code: 1)
 }
 
 // Metadaten nach stderr (siehe Ausgabe-Disziplin oben).
-note("Titel:    \(sid.metadata.title)")
-note("Autor:    \(sid.metadata.author)")
+note(CoreLocalization.format("Titel:    %@", sid.metadata.title))
+note(CoreLocalization.format("Autor:    %@", sid.metadata.author))
 note("Info:     \(sid.metadata.info)")
-note("Subtune:  \(subtune + 1) von \(sid.metadata.subtunesCount)")
-note("Modell:   \(sid.prefModel)")
-note("Takt:     \(clockMode.resolve(sid.clockPreference).label) (\(clockMode.rawValue))")
+note(CoreLocalization.format("Subtune:  %@ von %@", subtune + 1, sid.metadata.subtunesCount))
+note(CoreLocalization.format("Modell:   %@", sid.prefModel))
+note(
+    CoreLocalization.format(
+        "Takt:     %@ (%@)", clockMode.resolve(sid.clockPreference).label,
+        clockMode.rawValue))
 for diagnostic in ViciousProcessor.loadDiagnostics(for: sid) {
-    note("Warnung: \(diagnostic)")
+    note(CoreLocalization.format("Warnung: %@", diagnostic))
 }
 
 // MARK: - WAV-Export
@@ -179,9 +201,9 @@ if let wavPath {
             clockMode: clockMode,
             to: URL(fileURLWithPath: wavPath))
     } catch {
-        fail("Fehler beim WAV-Export: \(error.localizedDescription)", code: 2)
+        fail(CoreLocalization.format("Fehler beim WAV-Export: %@", error.localizedDescription), code: 2)
     }
-    note("WAV geschrieben: \(wavPath) (\(Int(duration)) s)")
+    note(CoreLocalization.format("WAV geschrieben: %@ (%@ s)", wavPath, Int(duration)))
     exit(0)
 }
 
@@ -213,15 +235,26 @@ do {
     // Erreichbar ueber eine unbrauchbare Dauer und ueber ein Ausgabeformat, das
     // der Controller nicht bedienen kann — deshalb hier keine der beiden
     // Ursachen behaupten, sondern den Klartext des Fehlers zeigen.
-    fail("Fehler: Wiedergabe lässt sich nicht einrichten — \(error.localizedDescription)", code: 1)
+    fail(
+        CoreLocalization.format(
+            "Fehler: Wiedergabe lässt sich nicht einrichten — %@",
+            error.localizedDescription), code: 1)
 }
 
 if useStdout {
-    note("Ausgabe:  rohes PCM auf stdout (s16le, \(Int(format.sampleRate)) Hz, \(format.channels) Kanäle)")
+    note(
+        CoreLocalization.format(
+            "Ausgabe:  rohes PCM auf stdout (s16le, %@ Hz, %@ Kanäle)",
+            Int(format.sampleRate), format.channels))
 } else {
-    note("Ausgabe:  Soundkarte (\(Int(format.sampleRate)) Hz, \(format.channels) Kanäle)")
+    note(
+        CoreLocalization.format(
+            "Ausgabe:  Soundkarte (%@ Hz, %@ Kanäle)", Int(format.sampleRate),
+            format.channels))
 }
-note(seconds.map { "Dauer:    \(Int($0)) s" } ?? "Dauer:    endlos (Strg-C beendet)")
+note(
+    seconds.map { CoreLocalization.format("Dauer:    %@ s", Int($0)) }
+        ?? CoreLocalization.string("Dauer:    endlos (Strg-C beendet)"))
 
 // MARK: - Tastatursteuerung
 
@@ -274,7 +307,7 @@ func runInteractive(controller: PlayerController) -> PCMSinkFinishReason {
     /// auseinander, sobald MPRIS ebenfalls weiterschaltet.
     func reportSubtune() {
         guard controller.subtunesCount > 1 else {
-            note("Diese Datei hat nur einen Subtune.")
+            note(CoreLocalization.string("Diese Datei hat nur einen Subtune."))
             return
         }
         note("Subtune \(controller.currentSubtune + 1)/\(controller.subtunesCount)")
@@ -285,7 +318,7 @@ func runInteractive(controller: PlayerController) -> PCMSinkFinishReason {
         switch key {
         case .byte(UInt8(ascii: " ")):
             controller.playPause()
-            note(controller.state == .paused ? "Pause." : "Weiter.")
+            note(controller.state == .paused ? CoreLocalization.string("Pause.") : CoreLocalization.string("Weiter."))
         case .byte(UInt8(ascii: "n")), .byte(UInt8(ascii: "+")), .right:
             controller.next()
             reportSubtune()
@@ -331,7 +364,10 @@ func runPlayback(controller: PlayerController) -> Int32 {
     do {
         try controller.start()
     } catch {
-        note("Fehler: Audio-Ausgabe konnte nicht starten — \(error.localizedDescription)")
+        note(
+            CoreLocalization.format(
+                "Fehler: Audio-Ausgabe konnte nicht starten — %@",
+                error.localizedDescription))
         return 2
     }
 
@@ -343,9 +379,12 @@ func runPlayback(controller: PlayerController) -> Int32 {
         let mpris = MPRISServer(controller: controller)
         do {
             try mpris.start()
-            note("MPRIS2:   angemeldet (Medientasten und Sound-Applet steuern mit)")
+            note(CoreLocalization.string("MPRIS2:   angemeldet (Medientasten und Sound-Applet steuern mit)"))
         } catch {
-            note("MPRIS2:   nicht verfügbar (\(error.localizedDescription)) — Wiedergabe läuft trotzdem")
+            note(
+                CoreLocalization.format(
+                    "MPRIS2:   nicht verfügbar (%@) — Wiedergabe läuft trotzdem",
+                    error.localizedDescription))
         }
         defer { mpris.stop() }
     #endif
@@ -355,7 +394,7 @@ func runPlayback(controller: PlayerController) -> Int32 {
     // druecken koennte — dann einfach warten.
     let finishReason: PCMSinkFinishReason
     if RawTerminal.isInteractive {
-        note("Tasten:   [Leer] Pause · [n]/[p] oder [→]/[←] Subtune vor/zurück · [q] Ende")
+        note(CoreLocalization.string("Tasten:   [Leer] Pause · [n]/[p] oder [→]/[←] Subtune vor/zurück · [q] Ende"))
         finishReason = runInteractive(controller: controller)
     } else {
         finishReason = controller.waitUntilFinished()
@@ -364,21 +403,21 @@ func runPlayback(controller: PlayerController) -> Int32 {
     // Den Grund in einen Exit-Code uebersetzen.
     switch finishReason {
     case .sourceFinished:
-        note("Fertig.")
+        note(CoreLocalization.string("Fertig."))
         return 0
     case .stopped:
-        note("Abgebrochen.")
+        note(CoreLocalization.string("Abgebrochen."))
         return 0
     case .outputClosed:
         // Der Empfaenger der Pipe ist weg (aplay beendet, `| head`). Das ist bei
         // einem Programm, das nach stdout schreibt, voellig normal — kein Fehler.
-        note("Ausgabe geschlossen.")
+        note(CoreLocalization.string("Ausgabe geschlossen."))
         return 0
     case .failed(let detail):
-        note("Fehler während der Wiedergabe: \(detail)")
+        note(CoreLocalization.format("Fehler während der Wiedergabe: %@", detail))
         return 2
     case .notStarted:
-        note("Fehler: Wiedergabe lief nie an.")
+        note(CoreLocalization.string("Fehler: Wiedergabe lief nie an."))
         return 2
     }
 }

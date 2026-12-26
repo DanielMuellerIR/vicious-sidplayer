@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QVBoxLayout,
 )
+from .localization import tr
 from .update import Updater, UpdateError
 
 
@@ -46,7 +47,9 @@ class UpdateTask(QThread):
             result = dict(
                 error=str(error)
                 if isinstance(error, UpdateError)
-                else "Updateprüfung oder Installation fehlgeschlagen. Bitte später erneut versuchen."
+                else tr(
+                    "Updateprüfung oder Installation fehlgeschlagen. Bitte später erneut versuchen."
+                )
             )
         self.completed.emit(result)
 
@@ -59,12 +62,12 @@ class UpdateDialog(QDialog):
         self.ticket = None
         self.automatic = False
         self.close_requested = False
-        self.setWindowTitle("Softwareupdate")
+        self.setWindowTitle(tr("Softwareupdate"))
         self.setMinimumWidth(460)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(12)
-        self.status = QLabel("Nach Updates suchen")
+        self.status = QLabel(tr("Nach Updates suchen"))
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
@@ -81,13 +84,13 @@ class UpdateDialog(QDialog):
         layout.addWidget(self.progress)
         row = QHBoxLayout()
         row.addStretch()
-        self.check_button = QPushButton("Erneut prüfen")
+        self.check_button = QPushButton(tr("Erneut prüfen"))
         self.check_button.clicked.connect(self.check)
         row.addWidget(self.check_button)
-        self.install_button = QPushButton("Herunterladen und installieren")
+        self.install_button = QPushButton(tr("Herunterladen und installieren"))
         self.install_button.clicked.connect(self.install)
         row.addWidget(self.install_button)
-        self.close_button = QPushButton("Schließen")
+        self.close_button = QPushButton(tr("Schließen"))
         self.close_button.clicked.connect(self.close)
         row.addWidget(self.close_button)
         layout.addLayout(row)
@@ -99,7 +102,7 @@ class UpdateDialog(QDialog):
     def cancel(self):
         if self.task:
             self.task.cancelled.set()
-            self.status.setText("Aktualisierung wird beendet …")
+            self.status.setText(tr("Aktualisierung wird beendet …"))
 
     def start(self, ticket=None):
         if self.busy:
@@ -111,9 +114,11 @@ class UpdateDialog(QDialog):
         self.install_button.setEnabled(False)
         self.progress.setRange(0, 0)
         self.progress.show()
-        self.close_button.setText("Abbrechen")
+        self.close_button.setText(tr("Abbrechen"))
         self.status.setText(
-            "Update wird heruntergeladen und geprüft …" if ticket else "Updates werden geprüft …"
+            tr("Update wird heruntergeladen und geprüft …")
+            if ticket
+            else tr("Updates werden geprüft …")
         )
         self.task = UpdateTask(self.window.resources.parent, ticket, self)
         self.task.progress.connect(self.show_progress)
@@ -154,12 +159,19 @@ class UpdateDialog(QDialog):
         elif "installed" in result:
             self.ticket = None
             self.status.setText(
-                f"Version {result['installed']} ist installiert. Sie wird beim nächsten Start verwendet."
+                tr(
+                    "Version {version} ist installiert. Sie wird beim nächsten Start verwendet.",
+                    version=result["installed"],
+                )
             )
         elif result.get("ticket"):
             self.ticket = result["ticket"]
             self.status.setText(
-                f"Version {self.ticket['version']} ist verfügbar. Installiert: {self.window.version}."
+                tr(
+                    "Version {version} ist verfügbar. Installiert: {installed}.",
+                    version=self.ticket["version"],
+                    installed=self.window.version,
+                )
             )
             self.notes.setText(self.ticket.get("notes", ""))
             self.notes_scroll.setVisible(bool(self.notes.text()))
@@ -167,7 +179,7 @@ class UpdateDialog(QDialog):
             if not self.close_requested and not self.window.close_after_update:
                 self.show()
         else:
-            self.status.setText(f"Version {self.window.version} ist aktuell.")
+            self.status.setText(tr("Version {version} ist aktuell.", version=self.window.version))
         if self.automatic and "error" not in result:
             self.window.change_setting("lastUpdateCheck", time.time())
 
@@ -176,7 +188,7 @@ class UpdateDialog(QDialog):
         self.task = None
         self.check_button.setEnabled(True)
         self.install_button.setEnabled(self.ticket is not None)
-        self.close_button.setText("Schließen")
+        self.close_button.setText(tr("Schließen"))
         if self.window.close_after_update:
             QTimer.singleShot(0, self.window.close)
         elif self.close_requested:

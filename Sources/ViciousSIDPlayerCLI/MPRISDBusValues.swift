@@ -1,5 +1,6 @@
 #if os(Linux)
     import CDBus
+    import ViciousSIDPlayerCore
 
     // Die C-Makros für die Typcodes stehen dem Swift-Clang-Importer nicht zur Verfügung.
     private let dbusTypeString = Int32(UInt8(ascii: "s"))
@@ -11,7 +12,9 @@
     private let dbusTypeArray = Int32(UInt8(ascii: "a"))
     private let dbusTypeDictEntry = Int32(UInt8(ascii: "e"))
 
-    indirect enum MPRISValue {
+    // Swift 6.2 läuft beim Ableiten von Sendable für die rekursiven
+    // Metadaten unter Linux in einen Zirkelbezug. Das Array kapselt die Rekursion.
+    enum MPRISValue: Sendable {
         case boolean(Bool)
         case string(String)
         /// Ein Objektpfad. Auf dem Draht ein String, aber mit eigenem Typ 'o' und
@@ -116,7 +119,7 @@
         /// Holt den Klartext aus einem `DBusError`.
         static func text(of error: inout DBusError) -> String {
             guard dbus_error_is_set(&error) != 0, let message = error.message else {
-                return "kein Grund angegeben"
+                return CoreLocalization.string("kein Grund angegeben")
             }
             return String(cString: message)
         }

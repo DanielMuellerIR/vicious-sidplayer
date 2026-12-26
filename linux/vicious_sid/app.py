@@ -4,15 +4,16 @@ import json
 import os
 from pathlib import Path
 import sys
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 from .bridge import Engine
+from .localization import configure_qt_language, tr
 from .window import PlayerWindow
 
 
 def run():
-    parser = argparse.ArgumentParser(description="Vicious SID Player für Linux")
+    parser = argparse.ArgumentParser(description=tr("Vicious SID Player für Linux"))
     parser.add_argument("files", nargs="*")
     parser.add_argument(
         "--engine",
@@ -21,7 +22,10 @@ def run():
     parser.add_argument("--support-dir")
     parser.add_argument("--root")
     args = parser.parse_args()
+    # Qt-Dateidialoge verwenden dieselbe Sprachwahl wie der Rest des Players.
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)
     app = QApplication(sys.argv[:1])
+    configure_qt_language(app)
     app.setApplicationName("Vicious SID Player")
     app.setOrganizationName("ViciousSIDPlayer")
     app.setDesktopFileName("vicious-sid-player")
@@ -47,7 +51,7 @@ def run():
         QMessageBox.critical(
             None,
             "Vicious SID Player",
-            "Die lokale App-Verbindung konnte nicht geöffnet werden.",
+            tr("Die lokale App-Verbindung konnte nicht geöffnet werden."),
         )
         return 1
     arguments = ["--support-dir", support] + (["--root", args.root] if args.root else [])

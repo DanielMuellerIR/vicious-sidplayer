@@ -22,7 +22,7 @@ extension AppModel {
         let index = entries.firstIndex { $0.trackID == trackID } ?? 0
         listening.setQueue(
             ListeningQueue(
-                libraryID: Self.listeningCollectionID, name: String(localized: "Bibliothek"),
+                libraryID: Self.listeningCollectionID, name: ListeningQueue.defaultLibraryName,
                 kind: .library, entries: entries, startingAt: index, shuffled: shuffle, wraps: entries.count > 1))
     }
 
@@ -47,7 +47,7 @@ extension AppModel {
             ?? (shuffle && !list.entries.isEmpty ? Int.random(in: list.entries.indices) : 0)
         startListeningQueue(
             ListeningQueue(
-                libraryID: Self.listeningCollectionID, name: list.name,
+                libraryID: Self.listeningCollectionID, name: list.displayName,
                 kind: .savedList, entries: list.entries, startingAt: start, shuffled: shuffle))
     }
 
@@ -55,7 +55,7 @@ extension AppModel {
         guard !collectionTransfer.isApplying else { return }
         playbackOptions.acknowledgeManualPlayback()
         guard !proposed.items.isEmpty else {
-            errorMessage = String(localized: "Diese Auswahl enthält keine Titel.")
+            errorMessage = AppLocalization.string("Diese Auswahl enthält keine Titel.")
             return
         }
         var queue = proposed
@@ -67,7 +67,7 @@ extension AppModel {
             }
             guard queue.next() != nil else { break }
         }
-        errorMessage = String(localized: "Kein Eintrag dieser Hörfolge ist abspielbar.")
+        errorMessage = AppLocalization.string("Kein Eintrag dieser Hörfolge ist abspielbar.")
     }
 
     @discardableResult
@@ -115,7 +115,7 @@ extension AppModel {
         saveSessionState()
         updateNowPlaying(force: true)
         queueLogger.notice("Kein weiterer Eintrag abspielbar; Einträge: \(queue.items.count)")
-        errorMessage = String(localized: "Kein weiterer Eintrag dieser Hörfolge ist abspielbar.")
+        errorMessage = AppLocalization.string("Kein weiterer Eintrag dieser Hörfolge ist abspielbar.")
     }
 
     func enqueueNext(trackID: String, subtune: Int? = nil) {
@@ -127,7 +127,7 @@ extension AppModel {
                 listening.setQueue(
                     ListeningQueue(
                         libraryID: Self.listeningCollectionID,
-                        name: String(localized: "Als Nächstes"), entries: [entry]))
+                        name: AppLocalization.string("Als Nächstes"), entries: [entry]))
             }
         } else {
             listening.enqueueNext(ListeningEntry(trackID: trackID, subtune: subtune))
@@ -199,7 +199,7 @@ extension AppModel {
             guard queue.next() != nil else { break }
         }
         listening.setQueue(queue)
-        errorMessage = String(localized: "Kein Eintrag dieser Hörfolge ist abspielbar.")
+        errorMessage = AppLocalization.string("Kein Eintrag dieser Hörfolge ist abspielbar.")
         return true
     }
 }

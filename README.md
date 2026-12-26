@@ -11,9 +11,9 @@
 </p>
 
 <p align="center">
-  <img src="src/Screenshot-dark.png" width="760" alt="Vicious SID Player in dark mode – native macOS app with real-time oscilloscope, playlist search and favorites, playing “Cybernoid” by Jeroen Tel">
+  <img src="src/Screenshot-dark-en.png" width="760" alt="Vicious SID Player for macOS in dark mode, showing the music library and three SID waveforms in the oscilloscope">
   <br><br>
-  <img src="src/Screenshot-light.png" width="760" alt="Vicious SID Player in light mode – the appearance follows the system setting automatically">
+  <img src="src/Screenshot-light-en.png" width="760" alt="Vicious SID Player for macOS in light mode, showing the music library and three SID waveforms in the oscilloscope">
 </p>
 
 A self-contained Commodore 64 SID music player in four variants:
@@ -25,6 +25,8 @@ A self-contained Commodore 64 SID music player in four variants:
 4. **Linux desktop app (`linux/`)** — Qt Widgets interface with the same Swift core, ALSA audio and MPRIS media controls; see [Linux](#linux-desktop-app-and-cli).
 
 None of the variants ship any SID files. Tunes are loaded via drag & drop, file dialog, (macOS app) by double-clicking a `.sid` file in Finder, or (iOS app) by importing a folder.
+
+The player uses German when German is the first preferred system language and English otherwise. Restart the app after changing languages. The HTML5 player uses the browser’s first preferred language when you reload the page.
 
 ---
 
@@ -48,7 +50,7 @@ not tracked. It opens directly in the browser without a web server.
 - **Playback options (macOS and iPhone)**: Repeat the current subtune, whole file or active listening sequence; add a fade out of up to 30 seconds; set a custom end time; or stop after a timer or the current subtune. Custom end times take priority over HVSC and calculated lengths and also apply to search, the position slider, Now Playing and WAV export. The sleep timer continues during pause and takes priority over repeat. Its active deadline is not restored on launch.
 - **Real song lengths (macOS and iPhone)**: Reads the HVSC `Songlengths.md5` database (imported in iPhone settings; chosen or found automatically next to the collection on Mac) so the position slider and auto-advance use the actual tune length. Tunes without a database entry are analyzed in the background on first play (if they end in silence) and the result is cached.
 - **Tune notes (macOS and iPhone)**: Reads the HVSC `STIL.txt` (imported in iPhone settings; chosen or found automatically next to the collection on Mac) and shows what does not fit into the SID file header — which original a tune covers, who wrote the melody, notes on individual subtunes. The database belongs to the HVSC project and is not bundled.
-- **Listening lists and queue (macOS, iPhone, HTML5)**: The tabs **Musik**, **Listen**, **Folge**, and **Verlauf** share the library area. Use **Auswahl** to play the entire library, current search results, favorites, or a folder as a deliberate sequence. Later search/filter changes do not alter that sequence. Save named lists, add individual subtunes (including several from the same file), mark favorite subtunes, queue **Als Nächstes**, and reorder entries. Named lists and selections stop at the end; the whole library continues in cycles. Shuffle visits each entry once per cycle and avoids an immediate repeat at the cycle boundary. Lists belong to their collection; switching the autoplay folder retains them for later use.
+- **Listening lists and queue (macOS, iPhone, HTML5)**: The tabs **Music**, **Lists**, **Queue**, and **History** share the library area. Use **Selection** to play the entire library, current search results, favorites, or a folder as a deliberate sequence. Later search/filter changes do not alter that sequence. Save named lists, add individual subtunes (including several from the same file), mark favorite subtunes, queue **Play next**, and reorder entries. Named lists and selections stop at the end; the whole library continues in cycles. Shuffle visits each entry once per cycle and avoids an immediate repeat at the cycle boundary. Lists belong to their collection; switching the autoplay folder retains them for later use.
 - **Folder view**: The sidebar shows your collection either as a flat track list or as an expandable folder tree — the only workable way through an HVSC with tens of thousands of files. Toggle it in the playlist header; search and the favourites filter still show the flat list of matches.
 - **Mini player**: ⌘⌥M shrinks the window to a slim bar with title, elapsed time and transport controls, for keeping it around while you work. The same shortcut brings the full window back at its previous size.
 - **Remote control via URL scheme**: Drive the running app from scripts and shortcuts, with no network service:
@@ -98,7 +100,7 @@ Every control in the app has a tooltip: rest the pointer on it for a moment and 
 | Control | Function |
 |---|---|
 | Tune menu | Pick a track from the playlist. |
-| Öffnen… | Open one or more `.sid` files. |
+| Open… | Open one or more `.sid` files. |
 | Auto Next | At the end, advance within the listening sequence. A whole-file entry plays its remaining subtunes; an exact-subtune entry plays only that subtune. |
 | SID: Auto / 6581 / 8580 | Chip model. `Auto` follows the file's preference; a fixed choice forces that model and applies live to the running song. |
 | Auto: PAL / PAL / NTSC | C64 clock. Auto follows the file and uses PAL for unknown or dual-standard files. Changing the clock rebuilds the current position in the background. |
@@ -111,10 +113,10 @@ Every control in the app has a tooltip: rest the pointer on it for a moment and 
 | Position slider | Seek — works even while paused or stopped; pressing Play then starts from that point. |
 | Volume slider | Playback volume. |
 | Speaker icons (oscilloscope, right edge) | Mute or unmute each SID voice individually — the emulation keeps running, only the audio contribution is removed. |
-| SID chip selector / Mischung … | Choose the displayed chip or open grouped mute and solo controls. A fixed model override applies to all chips. |
+| SID chip selector / Mix… | Choose the displayed chip or open grouped mute and solo controls. A fixed model override applies to all chips. |
 | FILTER: ON / OFF (oscilloscope, bottom left) | Bypass the SID filter; filtered voices then play unfiltered. |
-| Musik / Listen / Folge / Verlauf | Switch between the library, saved listening lists, active queue, and listening history. |
-| Auswahl (library) | Start or save a deliberate selection; searching alone leaves playback unchanged. |
+| Music / Lists / Queue / History | Switch between the library, saved listening lists, active queue, and listening history. |
+| Selection (library) | Start or save a deliberate selection; searching alone leaves playback unchanged. |
 | Trash (playlist header) | Clear the current library list and queue; saved listening lists remain. |
 
 Title, composer, and info in the sidebar, as well as long track names, also show their full text as a tooltip when truncated.

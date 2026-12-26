@@ -57,8 +57,8 @@ struct NowPlayingView: View {
                         } label: {
                             Label(
                                 model.coordinator.playbackLoop.isEnabled
-                                    ? String(localized: "Abschnitt-Schleife aktiv")
-                                    : String(localized: "Werkzeuge und Details"),
+                                    ? AppLocalization.string("Abschnitt-Schleife aktiv")
+                                    : AppLocalization.string("Werkzeuge und Details"),
                                 systemImage: model.coordinator.playbackLoop.isEnabled
                                     ? "repeat" : "wrench.and.screwdriver"
                             )
@@ -267,14 +267,10 @@ private struct ScrubberView: View {
             HStack {
                 Text(AppModel.formatTime(dragPosition ?? coordinator.elapsedSeconds))
                 Spacer()
-                Text(
-                    isFallback
-                        ? String(localized: "Max. ") + AppModel.formatTime(duration) : AppModel.formatTime(duration)
-                )
-                .accessibilityLabel(
-                    isFallback
-                        ? Text("Unbekannte Songlänge, Limit \(AppModel.formatTime(duration))")
-                        : Text(AppModel.formatTime(duration)))
+                let durationText = AppModel.formatTime(duration)
+                (isFallback ? Text("Max. \(durationText)") : Text(durationText))
+                    .accessibilityLabel(
+                        isFallback ? Text("Unbekannte Songlänge, Limit \(durationText)") : Text(durationText))
             }
             .font(.caption.monospacedDigit())
             .foregroundStyle(.secondary)

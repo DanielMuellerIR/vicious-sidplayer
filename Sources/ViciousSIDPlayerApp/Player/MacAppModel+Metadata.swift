@@ -24,11 +24,11 @@ extension MacAppModel {
     var currentDuration: Double { currentDurationResolution.seconds }
     var currentDurationHelp: String {
         switch currentDurationResolution.source {
-        case .personal: return "Persönliche Endzeit"
-        case .database: return "Songlänge aus der HVSC-Datenbank"
-        case .embedded: return "Songlänge aus der SID-Datei"
-        case .computed: return "Songlänge berechnet (Tune endet in Stille)"
-        case .fallback: return "Keine Songlänge bekannt — Standard-Limit"
+        case .personal: return CoreLocalization.string("Persönliche Endzeit")
+        case .database: return CoreLocalization.string("Songlänge aus der HVSC-Datenbank")
+        case .embedded: return CoreLocalization.string("Songlänge aus der SID-Datei")
+        case .computed: return CoreLocalization.string("Songlänge berechnet (Tune endet in Stille)")
+        case .fallback: return CoreLocalization.string("Keine Songlänge bekannt — Standard-Limit")
         }
     }
 

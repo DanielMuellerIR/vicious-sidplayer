@@ -12,6 +12,26 @@ final class ListeningLibraryTests: XCTestCase {
                 .appendingPathComponent(UUID().uuidString).appendingPathComponent("listening.json"))
     }
 
+    func testDefaultNamesAreLocalizedOnlyForTheirBuiltInKinds() {
+        let german = CoreLocalization.languageCode == "de"
+        let defaultName = ListeningQueue.defaultLibraryName
+        let libraryQueue = ListeningQueue(libraryID: "root", name: defaultName, kind: .library, entries: [])
+        let savedQueue = ListeningQueue(libraryID: "root", name: defaultName, kind: .savedList, entries: [])
+        XCTAssertEqual(libraryQueue.displayName, german ? "Bibliothek" : "Library")
+        XCTAssertEqual(libraryQueue.name, "Bibliothek")
+        XCTAssertEqual(savedQueue.displayName, "Bibliothek")
+
+        let favoriteName = SavedListeningList.defaultSubtuneFavoritesName
+        let favorites = SavedListeningList(libraryID: "root", name: favoriteName, kind: .subtuneFavorites)
+        let regular = SavedListeningList(libraryID: "root", name: favoriteName)
+        XCTAssertEqual(favorites.displayName, german ? "Lieblings-Subtunes" : "Favorite subtunes")
+        let imported = SavedListeningList(libraryID: "root", name: "Favorite subtunes", kind: .subtuneFavorites)
+        XCTAssertEqual(imported.displayName, favorites.displayName)
+        XCTAssertEqual(imported.name, "Favorite subtunes")
+        XCTAssertEqual(favorites.name, "Lieblings-Subtunes")
+        XCTAssertEqual(regular.displayName, "Lieblings-Subtunes")
+    }
+
     func testSelectionsUsePathsFavoritesAndExactFolderBoundaries() {
         let root = URL(fileURLWithPath: "/music")
         var playlist = Playlist()

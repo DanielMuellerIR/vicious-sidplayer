@@ -19,7 +19,8 @@ extension MacAppModel {
     }
     func playHistoryReference(_ reference: ListeningPersonalReference, position: Double) {
         guard position <= ViciousProcessor.maximumSeekSeconds else {
-            errorMessage = "Positionssprünge sind bis 20:00 min möglich. Die gespeicherte Marke bleibt erhalten."
+            errorMessage = CoreLocalization.string(
+                "Positionssprünge sind bis 20:00 min möglich. Die gespeicherte Marke bleibt erhalten.")
             return
         }
         var contents = metadataIndex.records.compactMapValues { $0.metadata?.md5 }
@@ -30,7 +31,7 @@ extension MacAppModel {
                 let data = try? Data(contentsOf: playlist.tracks[index].url),
                 SonglengthDB.md5Hex(of: data) == reference.md5
             else {
-                errorMessage = "Der Titel fehlt oder sein Inhalt wurde geändert."
+                errorMessage = CoreLocalization.string("Der Titel fehlt oder sein Inhalt wurde geändert.")
                 return
             }
             playbackOptions.acknowledgeManualPlayback()
@@ -38,9 +39,11 @@ extension MacAppModel {
             if position > 0 { seek(to: position) }
             startPlayback()
         case .missing:
-            errorMessage = "Der Titel wurde in dieser Sammlung noch nicht gefunden. Den Bibliotheksabgleich abwarten."
+            errorMessage = CoreLocalization.string(
+                "Der Titel wurde in dieser Sammlung noch nicht gefunden. Den Bibliotheksabgleich abwarten.")
         case .ambiguous:
-            errorMessage = "Mehrere Dateien haben denselben Inhalt. Den gewünschten Titel in der Bibliothek auswählen."
+            errorMessage = CoreLocalization.string(
+                "Mehrere Dateien haben denselben Inhalt. Den gewünschten Titel in der Bibliothek auswählen.")
         }
     }
     var listeningCollectionID: String {
@@ -60,7 +63,7 @@ extension MacAppModel {
         if listeningLibraryEntries.count != playlist.count { refreshListeningLibrary() }
         listening.setQueue(
             ListeningQueue(
-                libraryID: listeningCollectionID, name: "Bibliothek", kind: .library,
+                libraryID: listeningCollectionID, name: ListeningQueue.defaultLibraryName, kind: .library,
                 entries: listeningLibraryEntries, startingAt: index, shuffled: shuffle, wraps: playlist.count > 1))
     }
 
@@ -93,7 +96,7 @@ extension MacAppModel {
 
     func startSavedListeningList(_ list: SavedListeningList, entryID: UUID?) -> Bool {
         guard list.libraryID == listeningCollectionID else {
-            errorMessage = "Diese Hörfolge gehört zu einer anderen Sammlung."
+            errorMessage = CoreLocalization.string("Diese Hörfolge gehört zu einer anderen Sammlung.")
             return false
         }
         let start =
@@ -101,7 +104,7 @@ extension MacAppModel {
             ?? (shuffle && !list.entries.isEmpty ? Int.random(in: list.entries.indices) : 0)
         return startListeningQueue(
             ListeningQueue(
-                libraryID: listeningCollectionID, name: list.name, kind: .savedList,
+                libraryID: listeningCollectionID, name: list.displayName, kind: .savedList,
                 entries: list.entries, startingAt: start, shuffled: shuffle))
     }
 
@@ -109,7 +112,7 @@ extension MacAppModel {
         guard !isImportApplying else { return false }
         playbackOptions.acknowledgeManualPlayback()
         guard !proposed.items.isEmpty else {
-            errorMessage = "Diese Auswahl enthält keine Titel."
+            errorMessage = CoreLocalization.string("Diese Auswahl enthält keine Titel.")
             return false
         }
         var queue = proposed
@@ -117,13 +120,15 @@ extension MacAppModel {
         for _ in 0..<queue.items.count {
             if let entry = queue.current, loadListeningEntry(entry, autoplay: true) {
                 listening.setQueue(queue)
-                if skipped > 0 { errorMessage = "\(skipped) nicht abspielbare Einträge übersprungen." }
+                if skipped > 0 {
+                    errorMessage = CoreLocalization.format("%@ nicht abspielbare Einträge übersprungen.", skipped)
+                }
                 return true
             }
             skipped += 1
             guard queue.next() != nil else { break }
         }
-        errorMessage = "Kein Eintrag dieser Hörfolge ist abspielbar."
+        errorMessage = CoreLocalization.string("Kein Eintrag dieser Hörfolge ist abspielbar.")
         return false
     }
 
@@ -138,7 +143,7 @@ extension MacAppModel {
             refreshListeningLibrary()
         }
         guard let index else {
-            errorMessage = "Titel nicht erreichbar: \(entry.title)"
+            errorMessage = CoreLocalization.format("Titel nicht erreichbar: %@", entry.title)
             return false
         }
         return loadTrack(
@@ -157,19 +162,21 @@ extension MacAppModel {
             else {
                 listening.setQueue(queue)
                 if forward { stopPlayback() } else { seek(to: 0) }
-                if skipped > 0 { errorMessage = "\(skipped) Einträge sind nicht abspielbar." }
+                if skipped > 0 { errorMessage = CoreLocalization.format("%@ Einträge sind nicht abspielbar.", skipped) }
                 return
             }
             if loadListeningEntry(entry, autoplay: autoplay) {
                 listening.setQueue(queue)
-                if skipped > 0 { errorMessage = "\(skipped) nicht abspielbare Einträge übersprungen." }
+                if skipped > 0 {
+                    errorMessage = CoreLocalization.format("%@ nicht abspielbare Einträge übersprungen.", skipped)
+                }
                 return
             }
             skipped += 1
         }
         observeHistory(force: true, playing: false)
         coordinator.stop()
-        errorMessage = "Kein weiterer Eintrag dieser Hörfolge ist abspielbar."
+        errorMessage = CoreLocalization.string("Kein weiterer Eintrag dieser Hörfolge ist abspielbar.")
     }
 
     func selectListeningQueueEntry(_ id: UUID) {
@@ -189,7 +196,7 @@ extension MacAppModel {
             let entries = ListeningSelection.entries(in: playlist, scope: .library, favorites: favorites)
             guard let start = entries.firstIndex(where: { $0.trackID == track.id }) else { return false }
             let queue = ListeningQueue(
-                libraryID: listeningCollectionID, name: "Bibliothek", kind: .library,
+                libraryID: listeningCollectionID, name: ListeningQueue.defaultLibraryName, kind: .library,
                 entries: entries, startingAt: start, shuffled: shuffle, wraps: entries.count > 1)
             playbackOptions.acknowledgeManualPlayback()
             guard let entry = queue.current, loadListeningEntry(entry, autoplay: true) else { return false }

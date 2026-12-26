@@ -1,3 +1,4 @@
+const { isFavoriteListName, listDisplayName, t, webStorageProblem } = require('./localization.js');
 const accessibility = require('./accessibility.js');
 const analysisUI = require('./analysis-ui.js');
 const application = require('./app.js');
@@ -75,19 +76,19 @@ async function initializeListeningUI() {
   application
     .$('save-selection')
     .addEventListener('click', () =>
-      promptListeningName('Save results', '', (name) =>
+      promptListeningName(t('Save results'), '', (name) =>
         createWebList(name, webScopeEntries('visible'))
       )
     );
   application
     .$('new-list')
     .addEventListener('click', () =>
-      promptListeningName('New listening list', '', (name) => createWebList(name, []))
+      promptListeningName(t('New listening list'), '', (name) => createWebList(name, []))
     );
   application.$('rename-list').addEventListener('click', () => {
     const list = selectedWebList();
     if (!list || list.kind !== 'regular') return;
-    promptListeningName('Rename list', list.name, (name) => {
+    promptListeningName(t('Rename list'), list.name, (name) => {
       list.name = name;
       persistWebListening();
       renderListeningUI();
@@ -96,7 +97,7 @@ async function initializeListeningUI() {
   application.$('delete-list').addEventListener('click', () => {
     const list = selectedWebList();
     if (!list || application.webListeningStore.readOnly) return;
-    if (!window.confirm('Delete this saved list? Music files are kept.')) return;
+    if (!window.confirm(t('Delete this saved list? Music files are kept.'))) return;
     application.webListeningStore.document.lists =
       application.webListeningStore.document.lists.filter((l) => l.id !== list.id);
     listeningUI.selectedListID = null;
@@ -120,7 +121,7 @@ async function initializeListeningUI() {
   });
   application.$('save-queue').addEventListener('click', () => {
     if (application.listeningQueue)
-      promptListeningName('Save queue', application.listeningQueue.name, (name) =>
+      promptListeningName(t('Save queue'), webQueueName(application.listeningQueue), (name) =>
         createWebList(name, application.listeningQueue.items)
       );
   });
@@ -131,7 +132,7 @@ async function initializeListeningUI() {
     renderListeningUI();
   });
   application.$('clear-library').addEventListener('click', () => {
-    if (!window.confirm('Clear the library and queue? Saved lists and music files are kept.'))
+    if (!window.confirm(t('Clear the library and queue? Saved lists and music files are kept.')))
       return;
     ++webQueueGeneration;
     historyView.observeWebHistory(false, true);
@@ -322,14 +323,16 @@ async function startWebScope(scope) {
     library: 'Library',
     visible: 'Search results',
     favorites: 'Favorites',
-    folder: application.$('folder-path').value || 'Library folder',
+    folder: 'Library folder',
   };
+  const folder = scope === 'folder' ? application.$('folder-path').value : '';
   const entries = webScopeEntries(scope),
     shuffled = application.$('listening-shuffle').checked;
   const start = shuffled && entries.length ? Math.floor(Math.random() * entries.length) : 0;
   await startWebSequence(
     new listeningData.ListeningSequence({
-      name: names[scope],
+      name: folder || names[scope],
+      localizeName: !folder,
       kind: scope === 'library' ? 'library' : 'selection',
       entries,
       startingAt: start,
@@ -349,7 +352,8 @@ async function startWebList(list, entryID = null) {
         : 0;
   await startWebSequence(
     new listeningData.ListeningSequence({
-      name: list.name,
+      name: isFavoriteListName(list) ? 'Favorite subtunes' : list.name,
+      localizeName: isFavoriteListName(list),
       kind: 'savedList',
       entries: list.entries,
       startingAt: start,
@@ -360,7 +364,7 @@ async function startWebList(list, entryID = null) {
 async function startWebSequence(queue) {
   const generation = ++webQueueGeneration;
   if (!queue.items.length) {
-    application.showError('This selection is empty.');
+    application.showError(t('This selection is empty.'));
     return;
   }
   let skipped = 0;
@@ -374,7 +378,9 @@ async function startWebSequence(queue) {
       switchListeningPage('queue');
       if (skipped)
         application.showError(
-          `${skipped} unavailable entries skipped. Select their files again to restore access.`
+          t('{count} unavailable entries skipped. Select their files again to restore access.', {
+            count: skipped,
+          })
         );
       return;
     }
@@ -382,7 +388,7 @@ async function startWebSequence(queue) {
     if (!queue.next()) break;
   }
   application.showError(
-    'No entries in this sequence are available. Select the same files or folder again.'
+    t('No entries in this sequence are available. Select the same files or folder again.')
   );
 }
 async function playWebEntry(entry, autoplay) {
@@ -415,13 +421,14 @@ async function advanceWebQueue(forward, autoplay) {
         Math.floor(queue.currentIndex / listeningUI.pageSize) * listeningUI.pageSize;
       persistWebListening();
       renderListeningUI();
-      if (skipped) application.showError(`${skipped} unavailable entries skipped.`);
+      if (skipped)
+        application.showError(t('{count} unavailable entries skipped.', { count: skipped }));
       return;
     }
     skipped++;
   }
   stopWebSequence();
-  application.showError('No further entries are available. Select their files again.');
+  application.showError(t('No further entries are available. Select their files again.'));
 }
 async function enqueueWebEntry(entry) {
   if (!application.listeningQueue && application.currentIdx >= 0)
@@ -430,6 +437,7 @@ async function enqueueWebEntry(entry) {
   else {
     application.listeningQueue = new listeningData.ListeningSequence({
       name: 'Next up',
+      localizeName: true,
       entries: [listeningData.listeningEntry(entry.trackID, entry.subtune)],
     });
     await playWebEntry(application.listeningQueue.current, false);
@@ -510,37 +518,50 @@ function missingWebFileCount() {
 function renderWebStorageStatus() {
   const missing = missingWebFileCount();
   application.$('listening-status').textContent = [
-    application.webListeningStore.error,
-    application.$('never-heard').checked ? historyView.webHistoryStore?.error : null,
+    webStorageProblem(application.webListeningStore.error),
+    application.$('never-heard').checked
+      ? webStorageProblem(historyView.webHistoryStore?.error)
+      : '',
     missing
-      ? `${missing} files need selection. Reopen the same files or folder; saved lists do not grant file access.`
+      ? t(
+          'Unavailable files: {count}. Reopen the same files or folder; saved lists do not grant file access.',
+          {
+            count: missing,
+          }
+        )
       : '',
   ]
     .filter(Boolean)
     .join('\n');
 }
+const webSymbolButtonNames = new Map([
+  ['↑', t('Move entry up')],
+  ['↓', t('Move entry down')],
+  ['↗', t('Play next')],
+  ['#', t('Choose subtune')],
+  ['All', t('Play all subtunes')],
+  ['×', t('Remove entry')],
+  ['★', t('Remove favorite')],
+  ['☆', t('Mark favorite')],
+]);
 function webButton(label, action, disabled = false, className = '') {
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = label;
+  button.textContent = label === 'All' ? t('All') : label;
   button.disabled = disabled;
   button.className = className;
-  const names = {
-    '↑': 'Move entry up',
-    '↓': 'Move entry down',
-    '↗': 'Play next',
-    '#': 'Choose subtune',
-    All: 'Play all subtunes',
-    '×': 'Remove entry',
-    '★': 'Remove favorite',
-    '☆': 'Mark favorite',
-  };
-  if (names[label]) {
-    button.setAttribute('aria-label', names[label]);
-    button.title = names[label];
+  const name = webSymbolButtonNames.get(label);
+  if (name) {
+    button.setAttribute('aria-label', name);
+    button.title = name;
   }
   button.addEventListener('click', action);
   return button;
+}
+function webQueueName(queue) {
+  if (queue.kind === 'library' && ['Library', 'Bibliothek'].includes(queue.name))
+    return t('Library');
+  return queue.localizeName ? t(queue.name) : queue.name;
 }
 function renderListeningUI() {
   if (!application.webListeningStore) return;
@@ -566,12 +587,13 @@ function renderListeningUI() {
     picker.innerHTML = '';
     const placeholder = document.createElement('option');
     placeholder.value = '';
-    placeholder.textContent = id === 'append-list' ? 'Add tracks to a list…' : 'Select a list';
+    placeholder.textContent =
+      id === 'append-list' ? t('Add tracks to a list…') : t('Select a list');
     picker.appendChild(placeholder);
     for (const list of doc.lists.filter((l) => id !== 'append-list' || l.kind === 'regular')) {
       const option = document.createElement('option');
       option.value = list.id;
-      option.textContent = list.name;
+      option.textContent = listDisplayName(list);
       picker.appendChild(option);
     }
     picker.value = id === 'list-picker' ? listeningUI.selectedListID || '' : previous;
@@ -583,10 +605,12 @@ function renderListeningUI() {
   application.$('append-subtune').disabled = readonly || !list || application.currentIdx < 0;
   for (const id of ['save-selection', 'new-list', 'save-queue'])
     application.$(id).disabled = readonly || (id === 'save-queue' && !application.listeningQueue);
-  application.$('queue-title').textContent = application.listeningQueue?.name || 'No active queue';
+  application.$('queue-title').textContent = application.listeningQueue
+    ? webQueueName(application.listeningQueue)
+    : t('No active queue');
   application.$('queue-position').textContent = application.listeningQueue
-    ? `${application.listeningQueue.currentIndex + 1} / ${application.listeningQueue.items.length} · ${application.listeningQueue.shuffled ? 'Shuffle' : 'In order'}`
-    : 'Start a selection or a saved list.';
+    ? `${application.listeningQueue.currentIndex + 1} / ${application.listeningQueue.items.length} · ${application.listeningQueue.shuffled ? t('Shuffle') : t('In order')}`
+    : t('Start a selection or a saved list.');
   const navigable = (application.listeningQueue?.items.length || 0) > 1;
   application.$('previous-track').disabled = !navigable;
   application.$('next-track').disabled = !navigable;
@@ -602,13 +626,17 @@ function renderListeningUI() {
         )
     );
   application.$('favorite-subtune').textContent = favorite
-    ? '★ Favorite subtune'
-    : '☆ Favorite subtune';
+    ? t('★ Favorite subtune')
+    : t('☆ Favorite subtune');
   application.$('favorite-subtune').disabled = readonly || application.currentIdx < 0;
   application.trackSelect.innerHTML = '';
   const placeholder = document.createElement('option');
   placeholder.value = '';
-  placeholder.textContent = `— ${application.trackList.length} available tunes —`;
+  const trackCount = application.trackList.length;
+  placeholder.textContent =
+    trackCount === 1
+      ? t('— 1 available tune —')
+      : t('— {count} available tunes —', { count: trackCount });
   application.trackSelect.appendChild(placeholder);
   const menuStart = Math.max(
     0,
@@ -657,7 +685,7 @@ function renderListeningUI() {
         if (listeningUI.page === 'library') {
           const index = application.trackList.findIndex((t) => t.id === entry.trackID);
           if (index >= 0) await application.loadTrack(index, true);
-          else application.showError('Select this file again to restore access.');
+          else application.showError(t('Select this file again to restore access.'));
         } else if (listeningUI.page === 'lists') await startWebList(list, entry.id);
         else if (await playWebEntry(entry, true)) {
           application.listeningQueue.select(entry.id);
@@ -678,9 +706,9 @@ function renderListeningUI() {
       (listeningUI.page === 'library' && metadata?.path.includes('/')
         ? metadata.path.split('/').slice(0, -1).join('/')
         : entry.subtune == null
-          ? 'All subtunes'
-          : `Subtune ${entry.subtune + 1}`) +
-      (loaded.has(entry.trackID) ? '' : ' · Select file again');
+          ? t('All subtunes')
+          : t('Subtune {index}', { index: entry.subtune + 1 })) +
+      (loaded.has(entry.trackID) ? '' : t(' · Select file again'));
     main.appendChild(title);
     main.appendChild(detail);
     row.appendChild(main);
@@ -720,7 +748,7 @@ function renderListeningUI() {
         readonly,
         'entry-action'
       );
-      add.setAttribute('aria-label', 'Add track to selected list');
+      add.setAttribute('aria-label', t('Add track to selected list'));
       row.appendChild(add);
     } else {
       for (const [label, delta] of [
@@ -801,12 +829,14 @@ function renderListeningUI() {
     const empty = document.createElement('p');
     empty.className = 'track-row empty';
     empty.textContent =
-      listeningUI.page === 'library' ? 'Load SID files or a folder to begin.' : 'No entries yet.';
+      listeningUI.page === 'library'
+        ? t('Load SID files or a folder to begin.')
+        : t('No entries yet.');
     application.trackListContainer.appendChild(empty);
   }
   application.$('entries-page').textContent = rows.length
     ? `${listeningUI.offset + 1}–${Math.min(rows.length, listeningUI.offset + listeningUI.pageSize)} / ${rows.length}`
-    : '0 entries';
+    : t('0 entries');
   application.$('entries-previous').disabled = listeningUI.offset === 0;
   application.$('entries-next').disabled = listeningUI.offset + listeningUI.pageSize >= rows.length;
   renderWebStorageStatus();

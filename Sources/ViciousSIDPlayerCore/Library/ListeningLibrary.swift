@@ -17,7 +17,11 @@ public struct ListeningEntry: Codable, Equatable, Identifiable, Sendable {
     }
 
     public var detail: String {
-        subtune.map { "Subtune \($0 + 1)" } ?? "Alle Subtunes"
+        subtune.map { Self.subtuneLabel($0) } ?? CoreLocalization.string("Alle Subtunes")
+    }
+
+    static func subtuneLabel(_ index: Int) -> String {
+        String(format: CoreLocalization.string("Subtune %lld"), Int64(index) + 1)
     }
 
     public func url(relativeTo root: URL?, allowExternal: Bool = false) -> URL? {
@@ -48,6 +52,17 @@ public struct SavedListeningList: Codable, Equatable, Identifiable, Sendable {
     public var name: String
     public var entries: [ListeningEntry]
     public let kind: Kind
+
+    // Beim Speichern bleibt der Standardname unabhängig von der Anzeigesprache.
+    static let defaultSubtuneFavoritesName = "Lieblings-Subtunes"
+
+    public var displayName: String {
+        // Web- und native Exporte verwenden unterschiedliche Standardnamen.
+        if kind == .subtuneFavorites, name == Self.defaultSubtuneFavoritesName || name == "Favorite subtunes" {
+            return CoreLocalization.string(Self.defaultSubtuneFavoritesName)
+        }
+        return name
+    }
 
     public init(
         id: UUID = UUID(), libraryID: String, name: String,
@@ -120,6 +135,15 @@ public struct ListeningQueue: Codable, Equatable, Sendable {
     public private(set) var shuffled: Bool
     public private(set) var wraps: Bool
     public private(set) var oneShotIDs: Set<UUID> = []
+
+    public static let defaultLibraryName = "Bibliothek"
+
+    public var displayName: String {
+        if kind == .library, name == Self.defaultLibraryName || name == "Library" {
+            return CoreLocalization.string(Self.defaultLibraryName)
+        }
+        return name
+    }
 
     public init(
         libraryID: String, name: String, kind: Kind = .selection,

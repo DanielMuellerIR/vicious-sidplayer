@@ -29,9 +29,13 @@ struct DesktopCollectionSnapshot: Equatable {
         skipped = preview?.skippedPathEntries ?? 0
         if let preview {
             summary =
-                "\(preview.additions) neu · \(preview.updates) aktualisiert · \(preview.duplicates) unverändert · \(preview.skippedPathEntries) nicht zugeordnet"
+                CoreLocalization.format(
+                    "%@ neu · %@ aktualisiert · %@ unverändert · %@ nicht zugeordnet", preview.additions,
+                    preview.updates, preview.duplicates, preview.skippedPathEntries)
         } else if auditing {
-            summary = "Sammlung wird geprüft … \(controller.auditProgress)/\(controller.auditTotal)"
+            summary = CoreLocalization.format(
+                "Sammlung wird geprüft … %@/%@", controller.auditProgress,
+                controller.auditTotal)
         } else {
             summary = ""
         }
@@ -51,7 +55,10 @@ struct DesktopCollectionSnapshot: Equatable {
         let pathIssues: [DesktopState.Collection.Issue] = unresolved.map { item in
             let unverified: Bool
             if case .unverified = item.resolution { unverified = true } else { unverified = false }
-            let detail = unverified ? "Pfadzuordnung ohne bestätigte Prüfsumme" : "Nicht eindeutig zugeordnet"
+            let detail =
+                unverified
+                ? CoreLocalization.string("Pfadzuordnung ohne bestätigte Prüfsumme")
+                : CoreLocalization.string("Nicht eindeutig zugeordnet")
             return .init(
                 kind: "path", reference: item.reference, detail: item.reference.path + " · " + detail,
                 checkable: unverified, selected: acceptedPaths.contains(item.reference))

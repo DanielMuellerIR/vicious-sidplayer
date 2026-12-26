@@ -1,6 +1,7 @@
 import json
 from typing import NoReturn
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
+from .localization import tr
 from .snapshot import Snapshot, merge_snapshot
 
 
@@ -67,7 +68,7 @@ class Engine(QObject):
                     raise ValueError("Engine-Ereignis ist kein Objekt.")
             except (ValueError, UnicodeError):
                 self.pending_poll = False
-                self.failed.emit("Die Audio-Engine hat eine ungültige Antwort geliefert.")
+                self.failed.emit(tr("Die Audio-Engine hat eine ungültige Antwort geliefert."))
                 continue
             event = message.get("event")
             if event == "state":
@@ -80,7 +81,7 @@ class Engine(QObject):
                 self.ready.emit(message)
             elif event == "error":
                 self.pending_poll = False
-                self.failed.emit(message.get("message", "Unbekannter Fehler"))
+                self.failed.emit(message.get("message", tr("Unbekannter Fehler")))
 
     def read_error(self):
         self.stderr.extend(bytes(self.process.readAllStandardError()))
@@ -92,7 +93,8 @@ class Engine(QObject):
             self.state = merge_snapshot(self.state, {"state": "Stopped"})
             self.stateChanged.emit(self.state)
             detail = self.stderr.decode(errors="replace").strip()
-            self.failed.emit(f"Die Audio-Engine wurde beendet ({code}). {detail}")
+            message = tr("Die Audio-Engine wurde beendet ({code}).", code=code)
+            self.failed.emit(f"{message} {detail}" if detail else message)
 
     def close(self):
         self.closing = True

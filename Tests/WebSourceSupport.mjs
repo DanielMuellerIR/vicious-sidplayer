@@ -26,6 +26,7 @@ const modules = [
   'history-ui',
   'listening',
   'listening-ui',
+  'localization',
   'personal-storage',
 ];
 const loader = await readFile(new URL('../src/web-modules.js', import.meta.url), 'utf8');

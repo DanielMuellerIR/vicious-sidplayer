@@ -278,24 +278,24 @@ struct LibraryView: View {
         ToolbarItem(placement: .topBarLeading) {
             Menu {
                 Button("Gesamte Bibliothek abspielen") {
-                    model.startListeningScope(.library, name: String(localized: "Bibliothek"))
+                    model.startListeningScope(.library, name: ListeningQueue.defaultLibraryName)
                     page = .queue
                 }
                 Button("Sichtbare Auswahl abspielen") {
                     model.startListeningScope(
                         .visible(searchText: model.searchText, favoritesOnly: model.favoritesOnly),
-                        name: String(localized: "Auswahl"))
+                        name: AppLocalization.string("Auswahl"))
                     page = .queue
                 }
                 Button("Favoriten abspielen") {
-                    model.startListeningScope(.favorites, name: String(localized: "Favoriten"))
+                    model.startListeningScope(.favorites, name: AppLocalization.string("Favoriten"))
                     page = .queue
                 }
                 Divider()
                 Button("Sichtbare Auswahl sichern") {
                     prepareListeningList(
                         scope: .visible(searchText: model.searchText, favoritesOnly: model.favoritesOnly),
-                        name: String(localized: "Auswahl"))
+                        name: AppLocalization.string("Auswahl"))
                 }
                 .disabled(model.listening.isReadOnly)
             } label: {

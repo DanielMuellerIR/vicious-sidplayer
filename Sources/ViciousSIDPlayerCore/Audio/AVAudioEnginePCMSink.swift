@@ -202,7 +202,8 @@ import Foundation
                 // gebaut. Frueher kehrte diese Stelle still zurueck (Muster aus
                 // ViciousCoordinator.play()) und versteckte damit einen
                 // Programmierfehler — der Vertrag verlangt jetzt eine klare Ansage.
-                throw PCMSinkError.invalidState("AVAudioEnginePCMSink wurde bereits gestartet.")
+                throw PCMSinkError.invalidState(
+                    CoreLocalization.string("AVAudioEnginePCMSink wurde bereits gestartet."))
             }
             // Sofort als „nicht mehr frisch" markieren: Ein zweiter start() darf auch
             // dann nicht durchrutschen, wenn dieser hier gleich mit einem Fehler endet.
@@ -236,7 +237,8 @@ import Foundation
 
             guard let scratchBase = scratch.baseAddress else {
                 cleanupBuffers()
-                throw failStart(.deviceUnavailable("Zwischenpuffer konnte nicht angelegt werden."))
+                throw failStart(
+                    .deviceUnavailable(CoreLocalization.string("Zwischenpuffer konnte nicht angelegt werden.")))
             }
             let pointers = RenderPointers(scratch: scratchBase, didFinish: didFinish, drainDeadline: drainDeadline)
             let outputLatency = engine.outputNode.presentationLatency + engine.mainMixerNode.latency

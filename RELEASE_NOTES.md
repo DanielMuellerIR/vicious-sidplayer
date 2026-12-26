@@ -1,3 +1,5 @@
+Vicious SID Player 1.9.64 adds English throughout the macOS, iPhone, Linux and HTML5 players, including menus, accessibility labels and error messages. Quick Look and the command-line tools also support both languages. The player uses German when it is the first preferred language and English otherwise. Restart the app after changing the system language, or reload the HTML5 player after changing the browser language.
+
 Vicious SID Player 1.9.63 explains library refresh failures on iOS and reuses the updated index after successful imports. The web player gives the latest file selection priority and keeps folder read warnings when a browser fallback finds nothing. Quick Look uses the filename when a SID header has no title and stops the previous preview before switching files.
 
 Vicious SID Player 1.9.62 keeps the iOS import report visible when refreshing the library index fails and offers a retry. The web player keeps readable tracks from folder drops and identifies paths it could not read.

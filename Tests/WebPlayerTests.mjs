@@ -135,7 +135,7 @@ function audioMock() {
   return { nodes, release };
 }
 
-async function ui({ hasOwn = true } = {}) {
+async function ui({ hasOwn = true, languages, language } = {}) {
   class Element {
     listeners = {};
     handlers = {};
@@ -206,6 +206,14 @@ async function ui({ hasOwn = true } = {}) {
     release = resolve;
   });
   const elements = new Map();
+  const search = new Element();
+  search.dataset.l10nAttrs = 'placeholder aria-label';
+  search.setAttribute('placeholder', 'Search titles or folders');
+  search.setAttribute('aria-label', 'Search titles or folders');
+  elements.set('library-search', search);
+  const fileInput = new Element();
+  const fileLabel = { nodeType: 3, data: ' Collection JSON file ' };
+  const fileField = { childNodes: [fileLabel, fileInput] };
   const storageValues = new Map();
   const context = vm.createContext({
     console,
@@ -218,8 +226,16 @@ async function ui({ hasOwn = true } = {}) {
     TextEncoder,
     AbortController,
     DOMException,
-    navigator: { locks: { request: (_name, _options, action) => Promise.resolve().then(action) } },
+    navigator: {
+      languages,
+      language,
+      locks: { request: (_name, _options, action) => Promise.resolve().then(action) },
+    },
     document: {
+      documentElement: { lang: 'en' },
+      querySelectorAll(selector) {
+        return selector === '[data-l10n]' ? [fileField] : [search];
+      },
       getElementById(id) {
         if (!elements.has(id)) elements.set(id, new Element());
         return elements.get(id);
@@ -334,13 +350,90 @@ async function ui({ hasOwn = true } = {}) {
     "trackList = [{name:'Valid',buffer:valid,isUser:true},{name:'Invalid',buffer:new Uint8Array(5),isUser:true}]",
     context
   );
-  return { elements, release, run: (code) => vm.runInContext(code, context) };
+  return {
+    elements,
+    fileField,
+    fileInput,
+    release,
+    run: (code) => vm.runInContext(code, context),
+  };
 }
 
 test('the local player starts without Object.hasOwn', async () => {
   const page = await ui({ hasOwn: false });
   assert.equal(page.elements.get('player').inert, false);
   assert.equal(typeof page.elements.get('load-sid').listeners.click, 'function');
+});
+
+test('the first preferred browser language selects the web player language at startup', async () => {
+  for (const [preferences, expected] of [
+    [{ languages: ['de-CH', 'en'] }, 'de'],
+    [{ languages: ['fr-FR', 'de-DE'], language: 'de-DE' }, 'en'],
+    [{ languages: [], language: 'de-AT' }, 'de'],
+    [{ language: 'en-GB' }, 'en'],
+    [{}, 'en'],
+  ]) {
+    const page = await ui(preferences);
+    const german = expected === 'de';
+    const search = german ? 'Titel oder Ordner suchen' : 'Search titles or folders';
+    assert.equal(page.run('document.documentElement.lang'), expected);
+    assert.equal(page.elements.get('library-search').getAttribute('placeholder'), search);
+    assert.equal(page.elements.get('library-search').getAttribute('aria-label'), search);
+    assert.equal(
+      page.fileField.childNodes[0].data,
+      german ? ' JSON-Sammlungsdatei ' : ' Collection JSON file '
+    );
+    assert.equal(page.fileField.childNodes[1], page.fileInput);
+    page.run("navigator.languages = ['ja-JP'];");
+    const footer = page.elements.get('footer-state');
+    page.run('setPlayingUI(false)');
+    assert.equal(footer.textContent, german ? '■ BEREIT' : '■ IDLE');
+  }
+});
+
+test('imported built-in names follow the UI while regular list names stay verbatim', async () => {
+  for (const [language, imported, expected] of [
+    ['en-US', 'Lieblings-Subtunes', 'Favorite subtunes'],
+    ['de-AT', 'Favorite subtunes', 'Lieblings-Subtunes'],
+  ]) {
+    const page = await ui({ languages: [language] });
+    page.run(`
+      webListeningStore.document.lists = [
+        { id: 'built-in', name: '${imported}', kind: 'subtuneFavorites', entries: [] },
+        { id: 'own', name: '${imported}', kind: 'regular', entries: [] }
+      ];
+      refreshPlaylistUI();
+    `);
+    const options = page.elements.get('list-picker').children;
+    assert.equal(options.find((o) => o.value === 'built-in').textContent, expected);
+    assert.equal(options.find((o) => o.value === 'own').textContent, imported);
+  }
+});
+
+test('German playback labels and diagnostics preserve SID metadata', async () => {
+  const page = await ui({ languages: ['de-DE'] });
+  page.run(`
+    valid.set([77, 117, 115, 105, 99], 0x16);
+    valid.set([76, 105, 98, 114, 97, 114, 121], 0x36);
+    trackList[0].name = 'Favorites';
+  `);
+  await page.run('loadTrack(0, false)');
+  assert.equal(page.elements.get('meta-title').textContent, 'Music');
+  assert.equal(page.elements.get('meta-author').textContent, 'Library');
+  assert.equal(page.elements.get('queue-title').textContent, 'Bibliothek');
+  assert.equal(
+    page.elements.get('position-scrubber').getAttribute('aria-valuetext'),
+    '0 Minuten, 0 Sekunden von 6 Minuten, 0 Sekunden'
+  );
+  page.run(
+    "listeningQueue.kind = 'savedList'; listeningQueue.name = 'Favorites'; refreshPlaylistUI();"
+  );
+  assert.equal(page.elements.get('queue-title').textContent, 'Favorites');
+  await page.run('loadTrack(1, false)');
+  assert.equal(
+    page.elements.get('error-display').textContent,
+    'Laden fehlgeschlagen: Der SID-Header ist unvollständig.'
+  );
 });
 
 test('PSID v1 has no model flags; truncated and overlapping headers are rejected', () => {

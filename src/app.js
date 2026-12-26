@@ -1,3 +1,4 @@
+const { applyWebLocalization, t, webProblem } = require('./localization.js');
 const accessibility = require('./accessibility.js');
 const analysisUI = require('./analysis-ui.js');
 const audioAssets = require('./audio-assets');
@@ -51,9 +52,11 @@ function refreshWebDuration() {
   accessibility.refreshWebMediaAccessibility();
   timeTotal.title =
     listeningData.listeningSIDDuration(currentMetadata, currentSubtune) === null
-      ? 'Fallback duration'
-      : 'Duration embedded in the SID file';
+      ? t('Fallback duration')
+      : t('Duration embedded in the SID file');
 }
+
+applyWebLocalization(document);
 
 // ─── DOM References ─────────────────────────────────────────────────────────
 const $ = (id) => document.getElementById(id);
@@ -128,6 +131,7 @@ trackList = [];
 $('player').inert = true;
 const webListeningReady = libraryView.initializeListeningUI().then(() => {
   $('player').inert = false;
+  refreshWebDuration();
   refreshPlaylistUI();
 });
 
@@ -186,7 +190,7 @@ playBtn.addEventListener('click', async () => {
       if (generation === playbackGeneration) setPlayingUI(player.playing);
     } catch (err) {
       if (generation !== playbackGeneration) return;
-      showError(err.message || String(err));
+      showError(webProblem(err, 'Could not start playback.'));
       setPlayingUI(false);
     }
   }
@@ -316,10 +320,16 @@ async function handleDroppedFiles(e) {
   if (unreadable.length) {
     const paths = unreadable.slice(0, 5).join(', ');
     const remaining = unreadable.length > 5 ? ` (+${unreadable.length - 5})` : '';
-    dropWarning.textContent = `Could not read: ${paths}${remaining}. Use Open Folder to try again.`;
+    dropWarning.textContent = t(
+      'Could not read: {paths}{remaining}. Use Open Folder to try again.',
+      {
+        paths,
+        remaining,
+      }
+    );
     dropWarning.hidden = false;
   } else if (files.length && !sids.length) {
-    showError('No .sid files found in drop.');
+    showError(t('No .sid files found in drop.'));
   }
   try {
     if (sids.length) {
@@ -328,7 +338,8 @@ async function handleDroppedFiles(e) {
       if (revision === fileSelectionRevision) await addUserFiles(sids, true, revision);
     }
   } catch (error) {
-    if (revision === fileSelectionRevision) showError('Drop import failed: ' + error.message);
+    if (revision === fileSelectionRevision)
+      showError(webProblem(error, 'Could not import the dropped files.'));
   }
 }
 
@@ -383,7 +394,7 @@ async function collectDroppedFiles(dt) {
       result.files.push(item.file);
       result.unreadable.length = 0;
     } else if (!handle && !item.entry) {
-      result.unreadable.push('Unknown dropped item');
+      result.unreadable.push(t('Unknown dropped item'));
     }
     if (
       item.file &&
@@ -416,7 +427,7 @@ async function walkFileHandle(handle, parent, result) {
 }
 
 async function walkEntry(entry, result) {
-  const path = (entry.fullPath || entry.name || 'Unknown dropped item').replace(/^\//, '');
+  const path = (entry.fullPath || entry.name || t('Unknown dropped item')).replace(/^\//, '');
   try {
     if (entry.isFile) {
       const file = await new Promise((res, rej) => entry.file(res, rej));
@@ -469,7 +480,7 @@ async function importUserFiles(files, revision) {
           id: issueID,
           kind: 'unsupported',
           paths: [sourcePath],
-          detail: 'SID files larger than 32 MiB are not read.',
+          detail: t('SID files larger than 32 MiB are not read.'),
           canRepair: false,
         });
         continue;
@@ -483,7 +494,7 @@ async function importUserFiles(files, revision) {
           id: issueID,
           kind: 'unsupported',
           paths: [sourcePath],
-          detail: 'SID files larger than 32 MiB are not read.',
+          detail: t('SID files larger than 32 MiB are not read.'),
           canRepair: false,
         });
         continue;
@@ -497,7 +508,7 @@ async function importUserFiles(files, revision) {
         id: issueID,
         kind: 'damaged',
         paths: [sourcePath],
-        detail: 'This SID file could not be read or is empty.',
+        detail: t('This SID file could not be read or is empty.'),
         canRepair: false,
       });
     }
@@ -534,8 +545,6 @@ async function importUserFiles(files, revision) {
           id,
           sourcePath,
           name: item.name,
-          composer: 'Unknown Composer',
-          year: 'N/A',
           isUser: true,
           buffer: bytes,
         });
@@ -599,8 +608,8 @@ async function loadTrack(
   timeCurrent.textContent = '0:00';
 
   metaTitle.textContent = track.name;
-  metaAuthor.textContent = track.composer;
-  metaInfo.textContent = track.year ? `Hewson © ${track.year}` : 'C64 Chiptune';
+  metaAuthor.textContent = track.composer || t('Unknown Composer');
+  metaInfo.textContent = track.year ? `Hewson © ${track.year}` : t('C64 Chiptune');
 
   // Highlight active row in UI
   const rows = trackListContainer.querySelectorAll('.track-row');
@@ -619,13 +628,18 @@ async function loadTrack(
     }
   } catch (err) {
     if (generation !== trackLoadGeneration) return;
-    showError('Load failed: ' + err.message);
+    showError(
+      t('Load failed: {reason}', { reason: webProblem(err, 'Could not read the SID file.') })
+    );
     return;
   }
   if (generation !== trackLoadGeneration) return false;
   currentSubtune = subtune;
   refreshWebDuration();
-  subtuneLabel.textContent = `SUBTUNE: ${subtune + 1}/${totalSubtunesCount}`;
+  subtuneLabel.textContent = t('SUBTUNE: {index}/{count}', {
+    index: subtune + 1,
+    count: totalSubtunesCount,
+  });
   if (updateListeningQueue) {
     libraryView.makeDefaultWebQueue(index);
     pendingWebRestore = false;
@@ -656,6 +670,7 @@ async function loadTrack(
     } catch (e) {
       if (generation !== trackLoadGeneration || playGeneration !== playbackGeneration) return;
       setPlayingUI(false);
+      showError(webProblem(e, 'Could not start playback.'));
       console.error('Autoplay failed:', e);
     } finally {
       if (pendingFileAutoplay === playerGeneration) pendingFileAutoplay = null;
@@ -667,8 +682,8 @@ async function loadTrack(
 function setPlayingUI(isPlaying) {
   if (!isPlaying) historyView.observeWebHistory(false, true);
   playingState = isPlaying;
-  playBtn.textContent = isPlaying ? '■ STOP' : '▶ PLAY';
-  footerState.textContent = isPlaying ? '▶ ACTIVE' : '■ IDLE';
+  playBtn.textContent = isPlaying ? t('■ STOP') : t('▶ PLAY');
+  footerState.textContent = isPlaying ? t('▶ ACTIVE') : t('■ IDLE');
   footerState.style.color = isPlaying ? 'var(--accent-color)' : 'var(--text-color)';
 }
 
@@ -684,7 +699,10 @@ function setSubtune(sub) {
   listeningQueue?.updateSubtune(sub, trackList[currentIdx]?.id);
   libraryView.persistWebListening();
   refreshPlaylistUI();
-  subtuneLabel.textContent = `SUBTUNE: ${sub + 1}/${totalSubtunesCount}`;
+  subtuneLabel.textContent = t('SUBTUNE: {index}/{count}', {
+    index: sub + 1,
+    count: totalSubtunesCount,
+  });
 }
 
 function showError(msg) {
@@ -724,13 +742,16 @@ function bindWebPlayerCallbacks() {
     refreshWebDuration();
 
     metaTitle.textContent = meta.title || trackList[currentIdx].name;
-    metaAuthor.textContent = meta.author || 'Unknown Composer';
-    metaInfo.textContent = meta.info || 'C64 Chiptune';
+    metaAuthor.textContent = meta.author || t('Unknown Composer');
+    metaInfo.textContent = meta.info || t('C64 Chiptune');
 
     // Toggle subtune HUD
     if (totalSubtunesCount > 1) {
       subtuneControls.style.display = 'inline-flex';
-      subtuneLabel.textContent = `SUBTUNE: 1/${totalSubtunesCount}`;
+      subtuneLabel.textContent = t('SUBTUNE: {index}/{count}', {
+        index: 1,
+        count: totalSubtunesCount,
+      });
     } else {
       subtuneControls.style.display = 'none';
     }
@@ -900,7 +921,7 @@ function draw(timestamp) {
     ctx.fillStyle = traceColors[c];
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    const gateStr = gate ? 'GATE:ON ' : 'GATE:OFF';
+    const gateStr = gate ? t('GATE:ON ') : t('GATE:OFF');
     const freqStr = freqHz > 20 ? `${Math.round(freqHz).toString().padStart(4, ' ')} Hz` : '0 Hz';
     const envStr = `${Math.round(env * 100)
       .toString()
@@ -908,7 +929,14 @@ function draw(timestamp) {
     const wfStr = wfName(wf);
 
     ctx.fillText(
-      `SID ${analysisUI.webAnalysisChip + 1} V${c + 1} | ${wfStr} | [${gateStr}] | Freq:${freqStr} | Env:${envStr}`,
+      t('SID {chip} V{voice} · {wave} [{gate}] Freq:{frequency} Env:{envelope}', {
+        chip: analysisUI.webAnalysisChip + 1,
+        voice: c + 1,
+        wave: wfStr,
+        gate: gateStr,
+        frequency: freqStr,
+        envelope: envStr,
+      }),
       10,
       channelH * c + 10
     );
@@ -921,7 +949,11 @@ function draw(timestamp) {
   ctx.fillStyle = themeStyle.getPropertyValue('--text-secondary').trim();
   ctx.font = '9px monospace';
   ctx.textAlign = 'right';
-  ctx.fillText(`SID ${analysisUI.webAnalysisChip + 1} · ${model} // 3 TRACE`, W - 10, H - 10);
+  ctx.fillText(
+    t('SID {chip} · {model} // 3 TRACES', { chip: analysisUI.webAnalysisChip + 1, model }),
+    W - 10,
+    H - 10
+  );
 }
 
 // ─── Theme Toggle ───────────────────────────────────────────────────────────
@@ -934,13 +966,13 @@ if (themeBtn) {
     playerEl.classList.remove('theme-dark', 'theme-light');
     if (wasDark) {
       playerEl.classList.add('theme-light');
-      themeBtn.textContent = 'DARK';
+      themeBtn.textContent = t('DARK');
       try {
         localStorage.setItem('vicious-theme', 'light');
       } catch (_) {}
     } else {
       playerEl.classList.add('theme-dark');
-      themeBtn.textContent = 'LIGHT';
+      themeBtn.textContent = t('LIGHT');
       try {
         localStorage.setItem('vicious-theme', 'dark');
       } catch (_) {}
@@ -954,14 +986,14 @@ if (themeBtn) {
   } catch (_) {}
   if (savedTheme === 'dark') {
     playerEl.classList.add('theme-dark');
-    themeBtn.textContent = 'LIGHT';
+    themeBtn.textContent = t('LIGHT');
   } else if (savedTheme === 'light') {
     playerEl.classList.add('theme-light');
-    themeBtn.textContent = 'DARK';
+    themeBtn.textContent = t('DARK');
   } else {
     // No saved preference — follow system
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    themeBtn.textContent = prefersDark ? 'LIGHT' : 'DARK';
+    themeBtn.textContent = prefersDark ? t('LIGHT') : t('DARK');
   }
 }
 

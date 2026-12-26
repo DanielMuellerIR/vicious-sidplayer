@@ -20,6 +20,7 @@ struct ViciousSIDPlayerApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(model)
+                .environment(\.locale, AppLocalization.locale)
                 // „Oeffnen mit", AirDrop und die Dateien-App liefern die Datei
                 // als URL hier ab — die Info.plist registriert den SID-Typ ja
                 // genau dafuer. Ohne diesen Handler wuerde die App zwar

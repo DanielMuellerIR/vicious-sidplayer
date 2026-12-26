@@ -48,6 +48,8 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
         nextButton.action = #selector(nextSubtune)
         nextButton.bezelStyle = .rounded
 
+        prevButton.setAccessibilityLabel(CoreLocalization.string("Vorheriger Subtune"))
+        nextButton.setAccessibilityLabel(CoreLocalization.string("Nächster Subtune"))
         let controls = NSStackView(views: [prevButton, playButton, nextButton, timeLabel])
         controls.orientation = .horizontal
         controls.spacing = 8
@@ -101,14 +103,15 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
             .combineLatest(coordinator.$playbackError)
             .sink { [weak self] playing, failure in
                 guard let self else { return }
-                self.playButton.title = playing ? "■ Stopp" : "▶ Abspielen"
+                self.playButton.title =
+                    playing ? CoreLocalization.string("■ Stopp") : CoreLocalization.string("▶ Abspielen")
                 self.infoLabel.stringValue = failure?.localizedDescription ?? self.coordinator.info
             }
             .store(in: &cancellables)
         coordinator.$currentSubtune
             .combineLatest(coordinator.$subtunesCount)
             .sink { [weak self] current, count in
-                self?.subtuneLabel.stringValue = "Song \(current + 1) von \(count)"
+                self?.subtuneLabel.stringValue = CoreLocalization.format("Song %@ von %@", current + 1, count)
             }
             .store(in: &cancellables)
 

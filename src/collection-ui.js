@@ -1,3 +1,4 @@
+const { t, webProblem, webStorageProblem } = require('./localization.js');
 const accessibility = require('./accessibility.js');
 const application = require('./app.js');
 const audioAssets = require('./audio-assets');
@@ -20,11 +21,11 @@ const collectionUI = {
   applying: false,
 };
 const collectionAreaLabels = {
-  favorites: 'File favorites',
-  lists: 'Lists and favorite subtunes',
-  bookmarks: 'Bookmarks',
-  notes: 'File and subtune notes',
-  history: 'Listening history and heard status',
+  favorites: t('File favorites'),
+  lists: t('Lists and favorite subtunes'),
+  bookmarks: t('Bookmarks'),
+  notes: t('File and subtune notes'),
+  history: t('Listening history and heard status'),
 };
 function webCollectionTracks(verify = false) {
   const loaded = new Map(application.trackList.map((t) => [t.id, t]));
@@ -104,7 +105,10 @@ function initializeCollectionUI() {
       refreshCollectionPreview();
     } catch (error) {
       if (generation === collectionUI.generation)
-        application.$('collection-error').textContent = error.message;
+        application.$('collection-error').textContent = webProblem(
+          error,
+          'The collection operation failed.'
+        );
     }
     renderCollectionUI();
   });
@@ -136,17 +140,21 @@ function initializeCollectionUI() {
         return;
       downloadCollection(
         collectionData.encodeCollectionDocument(exported.document),
-        'Personal-collection.vicious-collection.json'
+        t('Personal-collection.vicious-collection.json')
       );
-      application.$('collection-error').textContent =
-        'Export download prepared. Your browser controls where it is saved.';
+      application.$('collection-error').textContent = t(
+        'Export download prepared. Your browser controls where it is saved.'
+      );
     } catch (error) {
-      application.$('collection-error').textContent = error.message;
+      application.$('collection-error').textContent = webProblem(
+        error,
+        'The collection operation failed.'
+      );
     }
   });
   application.$('collection-original').addEventListener('click', () => {
     if (collectionUI.raw != null)
-      downloadCollection(collectionUI.raw, 'Original.vicious-collection.json');
+      downloadCollection(collectionUI.raw, t('Original.vicious-collection.json'));
   });
 }
 function downloadCollection(raw, name) {
@@ -173,7 +181,10 @@ function refreshCollectionPreview() {
     );
     collectionUI.preview = { source, result, tracks: collectionData.collectionClone(tracks) };
   } catch (error) {
-    application.$('collection-error').textContent = error.message;
+    application.$('collection-error').textContent = webProblem(
+      error,
+      'The collection operation failed.'
+    );
   }
 }
 function makeCollectionExport() {
@@ -219,14 +230,14 @@ function renderCollectionUI() {
   application.$('collection-export-controls').hidden = importing;
   application.$('collection-preview').hidden = !importing || !document;
   application.$('collection-protection').textContent =
-    webPersonalStorage.error ||
+    webStorageProblem(webPersonalStorage.error) ||
     (!collectionData.collectionSegmenter
-      ? 'This browser cannot validate portable Unicode text. Collection exchange is unavailable.'
+      ? t('This browser cannot validate portable Unicode text. Collection exchange is unavailable.')
       : '');
   const container = application.$('collection-areas');
   container.replaceChildren();
   const legend = window.document.createElement('legend');
-  legend.textContent = 'Included data';
+  legend.textContent = t('Included data');
   container.append(legend);
   for (const area of collectionData.collectionAreas) {
     const label = window.document.createElement('label'),
@@ -264,25 +275,42 @@ function renderCollectionUI() {
   application.$('collection-original').hidden = !document;
   application.$('collection-original').disabled = webCollectionBusy;
   application.$('collection-unsupported').textContent =
-    'Personal end times are not supported by the web player and are excluded. The original collection file is unchanged.' +
-    (document ? ` This file contains ${document.endTimes.length} end time(s).` : '');
+    t(
+      'Personal end times are not supported by the web player and are excluded. The original collection file is unchanged.'
+    ) +
+    (document ? t(' End times in this file: {count}.', { count: document.endTimes.length }) : '');
   const result = collectionUI.preview?.result;
   application.$('collection-summary').textContent = result
-    ? `${result.additions} additions · ${result.updates} updates · ${result.duplicates} unchanged · ${result.heardAddedCount} new heard marks`
+    ? t(
+        '{additions} added · {updates} updated · {duplicates} unchanged · {heard} marked as heard',
+        {
+          additions: result.additions,
+          updates: result.updates,
+          duplicates: result.duplicates,
+          heard: result.heardAddedCount,
+        }
+      )
     : '';
   application.$('collection-skip-row').hidden = !result?.skippedPathEntries;
-  application.$('collection-skip-label').textContent =
-    `Import while skipping ${result?.skippedPathEntries || 0} unresolved favorite/list entries. Missing bookmarks and notes are kept.`;
+  application.$('collection-skip-label').textContent = t(
+    'Import while skipping {count} unresolved favorite/list entries. Missing bookmarks and notes are kept.',
+    { count: result?.skippedPathEntries || 0 }
+  );
   application.$('collection-export-ack-row').hidden = true;
   if (!importing && !webPersonalStorage.readOnly) {
     try {
       const exported = makeCollectionExport();
-      application.$('collection-export-report').textContent =
-        `${exported.omittedLegacy} legacy references or heard marks cannot be exported without verified music. ${exported.unverified} favorites/list entries have no verified MD5. Unresolved legacy data stays in this browser. Select its music files again to verify the content.`;
+      application.$('collection-export-report').textContent = t(
+        '{omitted} legacy references or heard marks cannot be exported without verified music. {unverified} favorites/list entries have no verified MD5. Unresolved legacy data stays in this browser. Select its music files again to verify the content.',
+        { omitted: exported.omittedLegacy, unverified: exported.unverified }
+      );
       application.$('collection-export-ack-row').hidden =
         !exported.omittedLegacy && !exported.unverified;
     } catch (error) {
-      application.$('collection-error').textContent = error.message;
+      application.$('collection-error').textContent = webProblem(
+        error,
+        'The collection operation failed.'
+      );
       application.$('collection-export-ack-row').hidden = false;
     }
   }
@@ -311,11 +339,11 @@ function renderCollectionRows() {
       title.textContent = conflict.label;
       const details = document.createElement('details'),
         summary = document.createElement('summary');
-      summary.textContent = 'Read existing and imported values';
+      summary.textContent = t('Read existing and imported values');
       details.append(summary);
       for (const [label, value] of [
-        ['Existing', conflict.existingValue],
-        ['Imported', conflict.importedValue],
+        [t('Existing'), conflict.existingValue],
+        [t('Imported'), conflict.importedValue],
       ]) {
         const heading = document.createElement('h4'),
           text = document.createElement('pre');
@@ -325,10 +353,10 @@ function renderCollectionRows() {
       }
       section.append(details);
       const select = document.createElement('select');
-      select.setAttribute('aria-label', `Conflict choice: ${conflict.label}`);
+      select.setAttribute('aria-label', t('Conflict choice: {label}', { label: conflict.label }));
       for (const [value, label] of [
-        ['keepExisting', 'Keep existing'],
-        ['useImported', 'Use imported'],
+        ['keepExisting', t('Keep existing')],
+        ['useImported', t('Use imported')],
       ]) {
         const option = document.createElement('option');
         option.value = value;
@@ -345,21 +373,24 @@ function renderCollectionRows() {
       section.append(select);
       if (!conflict.allowed) {
         const reason = document.createElement('p');
-        reason.textContent = 'This ID belongs to a different list kind. The existing list is kept.';
+        reason.textContent = t(
+          'This ID belongs to a different list kind. The existing list is kept.'
+        );
         section.append(reason);
       }
     } else {
       const { reference, resolution } = row.value;
-      title.textContent = `${reference.path}${reference.subtune == null ? '' : ` · subtune ${reference.subtune + 1}`}`;
+      title.textContent = `${reference.path}${reference.subtune == null ? '' : t(' · Subtune {index}', { index: reference.subtune + 1 })}`;
       const explanation = document.createElement('p');
       explanation.textContent = {
-        missing: 'File not selected. Personal MD5 data stays available.',
-        changed: 'The selected file has different content.',
-        ambiguous: 'Several selected files have this content.',
-        unavailable: 'Select this file again before using it.',
-        unavailableSubtune: 'This subtune does not exist in the selected file.',
-        unverified:
-          'The archive has no matching content proof. Accept this path only if it is the intended file.',
+        missing: t('File not selected. Personal MD5 data stays available.'),
+        changed: t('The selected file has different content.'),
+        ambiguous: t('Several selected files have this content.'),
+        unavailable: t('Select this file again before using it.'),
+        unavailableSubtune: t('This subtune does not exist in the selected file.'),
+        unverified: t(
+          'The archive has no matching content proof. Accept this path only if it is the intended file.'
+        ),
       }[resolution.kind];
       section.append(explanation);
       if (resolution.kind === 'unverified') {
@@ -375,15 +406,19 @@ function renderCollectionRows() {
           refreshCollectionPreview();
           renderCollectionUI();
         });
-        label.append(input, document.createTextNode('Accept this unverified path'));
+        label.append(input, document.createTextNode(t('Accept this unverified path')));
         section.append(label);
       }
     }
     container.append(section);
   }
   application.$('collection-page').textContent = rows.length
-    ? `${collectionUI.offset + 1}–${Math.min(collectionUI.offset + 20, rows.length)} of ${rows.length}`
-    : 'No conflicts or unresolved references';
+    ? t('{first}–{last} of {total}', {
+        first: collectionUI.offset + 1,
+        last: Math.min(collectionUI.offset + 20, rows.length),
+        total: rows.length,
+      })
+    : t('No conflicts or unresolved references');
   application.$('collection-previous').disabled = !collectionUI.offset || webCollectionBusy;
   application.$('collection-next').disabled =
     collectionUI.offset + 20 >= rows.length || webCollectionBusy;
@@ -435,14 +470,16 @@ async function applyCollectionImport() {
     historyView.webHistoryRecorder.reset();
     historyView.lastHistoryObservation = -1;
     collectionUI.preview = null;
-    application.$('collection-error').textContent =
-      `Import complete: ${result.additions} additions, ${result.updates} updates. The active queue and playback position are preserved.`;
+    application.$('collection-error').textContent = t(
+      'Import complete: {additions} added, {updates} updated. The active queue and playback position are preserved.',
+      { additions: result.additions, updates: result.updates }
+    );
   } catch (error) {
     application.$('collection-error').textContent = webPersonalStorage.readOnly
-      ? webPersonalStorage.error
+      ? webStorageProblem(webPersonalStorage.error)
       : error.name === 'QuotaExceededError'
-        ? 'The browser has insufficient storage for a safe import. Existing data is preserved.'
-        : error.message || String(error);
+        ? t('The browser has insufficient storage for a safe import. Existing data is preserved.')
+        : webProblem(error, 'The collection operation failed.');
   } finally {
     if (paused && wasPlaying) {
       try {
@@ -451,7 +488,7 @@ async function applyCollectionImport() {
       } catch (error) {
         application.setPlayingUI(false);
         application.$('collection-error').textContent +=
-          ` Playback could not resume: ${error.message}`;
+          ' ' + webProblem(error, 'Playback could not resume.');
       }
     }
     webCollectionBusy = false;

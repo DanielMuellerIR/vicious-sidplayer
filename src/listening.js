@@ -21,12 +21,15 @@ class ListeningSequence {
   constructor({
     name,
     kind = 'selection',
+    localizeName = false,
     entries = [],
     startingAt = 0,
     shuffled = false,
     wraps = false,
   }) {
     this.name = name;
+    // Nur automatisch vergebene Namen in der Anzeigesprache darstellen.
+    if (localizeName) this.localizeName = true;
     this.kind = kind;
     this.items = entries.map((e) => ({ ...e }));
     this.currentID = (entries[startingAt] || entries[0])?.id || null;
@@ -249,7 +252,7 @@ class ListeningDataStore {
     this.savedRaw = raw;
     if (raw) {
       try {
-        if (raw.length > 32 * 1024 * 1024) throw new Error('Personal data is too large');
+        if (raw.length > 32 * 1024 * 1024) throw new Error('Personal data is too large.');
         const doc = JSON.parse(raw);
         this.validate(doc);
         this.document = doc;
@@ -274,7 +277,7 @@ class ListeningDataStore {
       }
       this.validate(this.document);
       const raw = JSON.stringify(this.document);
-      if (raw.length > 32 * 1024 * 1024) throw new Error('Personal data is too large');
+      if (raw.length > 32 * 1024 * 1024) throw new Error('Personal data is too large.');
       this.storage.setItem(this.key, raw);
       this.savedRaw = raw;
       this.error = null;

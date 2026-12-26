@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from .localization import tr
 from .widgets import icon, label, tool
 
 
@@ -25,11 +26,11 @@ class Scope(QWidget):
         self.selected_chip = 0
         self.mode = 0
         self.setMinimumHeight(180)
-        self.setAccessibleName("SID-Oszilloskop und Analyse")
+        self.setAccessibleName(tr("SID-Oszilloskop und Analyse"))
         self.mutes = [
             tool(
                 "sound",
-                f"Stimme {voice + 1} stummschalten",
+                tr("Stimme {voice} stummschalten", voice=voice + 1),
                 lambda checked=False, v=voice: window.send(
                     "mute", channel=self.selected_chip * 3 + v
                 ),
@@ -39,7 +40,7 @@ class Scope(QWidget):
         self.solos = [
             tool(
                 "solo",
-                f"Stimme {voice + 1} Solo",
+                tr("Stimme {voice} Solo", voice=voice + 1),
                 lambda checked=False, v=voice: window.send(
                     "solo", channel=self.selected_chip * 3 + v
                 ),
@@ -48,10 +49,10 @@ class Scope(QWidget):
         ]
         for button in self.mutes + self.solos:
             button.setParent(self)
-        self.filter = QPushButton("FILTER: ON", self)
+        self.filter = QPushButton(tr("FILTER: AN"), self)
         self.filter.setProperty("plain", True)
         self.filter.setStyleSheet("font-family: monospace; font-size: 9px;")
-        self.filter.setAccessibleName("SID-Filter")
+        self.filter.setAccessibleName(tr("SID-Filter"))
         self.filter.clicked.connect(lambda: window.send("filter"))
         self.filter.resize(100, 24)
         self.noise = random.Random(0)
@@ -127,7 +128,7 @@ class Scope(QWidget):
                 self.mutes[v].setVisible(self.mode == 0)
                 self.solos[v].setVisible(self.mode == 0)
             self.filter.setVisible(self.mode == 0)
-            self.filter.setText("FILTER: " + ("ON" if s.get("filter", True) else "OFF"))
+            self.filter.setText(tr("FILTER: AN") if s.get("filter", True) else tr("FILTER: AUS"))
             self.filter.setStyleSheet(
                 f"font-family: monospace; font-size: 9px; color: {self.window.colors['traces'][1] if s.get('filter', True) else '#ff453a'};"
             )
@@ -181,7 +182,7 @@ class Scope(QWidget):
             p.drawText(
                 self.rect(),
                 Qt.AlignmentFlag.AlignCenter,
-                "Oszilloskop ausgeschaltet\nEinstellungen → Oszilloskop",
+                tr("Oszilloskop ausgeschaltet\nEinstellungen → Oszilloskop"),
             )
             return
         if s.get("state") == "Playing":
@@ -245,9 +246,12 @@ class Scope(QWidget):
                 ),
                 "---",
             )
+            gate_text = tr("AN") if gate else tr("AUS")
+            hertz = round(frequency) if frequency > 20 else 0
             text = (
-                f"SID {self.selected_chip + 1} V{v + 1} | {name} | [GATE:{'ON ' if gate else 'OFF'}] | Freq: {round(frequency) if frequency > 20 else 0} Hz | Env: {round(env * 100)}%"
-                + (" | MUTED" if muted else "")
+                f"SID {self.selected_chip + 1} V{v + 1} | {name} | [GATE:{gate_text:3}]"
+                f" | Freq.: {hertz} Hz | {tr('Hüllk.')}: {round(env * 100)}%"
+                + (" | " + tr("STUMM") if muted else "")
             )
             p.drawText(QPointF(10, ch * v + 15), text)
         p.setPen(QColor(c["traces"][1]))
@@ -255,7 +259,7 @@ class Scope(QWidget):
         p.drawText(
             QRectF(110, h - 22, w - 120, 20),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
-            f"SID {self.selected_chip + 1} · {chip['model']} // 3 TRACE",
+            f"SID {self.selected_chip + 1} · {chip['model']} // {tr('3 SPUREN')}",
         )
 
     def paint_piano(self, p, chip):
@@ -309,7 +313,9 @@ class Scope(QWidget):
         p.drawText(
             QRectF(10, 225, w - 20, 50),
             Qt.TextFlag.TextWordWrap,
-            "Ungefähre Register-Tonhöhe, A4 = 440 Hz. Noise, kombinierte Wellenformen und Digi-Töne sind nicht verlässlich erkennbar.",
+            tr(
+                "Ungefähre Register-Tonhöhe, A4 = 440 Hz. Noise, kombinierte Wellenformen und Digi-Töne sind nicht verlässlich erkennbar."
+            ),
         )
 
     def paint_registers(self, p, chip):
@@ -324,7 +330,7 @@ class Scope(QWidget):
         p.setFont(QFont("Liberation Sans", 8))
         p.drawText(
             QPointF(10, 39),
-            "Geschriebene Register und emulierte OSC3/ENV3-Werte; nur Leseansicht.",
+            tr("Geschriebene Register und emulierte OSC3/ENV3-Werte; nur Leseansicht."),
         )
         p.setFont(QFont("Liberation Mono", 9))
         for i, row in enumerate(chip.get("registers", [])):
@@ -363,13 +369,13 @@ class Analysis(QWidget):
         row.addWidget(self.model)
         row.addStretch()
         self.mode = QComboBox()
-        self.mode.addItems(["Oszilloskop", "Piano / Hz", "Register"])
+        self.mode.addItems([tr("Oszilloskop"), "Piano / Hz", tr("Register")])
         self.mode.setFixedWidth(130)
-        self.mode.setAccessibleName("Analyseansicht")
+        self.mode.setAccessibleName(tr("Analyseansicht"))
         self.mode.setObjectName("analysis-view")
         self.mode.currentIndexChanged.connect(self.mode_changed)
         row.addWidget(self.mode)
-        mix = QPushButton("Mischung …")
+        mix = QPushButton(tr("Mischung …"))
         mix.clicked.connect(window.show_mix)
         row.addWidget(mix)
         layout.addWidget(bar)

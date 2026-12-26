@@ -26,6 +26,8 @@ Ein eigenständiger Commodore-64-SID-Musikplayer in vier Varianten:
 
 Keine der Varianten enthält SID-Dateien. Musikstücke werden per Drag & Drop, Datei-Dialog, (macOS-App) Doppelklick auf eine `.sid`-Datei im Finder oder (iOS-App) per Ordner-Import geladen.
 
+Der Player verwendet Deutsch, wenn Deutsch die erste bevorzugte Systemsprache ist. Andernfalls verwendet er Englisch. Nach einer Änderung der Sprache die App neu starten. Der HTML5-Player übernimmt beim Neuladen die erste bevorzugte Browsersprache.
+
 ---
 
 ## Download
@@ -97,9 +99,9 @@ Jedes Bedienelement der App hat einen Tooltip: den Zeiger einen Moment darauf ru
 
 | Element | Funktion |
 |---|---|
-| Tune-Menü | Titel aus der Playlist auswählen. |
+| Titelmenü | Titel aus der Playlist auswählen. |
 | Öffnen… | Eine oder mehrere `.sid`-Dateien öffnen. |
-| Auto Next | Am Ende innerhalb der Hörfolge weiter. Ein Dateieintrag spielt die verbleibenden Subtunes; ein Eintrag mit festem Subtune spielt nur diesen. |
+| Auto weiter | Am Ende innerhalb der Hörfolge weiter. Ein Dateieintrag spielt die verbleibenden Subtunes; ein Eintrag mit festem Subtune spielt nur diesen. |
 | SID: Auto / 6581 / 8580 | Chip-Modell. `Auto` folgt der Präferenz der Datei; eine feste Wahl erzwingt das Modell und wirkt live auf den laufenden Song. |
 | Auto: PAL / PAL / NTSC | C64-Takt. Auto folgt der Datei und verwendet bei fehlender oder doppelter Taktangabe PAL. Ein Wechsel baut die aktuelle Position im Hintergrund neu auf. |
 | ‹ n / m › | Subtune-Navigation. Eine `.sid`-Datei kann mehrere Songs („Subtunes") enthalten; `2 / 5` heißt Subtune 2 von 5. |
@@ -112,7 +114,7 @@ Jedes Bedienelement der App hat einen Tooltip: den Zeiger einen Moment darauf ru
 | Lautstärke-Slider | Wiedergabelautstärke. |
 | Lautsprecher-Symbole (Oszilloskop, rechter Rand) | Jede SID-Stimme einzeln stumm-/lautschalten — die Emulation läuft weiter, nur der Audio-Beitrag entfällt. |
 | SID-Chipwahl / Mischung … | Angezeigten Chip wählen oder gruppierte Mute-/Solo-Regler öffnen. Eine feste Modellwahl wirkt auf alle Chips. |
-| FILTER: ON / OFF (Oszilloskop, unten links) | SID-Filter überbrücken; gefilterte Stimmen laufen dann ungefiltert. |
+| FILTER: AN / AUS (Oszilloskop, unten links) | SID-Filter überbrücken; gefilterte Stimmen laufen dann ungefiltert. |
 | Musik / Listen / Folge / Verlauf | Bibliothek, gespeicherte Hörfolgen, laufende Warteschlange oder Hörverlauf anzeigen. |
 | Auswahl (Bibliothek) | Eine Auswahl ausdrücklich starten oder sichern; Suchen allein verändert die Wiedergabe nicht. |
 | Papierkorb (Playlist-Kopf) | Aktuelle Bibliotheksliste und Warteschlange leeren; gespeicherte Hörfolgen bleiben erhalten. |

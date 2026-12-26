@@ -52,7 +52,8 @@ final class AppModel: ObservableObject {
                     self.services.resetTask == nil
                 else { throw PersonalCollectionImportError.unavailable }
                 return .init(
-                    libraryID: Self.listeningCollectionID, name: String(localized: "iPhone-Sammlung"), library: library)
+                    libraryID: Self.listeningCollectionID, name: AppLocalization.string("iPhone-Sammlung"),
+                    library: library)
             },
             pause: { [weak self] in
                 guard let self else { return false }

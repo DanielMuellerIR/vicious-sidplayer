@@ -23,7 +23,7 @@ extension DesktopEngine {
                 id: track.id, name: track.name, title: details?.title ?? track.name,
                 folder: track.folderPath, index: index, depth: depth,
                 favorite: favorites.contains(track.id),
-                detail: track.name + " · " + (details?.author ?? "Autor unbekannt"))
+                detail: track.name + " · " + (details?.author ?? CoreLocalization.string("Autor unbekannt")))
         }
 
         let rows: [DesktopLibraryState.Row]
@@ -70,7 +70,8 @@ extension DesktopEngine {
             durationSource: duration.source.rawValue, title: title.isEmpty ? currentTrack?.name ?? "—" : title,
             composer: audio.sid?.metadata.author ?? "—", info: audio.sid?.metadata.info ?? "—",
             personalReference: reference, trackID: currentTrack?.id ?? "",
-            filename: currentTrack?.name ?? "— Auswählen —", path: currentTrack?.url.path ?? "",
+            filename: currentTrack?.name ?? CoreLocalization.string("— Auswählen —"),
+            path: currentTrack?.url.path ?? "",
             subtune: subtune, subtunes: audio.sid?.subtuneAmount ?? 1, volume: audio.volume,
             model: audio.model ?? 0, clock: audio.clockMode.rawValue, clockLabel: audio.effectiveClock.label,
             mixMuted: audio.mix.channelMuted, chipMuted: audio.mix.chipMuted, solos: audio.mix.soloChannels.sorted(),

@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QToolButton,
     QWidget,
 )
+from .localization import tr
 
 
 def label(text="", size=13, bold=False, secondary=False):
@@ -409,7 +410,7 @@ class TrackDelegate(QStyledItemDelegate):
             painter.setPen(QColor(secondary))
             painter.setFont(QFont("Liberation Sans", 8))
             detail = painter.fontMetrics().elidedText(
-                row.get("detail") or row.get("folder") or "SID-Datei",
+                row.get("detail") or row.get("folder") or tr("SID-Datei"),
                 Qt.TextElideMode.ElideRight,
                 available,
             )
@@ -539,7 +540,7 @@ class ListeningDelegate(QStyledItemDelegate):
         detail = (
             f"Subtune {entry['subtune'] + 1}"
             if entry.get("subtune") is not None
-            else "Alle Subtunes"
+            else tr("Alle Subtunes")
         )
         painter.drawText(
             QRect(rect.left() + 6, rect.y() + 23, max(0, rect.width() - 84), 13),
@@ -562,7 +563,9 @@ class ListeningView(QListWidget):
         self.setStyleSheet("background:transparent; border:0;")
         self.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
         self.setAccessibleDescription(
-            "Eingabe spielt den ausgewählten Eintrag. Alt+Pfeil hoch oder runter verschiebt ihn, Entf entfernt ihn."
+            tr(
+                "Eingabe spielt den ausgewählten Eintrag. Alt+Pfeil hoch oder runter verschiebt ihn, Entf entfernt ihn."
+            )
         )
         self.shortcuts = []
         for key, section in [("Alt+Up", 0), ("Alt+Down", 1), ("Delete", 2)]:
