@@ -135,11 +135,7 @@ public actor LibraryMetadataCache {
                 let url = entry.url(relativeTo: root)
                 guard LibraryPath.relativePath(of: url, underRootComponents: rootComponents) != nil else { continue }
                 let data = try? Data(contentsOf: url)
-                if let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
-                    values.fileSize != entry.fileSize || values.contentModificationDate != entry.modificationDate
-                {
-                    continue
-                }
+                if (try? entry.matchesFile(url)) == false { continue }
                 let metadata = data.flatMap { try? LibraryMetadata(data: $0) }
                 next[entry.id] = LibraryMetadataRecord(
                     fileSize: entry.fileSize, modificationDate: entry.modificationDate, metadata: metadata,

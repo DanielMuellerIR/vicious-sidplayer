@@ -3,7 +3,7 @@ import Foundation
 // ============================================================================
 // PCMSinkFactory — waehlt die passende Audio-Ausgabe fuer die Plattform.
 //
-// Das ist die EINZIGE Stelle im Projekt, an der entschieden wird „macOS oder
+// Das ist die EINZIGE Stelle im Projekt, an der entschieden wird „macOS, Windows oder
 // Linux?". Alles andere redet nur noch mit dem `PCMSink`-Protokoll. Genau
 // deshalb kann savage_modplayer diese Datei mitsamt den Sinks uebernehmen, ohne
 // selbst Plattformweichen zu bauen.
@@ -18,7 +18,9 @@ public enum PCMSinkFactory {
     /// muss jemand umrechnen (Resampling): das kostet Rechenzeit und Qualitaet.
     /// Deshalb hier vorher fragen und die Quelle gleich passend aufbauen.
     public static func preferredFormat(channels: Int = 2) -> PCMFormat {
-        #if canImport(AVFoundation)
+        #if os(Windows)
+            return WASAPIPCMSink.hardwareFormat(channels: channels)
+        #elseif canImport(AVFoundation)
             return AVAudioEnginePCMSink.hardwareFormat(channels: channels)
         #else
             // ALSA nimmt die gewuenschte Rate entgegen und laesst notfalls den
@@ -29,10 +31,12 @@ public enum PCMSinkFactory {
     }
 
     /// Baut die Standard-Ausgabe der Plattform: AVAudioEngine auf Apple, ALSA auf
-    /// Linux. Wer bewusst in eine Pipe schreiben will, nimmt direkt `StdoutPCMSink`.
+    /// Linux, WASAPI auf Windows. Wer bewusst in eine Pipe schreiben will, nimmt direkt `StdoutPCMSink`.
     public static func makeDefault(format: PCMFormat) -> PCMSink {
         #if canImport(AVFoundation)
             return AVAudioEnginePCMSink(format: format)
+        #elseif os(Windows)
+            return WASAPIPCMSink(format: format)
         #elseif os(Linux)
             return ALSAPCMSink(format: format)
         #else

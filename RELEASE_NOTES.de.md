@@ -1,3 +1,7 @@
+Vicious SID Player 1.9.67 bringt den Desktop-Player und die Kommandozeilenwerkzeuge auf Windows 11 x64. Die Windows-App unterstützt WASAPI, den Mini-Player, eine separate Explorer-Kurzvorschau, WAV-, FLAC- und AAC-Export sowie signierte Updates mit Rückfall. Linux und Windows teilen sich die Qt-Oberfläche und können Sammlungsprüfungen als JSON speichern.
+
+Vor dem Export einer einzelnen Stimme prüft der Player alle ausgewählten Titel. Die Windows-Version erkennt auch Cloud-Dateien und holt einen unterbrochenen Austausch des Startprogramms nach.
+
 Vicious SID Player 1.9.64 bietet auf dem Mac, dem iPhone, unter Linux und im Browser zusätzlich eine englische Oberfläche. Auch Menüs, Beschriftungen für Bedienungshilfen, Fehlermeldungen, Quick Look und die Kommandozeilenwerkzeuge sind zweisprachig. Steht Deutsch in den Spracheinstellungen an erster Stelle, startet der Player auf Deutsch, sonst auf Englisch. Nach einer Änderung der Systemsprache die App neu starten. Im Browser genügt es, nach einer Änderung der Browsersprache die Seite neu zu laden.
 
 Vicious SID Player 1.9.63 zeigt auf iOS die Ursache eines fehlgeschlagenen Bibliotheksabgleichs an und verwendet nach erfolgreichem Import den aktuellen Index weiter. Im Webplayer hat die neueste Dateiauswahl Vorrang. Meldungen über nicht lesbare Ordner bleiben sichtbar, wenn der alternative Browserzugriff nichts findet. Quick Look verwendet bei SID-Dateien ohne Metadatentitel den Dateinamen und beendet die bisherige Vorschau beim Dateiwechsel.

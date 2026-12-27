@@ -85,7 +85,8 @@ enum DesktopCommand: Decodable {
     case exportSelect(id: Int)
     case exportDuration(value: String)
     case exportSlice
-    case export(directory: String)
+    case exportFormat(String)
+    case export(directory: String, mix: String = "current", channel: Int = 0, quality: Int = 192000)
     case exportCancel
     case collectionReset
     case collectionArea(area: String, enabled: Bool)
@@ -96,6 +97,7 @@ enum DesktopCommand: Decodable {
     case collectionApply
     case collectionAcceptPath(reference: PersonalCollectionReference?, enabled: Bool)
     case audit
+    case auditExport(String)
     case auditCancel
     case auditSelect(id: String, enabled: Bool)
     case auditRepair
@@ -105,7 +107,7 @@ enum DesktopCommand: Decodable {
         case area, channel, chip, directory, empty, enabled, entryID, favoritesOnly, file
         case id, index, listID, minutes, name, offset, op, path, paths
         case position, query, reference, scope, seconds, subtune, text, title, trackID
-        case url, value, values, visuals
+        case url, value, values, visuals, mix, quality
     }
 
     var changesPlaybackIntent: Bool {
@@ -294,8 +296,13 @@ enum DesktopCommand: Decodable {
         case "exportDuration":
             self = .exportDuration(value: try values.decodeIfPresent(String.self, forKey: .value) ?? "")
         case "exportSlice": self = .exportSlice
+        case "exportFormat": self = .exportFormat(try values.decode(String.self, forKey: .value))
         case "export":
-            self = .export(directory: try values.decodeIfPresent(String.self, forKey: .directory) ?? "")
+            self = .export(
+                directory: try values.decode(String.self, forKey: .directory),
+                mix: try values.decodeIfPresent(String.self, forKey: .mix) ?? "current",
+                channel: try values.decodeIfPresent(Int.self, forKey: .channel) ?? 0,
+                quality: try values.decodeIfPresent(Int.self, forKey: .quality) ?? 192000)
         case "exportCancel": self = .exportCancel
         case "collectionReset": self = .collectionReset
         case "collectionArea":
@@ -318,6 +325,7 @@ enum DesktopCommand: Decodable {
                 reference: try values.decodeIfPresent(PersonalCollectionReference.self, forKey: .reference),
                 enabled: try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? false)
         case "audit": self = .audit
+        case "auditExport": self = .auditExport(try values.decode(String.self, forKey: .path))
         case "auditCancel": self = .auditCancel
         case "auditSelect":
             self = .auditSelect(

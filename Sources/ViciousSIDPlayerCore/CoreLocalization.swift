@@ -6,7 +6,11 @@ public enum CoreLocalization {
     // Die erste Sprache entscheidet für den gesamten Prozess. Die übliche
     // Bundle-Aushandlung würde bei Französisch vor Deutsch Deutsch wählen.
     private static let preferences: [String] = {
-        #if os(Linux)
+        #if os(Windows)
+            let languages =
+                ProcessInfo.processInfo.environment["VICIOUS_SID_LANGUAGE"].map { [$0] }
+                ?? Locale.preferredLanguages
+        #elseif os(Linux)
             let languages = linuxLanguagePreferences(environment: ProcessInfo.processInfo.environment)
         #else
             let languages = Locale.preferredLanguages
@@ -39,7 +43,7 @@ public enum CoreLocalization {
         // SwiftPM erzeugte Zugriff würde den absoluten Build-Pfad einbetten.
         let name = "ViciousSIDPlayer_ViciousSIDPlayerCore"
         let executableDirectory = Bundle.main.executableURL?.deletingLastPathComponent()
-        #if os(Linux)
+        #if os(Linux) || os(Windows)
             let candidates = [
                 executableDirectory?.appendingPathComponent("\(name).resources"),
                 executableDirectory?.deletingLastPathComponent()

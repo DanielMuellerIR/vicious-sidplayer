@@ -8,12 +8,43 @@ final class DesktopAudio {
     private(set) var sid: SidFileData?
     private(set) var processor: ViciousProcessor?
     private var sink: PCMSink?
+    // Seek und Loop erzeugen vollständige Emulatorzustände. Ihre Taktrate
+    // muss bis zum nächsten Stopp mit der des Ausgabegeräts übereinstimmen.
+    private var outputFormat: PCMFormat?
+    private func playbackFormat() -> PCMFormat {
+        if let outputFormat { return outputFormat }
+        let format = PCMSinkFactory.preferredFormat()
+        outputFormat = format
+        return format
+    }
     private let makeSink: (PCMFormat) -> PCMSink
-    init(makeSink: @escaping (PCMFormat) -> PCMSink = PCMSinkFactory.makeDefault) {
-        self.makeSink = makeSink
+    init(makeSink: ((PCMFormat) -> PCMSink)? = nil) {
+        #if os(Windows)
+            self.makeSink = makeSink ?? { WASAPIPCMSink(format: $0, pauseOnDeviceChange: true) }
+        #else
+            self.makeSink = makeSink ?? PCMSinkFactory.makeDefault
+        #endif
+    }
+    var emptyBufferCount: UInt32? {
+        #if os(Windows)
+            (sink as? WASAPIPCMSink)?.emptyBufferCount
+        #else
+            nil
+        #endif
     }
     private let visuals = RealtimeVisualsBuffer()
-    private(set) var state = "Stopped"
+    private var requestedState = "Stopped"
+    private(set) var state: String {
+        get {
+            #if os(Windows)
+                if requestedState == "Playing", (sink as? WASAPIPCMSink)?.isPaused == true {
+                    return "Paused"
+                }
+            #endif
+            return requestedState
+        }
+        set { requestedState = newValue }
+    }
     private(set) var subtune = 0
     private(set) var pendingPosition = 0.0
     private(set) var isSeeking = false
@@ -23,6 +54,7 @@ final class DesktopAudio {
     private var preparedLoop: ViciousProcessor.PreparedLoop?
     private var loopGeneration = 0
     private(set) var isPreparingLoop = false
+    var onLoopPreparationStarted: (() -> Void)?
     var onFailure: ((String) -> Void)?
     var volume = 1.0 { didSet { processor?.setVolume(vol: pow(volume, 2)) } }
     var model: Int? { didSet { processor?.setModelOverride(model.map(Double.init)) } }
@@ -56,7 +88,7 @@ final class DesktopAudio {
             return
         }
         guard state != "Playing" else { return }
-        let format = PCMSinkFactory.preferredFormat()
+        let format = playbackFormat()
         let processor: ViciousProcessor
         if let prepared = self.processor {
             processor = prepared
@@ -87,7 +119,9 @@ final class DesktopAudio {
             let reason = await Task.detached { sink.waitUntilFinished() }.value
             guard let self, self.generation == ticket else { return }
             if case .failed(let detail) = reason {
+                let position = self.elapsed
                 self.stop()
+                self.pendingPosition = position
                 self.onFailure?(detail)
             }
         }
@@ -106,6 +140,7 @@ final class DesktopAudio {
         loop.setEnabled(false)
         sink?.stop()
         sink = nil
+        outputFormat = nil
         processor = nil
         state = "Stopped"
         pendingPosition = 0
@@ -158,8 +193,9 @@ final class DesktopAudio {
         let model = model
         let muted = mix.effectiveMuted(activeChips: chips)
         let filter = filterEnabled
+        let sampleRate = playbackFormat().sampleRate
         let worker = Task.detached(priority: .userInitiated) {
-            let processor = ViciousProcessor(sampleRate: 44100, clockMode: clock)
+            let processor = ViciousProcessor(sampleRate: sampleRate, clockMode: clock)
             _ = processor.loadSID(sidFile: sid)
             processor.initSubtune(sub: sub)
             processor.setModelOverride(model.map(Double.init))
@@ -212,14 +248,16 @@ final class DesktopAudio {
         let model = model
         let muted = mix.effectiveMuted(activeChips: chips)
         let filter = filterEnabled
+        let sampleRate = playbackFormat().sampleRate
         isPreparingLoop = true
         let worker = Task.detached(priority: .userInitiated) {
             try ViciousProcessor.prepareLoop(
-                sid: sid, subtune: sub, sampleRate: 44100, range: range, model: model,
+                sid: sid, subtune: sub, sampleRate: sampleRate, range: range, model: model,
                 muted: muted, filterEnabled: filter, clockMode: clock,
                 cancellationCheck: { try Task.checkCancellation() })
         }
         loopWorker = worker
+        onLoopPreparationStarted?()
         defer {
             if loopTicket == loopGeneration {
                 isPreparingLoop = false

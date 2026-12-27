@@ -32,10 +32,14 @@ def wait(condition, title, seconds=120):
         QTest.qWait(30)
         if condition():
             return
-    raise AssertionError(title)
+    raise AssertionError((title, window.sidebar.total, window.state.get("indexed"), errors))
 
 
 def rss(pid):
+    if os.name == "nt":
+        from metrics import usage
+
+        return round(usage(pid)["mib"] * 1024)
     return int(
         next(
             line.split()[1]
@@ -53,7 +57,11 @@ with tempfile.TemporaryDirectory(prefix="vicious-large-library-") as directory:
     for index in range(50001):
         destination = root / f"Folder{index // 500:03}" / f"Track{index:05}.sid"
         destination.parent.mkdir(exist_ok=True)
-        os.link(original, destination)
+        # NTFS erlaubt höchstens 1024 Hardlinks je Datei.
+        if os.name == "nt" and index % 500 == 0:
+            seed = temporary / f"Seed{index}"
+            seed.write_bytes(original.read_bytes())
+        os.link(seed if os.name == "nt" else original, destination)
     documents = root / "DOCUMENTS"
     documents.mkdir()
     (documents / "Songlengths.md5").write_text(
@@ -85,6 +93,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-large-library-") as directory:
             "Suche im großen Index",
             10,
         )
+        assert window.sidebar.rows[0]["title"] == "Large library reference"
         window.send("select", index=window.sidebar.rows[0]["index"])
         wait(
             lambda: window.state.get("filename") == "Track49999",

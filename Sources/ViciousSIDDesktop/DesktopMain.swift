@@ -3,9 +3,8 @@ import ViciousSIDPlayerCore
 
 // Lokale, vererbte stdin/stdout-Pipe: kein Listener, kein HTTP-Dienst und keine
 // von Webseiten erreichbare Dateischnittstelle. Jede Zeile ist ein JSON-Objekt.
-@main
-struct DesktopMain {
-    static func main() async {
+public enum DesktopMain {
+    @MainActor public static func run() async {
         let args = CommandLine.arguments
         func argument(_ key: String) -> String? {
             args.firstIndex(of: key).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
@@ -204,7 +203,7 @@ final class DesktopEngine {
                 await self.tick()
             }
         }
-        emit(.ready(settings: settings, root: root.path))
+        emit(.ready(settings: settings, root: root.path, profileReadable: settingsWritable))
     }
     @discardableResult
     func emit(_ event: DesktopEvent) -> Bool {

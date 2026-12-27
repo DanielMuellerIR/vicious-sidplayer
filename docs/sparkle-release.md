@@ -33,17 +33,20 @@ Einchecken des Workflows veröffentlicht keinen Feed.
 2. `./release.sh` baut und notarisiert App und DMG. Sparkles Helfer werden von
    innen nach außen mit derselben Developer-ID wie die App signiert. Das Framework
    und seine Lizenz gehören ins App-Bundle; seine Versions-Symlinks bleiben erhalten.
-3. Nach den Veröffentlichungsprüfungen einen Release-Entwurf am geprüften
-   Versions-Tag vorbereiten. Vor dem Veröffentlichen das notarisierte DMG,
-   das Linux-x86_64-Archiv mit seinen Prüfsummendateien und die HTML-Datei
-   vollständig hochladen. Der Workflow benötigt genau ein DMG und ruft das
-   Linux-Archiv desselben Tags ab.
+3. Den geprüften Tag für den Release-Entwurf verwenden. Alle Pakete und ihre
+   Prüfsummendateien vor der Veröffentlichung hochladen. Für macOS genau ein
+   notarisiertes DMG bereitstellen, für Linux das x86_64-Archiv und für Windows
+   das signierte x64-Setup. Ein Teilrelease kann einzelne Plattformen auslassen.
 4. `.github/workflows/publish-appcast.yml` erzeugt beim Ereignis `release: published`
    den signierten Appcast. Bei einem nachträglichen Asset-Upload oder einer
    Wiederholung einen neuen Workflow-Lauf mit dem entsprechenden Tag starten.
 
-Der Workflow akzeptiert nur das neueste stabile Release und den Quelltext seines
-Tags. Vor dem Signieren prüft er Gatekeeper, Notary-Tickets, Code-Identität,
+Der Workflow verwendet den Quelltext des geprüften Tags. Je Plattform zählt
+die höchste stabile Versionsnummer mit passendem Paket. Andere Kanäle behalten
+ihren signierten Stand. Der Workflow prüft die Auswahl unmittelbar vor dem Upload
+erneut. Bei Windows vergleicht er das Setup mit dem konfigurierten Herausgeber und
+übergibt dessen SHA-256-Prüfsumme an den Signierschritt. Auf macOS prüft er vor
+dem Signieren Gatekeeper, Notary-Tickets, Code-Identität,
 Bundle-Version, Feed-URL und öffentlichen Schlüssel der App im DMG. Das Secret ist
 nur im Signierschritt verfügbar und wird dem Sparkle-Werkzeug über stdin gegeben.
 Anschließend prüft `scripts/verify-appcast.swift` Feed- und Archivsignatur unabhängig

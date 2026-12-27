@@ -213,6 +213,19 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
             dialog.show()
             QTest.qWait(180)
             app.processEvents()
+            if cls is ExportDialog:
+                window.show_export()
+                assert [d for d in window.dialogs if isinstance(d, ExportDialog)] == [dialog]
+                wait(lambda: dialog.items.isEnabled() and dialog.items.count(), "Exportvorschau")
+                export = window.state["export"]
+                common = set.intersection(*(set(item["activeChips"]) for item in export["items"]))
+                for chip in range(3):
+                    assert dialog.mix.model().item(2 + chip * 3).isEnabled() == (chip in common)
+                if dialog.format.count() > 1:
+                    dialog.format.setCurrentIndex(1)
+                    assert not dialog.items.isEnabled()
+                    wait(lambda: dialog.items.isEnabled(), "Bestätigung des Exportformats")
+                    assert dialog.format.currentData() == window.state["export"]["format"]
             dialog.grab().save(str(evidence / f"linux-{name}.png"))
             dialog.close()
         window.toggle_mini()

@@ -19,7 +19,8 @@ public enum SidFileType {
     /// Exportierter Uniform Type Identifier aus der Info.plist der App-Bundles.
     public static let uti = "com.viben.sid-tune"
 
-    /// Menschenlesbare Bezeichnung (identisch zur `UTTypeDescription`).
+    /// Lokalisierte Bezeichnung für Core-Nutzer ohne registrierten Dateityp.
+    /// Die Systemdialoge lesen die Übersetzung aus `InfoPlist.strings` der Apps.
     public static let localizedDescription = CoreLocalization.string("SID-Musikstück für Commodore 64")
 
     /// Erkennt eine SID-Datei am Namen. Bewusst nur ueber die Endung und

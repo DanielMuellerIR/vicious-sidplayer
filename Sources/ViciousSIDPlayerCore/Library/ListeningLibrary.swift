@@ -56,12 +56,13 @@ public struct SavedListeningList: Codable, Equatable, Identifiable, Sendable {
     // Beim Speichern bleibt der Standardname unabhängig von der Anzeigesprache.
     static let defaultSubtuneFavoritesName = "Lieblings-Subtunes"
 
-    public var displayName: String {
+    fileprivate var usesDefaultFavoritesName: Bool {
         // Web- und native Exporte verwenden unterschiedliche Standardnamen.
-        if kind == .subtuneFavorites, name == Self.defaultSubtuneFavoritesName || name == "Favorite subtunes" {
-            return CoreLocalization.string(Self.defaultSubtuneFavoritesName)
-        }
-        return name
+        kind == .subtuneFavorites && (name == Self.defaultSubtuneFavoritesName || name == "Favorite subtunes")
+    }
+
+    public var displayName: String {
+        usesDefaultFavoritesName ? CoreLocalization.string(Self.defaultSubtuneFavoritesName) : name
     }
 
     public init(
@@ -130,6 +131,9 @@ public struct ListeningQueue: Codable, Equatable, Sendable {
     public let libraryID: String
     public var name: String
     public let kind: Kind
+    // Ältere Hörfolgen enthalten keine Herkunft. Ihre Namen bleiben unverändert,
+    // weil eine eigene Liste denselben Namen wie die Systemliste haben kann.
+    public private(set) var localizeName: Bool?
     public private(set) var items: [ListeningEntry]
     public private(set) var currentID: UUID?
     public private(set) var shuffled: Bool
@@ -142,7 +146,17 @@ public struct ListeningQueue: Codable, Equatable, Sendable {
         if kind == .library, name == Self.defaultLibraryName || name == "Library" {
             return CoreLocalization.string(Self.defaultLibraryName)
         }
+        if kind == .savedList, localizeName == true {
+            return CoreLocalization.string(SavedListeningList.defaultSubtuneFavoritesName)
+        }
         return name
+    }
+
+    public init(list: SavedListeningList, startingAt index: Int = 0, shuffled: Bool = false) {
+        self.init(
+            libraryID: list.libraryID, name: list.name, kind: .savedList,
+            entries: list.entries, startingAt: index, shuffled: shuffled)
+        if list.usesDefaultFavoritesName { localizeName = true }
     }
 
     public init(

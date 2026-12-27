@@ -1,5 +1,7 @@
 import Foundation
-#if canImport(Darwin)
+#if os(Windows)
+    import WinSDK
+#elseif canImport(Darwin)
     import Darwin
 #elseif canImport(Glibc)
     import Glibc
@@ -182,11 +184,19 @@ public struct PersonalCollectionTransaction: Sendable {
     /// auf das idempotente Setzen der Favoriten und den anschließenden Abschluss.
     public func recover(currentFavorites: Set<String>) throws -> PersonalCollectionRecovery {
         guard FileManager.default.fileExists(atPath: stagingURL.path) else { return .none }
+        try checkStagingDirectory()
         guard FileManager.default.fileExists(atPath: journalURL.path) else {
             // Ältere Versionen konnten vor dem owner-Schreiben einen leeren
             // Ordner hinterlassen. rmdir schützt inzwischen abgelegte Inhalte
             // und Symlinks, statt sie rekursiv zu entfernen.
-            if rmdir(stagingURL.path) == 0 { return .rolledBack }
+            #if os(Windows)
+                if AtomicFileInstall.nativePath(stagingURL).withCString(encodedAs: UTF16.self, { RemoveDirectoryW($0) })
+                {
+                    return .rolledBack
+                }
+            #else
+                if rmdir(stagingURL.path) == 0 { return .rolledBack }
+            #endif
             let owner = try Data(contentsOf: stagingURL.appendingPathComponent("owner"))
             guard owner == Data("vicioussid.personal-collection:1".utf8) else {
                 throw PersonalCollectionTransactionError.invalidJournal
@@ -242,13 +252,30 @@ public struct PersonalCollectionTransaction: Sendable {
             ".personal-collection-finished-" + UUID().uuidString, isDirectory: true)
         // Der Recovery-Pfad muss in einem Schritt verschwinden. Ab dann darf
         // ein Prozessabbruch nur noch entbehrliche Sicherungen hinterlassen.
-        guard rename(stagingURL.path, retired.path) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
+        #if os(Windows)
+            try AtomicFileInstall.publish(stagingURL, at: retired, replacingExisting: false)
+        #else
+            guard rename(stagingURL.path, retired.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        #endif
         try? FileManager.default.removeItem(at: retired)
     }
 
+    private func checkStagingDirectory() throws {
+        #if os(Windows)
+            // RemoveDirectoryW würde auch einen fremden Verzeichnisverweis löschen.
+            let flags = AtomicFileInstall.nativePath(stagingURL).withCString(encodedAs: UTF16.self) {
+                GetFileAttributesW($0)
+            }
+            guard flags != INVALID_FILE_ATTRIBUTES, flags & DWORD(FILE_ATTRIBUTE_REPARSE_POINT) == 0 else {
+                throw PersonalCollectionTransactionError.invalidJournal
+            }
+        #endif
+    }
+
     private func loadJournal() throws -> Journal {
+        try checkStagingDirectory()
         guard let bytes = try boundedRead(journalURL) else { throw PersonalCollectionTransactionError.invalidJournal }
         let journal: Journal
         do { journal = try JSONDecoder().decode(Journal.self, from: bytes) } catch {

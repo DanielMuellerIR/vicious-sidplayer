@@ -1,5 +1,7 @@
 import Foundation
-#if canImport(Glibc)
+#if os(Windows)
+    import WinSDK
+#elseif canImport(Glibc)
     import Glibc
 #else
     import Darwin
@@ -67,6 +69,9 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
     private var state: State = .idle
     private var finished = false
     private var worker: Thread?
+    #if os(Windows)
+        private var writingThread: HANDLE?
+    #endif
     /// Warum die Wiedergabe endete — wird genau einmal gesetzt (der erste Grund
     /// gewinnt) und von waitUntilFinished() zurueckgegeben.
     private var finishReason: PCMSinkFinishReason = .notStarted
@@ -115,7 +120,9 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
         // koennen. Das ist prozessweit und genau das, was jedes CLI-Werkzeug tut,
         // das nach stdout schreibt; es passiert erst hier und nicht schon beim
         // Erzeugen des Sinks, damit die GUI-App davon nie beruehrt wird.
-        signal(SIGPIPE, SIG_IGN)
+        #if !os(Windows)
+            signal(SIGPIPE, SIG_IGN)
+        #endif
 
         // Bewusst starke Referenz auf self: Der Thread haelt den Sink am Leben,
         // bis er fertig ist. Mit [weak self] koennte der Sink verschwinden und
@@ -159,6 +166,14 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
             finishReason = .stopped
         }
         state = .stopped
+        #if os(Windows)
+            // Eine volle synchrone Pipe wartet unbegrenzt. Der Worker kann gerade
+            // erst in WriteFile eintreten. Bis zu seiner Rückmeldung erneut wecken.
+            while let handle = writingThread {
+                _ = CancelSynchronousIo(handle)
+                _ = condition.wait(until: Date(timeIntervalSinceNow: 0.01))
+            }
+        #endif
         // Weckt sowohl einen pausierten Pump-Thread (der dann abbricht) als auch
         // alle Warter in waitUntilFinished().
         condition.broadcast()
@@ -256,7 +271,15 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
     private func writePCM(_ pcm: [Int16], sampleCount: Int) -> PCMSinkFinishReason? {
         return pcm.withUnsafeBytes { raw -> PCMSinkFinishReason? in
             guard let base = raw.baseAddress else { return nil }
-            let descriptor = output.fileDescriptor
+            #if os(Windows)
+                let handle = output._handle
+                guard let thread = OpenThread(DWORD(THREAD_TERMINATE), false, GetCurrentThreadId()) else {
+                    return .failed("OpenThread (Win32 \(GetLastError()))")
+                }
+                defer { CloseHandle(thread) }
+            #else
+                let descriptor = output.fileDescriptor
+            #endif
             var offset = 0
             let byteCount = sampleCount * MemoryLayout<Int16>.size
             while offset < byteCount {
@@ -264,17 +287,43 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
                 let stopped = state == .stopped
                 condition.unlock()
                 if stopped { return .stopped }
-                var pollFD = pollfd(fd: descriptor, events: Int16(POLLOUT), revents: 0)
-                let ready = poll(&pollFD, 1, 50)
-                if ready == 0 || (ready < 0 && errno == EINTR) { continue }
-                if ready < 0 { return .failed(String(cString: strerror(errno))) }
-                // <= POSIX-Mindestwert von PIPE_BUF: Nach POLLOUT passt der
-                // ganze atomare Block. Eine volle Pipe blockiert so nie Stop.
-                let count = write(descriptor, base.advanced(by: offset), min(512, byteCount - offset))
-                if count < 0 {
-                    if errno == EINTR || errno == EAGAIN { continue }
-                    return errno == EPIPE ? .outputClosed : .failed(String(cString: strerror(errno)))
-                }
+                #if os(Windows)
+                    // Die Windows-Textausgabe würde Zeilenenden in PCM-Daten verändern.
+                    var written: DWORD = 0
+                    condition.lock()
+                    guard state != .stopped else {
+                        condition.unlock()
+                        return .stopped
+                    }
+                    writingThread = thread
+                    condition.unlock()
+                    let success = WriteFile(handle, base.advanced(by: offset), DWORD(byteCount - offset), &written, nil)
+                    let code = GetLastError()
+                    condition.lock()
+                    writingThread = nil
+                    condition.broadcast()
+                    condition.unlock()
+                    guard success else {
+                        switch code {
+                        case DWORD(ERROR_BROKEN_PIPE), DWORD(ERROR_NO_DATA), DWORD(ERROR_PIPE_NOT_CONNECTED):
+                            return .outputClosed
+                        default: return .failed("WriteFile (Win32 \(code))")
+                        }
+                    }
+                    let count = Int(written)
+                #else
+                    var pollFD = pollfd(fd: descriptor, events: Int16(POLLOUT), revents: 0)
+                    let ready = poll(&pollFD, 1, 50)
+                    if ready == 0 || (ready < 0 && errno == EINTR) { continue }
+                    if ready < 0 { return .failed(String(cString: strerror(errno))) }
+                    // <= POSIX-Mindestwert von PIPE_BUF: Nach POLLOUT passt der
+                    // ganze atomare Block. Eine volle Pipe blockiert so nie Stop.
+                    let count = write(descriptor, base.advanced(by: offset), min(512, byteCount - offset))
+                    if count < 0 {
+                        if errno == EINTR || errno == EAGAIN { continue }
+                        return errno == EPIPE ? .outputClosed : .failed(String(cString: strerror(errno)))
+                    }
+                #endif
                 if count == 0 { return .failed(CoreLocalization.string("Die Ausgabe nimmt keine Daten an.")) }
                 offset += count
             }

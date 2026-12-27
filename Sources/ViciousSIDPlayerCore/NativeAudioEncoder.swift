@@ -10,7 +10,12 @@ enum NativeAudioEncoder {
         quality: AACExportQuality, channels: Int, frames: Int,
         progress: @Sendable (Int) -> Void
     ) throws {
-        #if canImport(AudioToolbox) && canImport(AVFoundation)
+        #if os(Windows)
+            try WindowsAudioEncoder.encode(
+                pcm: pcm, to: destination, format: format,
+                quality: quality, channels: channels, frames: frames)
+            progress(frames)
+        #elseif canImport(AudioToolbox) && canImport(AVFoundation)
             guard format != .wav, format.isAvailable else {
                 throw AudioExportError.encoderUnavailable(format.displayName)
             }
@@ -115,7 +120,11 @@ enum NativeAudioEncoder {
             try FLACMetadataWriter.write(metadata.flacComments, source: source, to: destination)
             try FLACMetadataWriter.validate(destination, channels: channels, frames: frames)
         } else {
-            #if canImport(AudioToolbox) && canImport(AVFoundation)
+            #if os(Windows)
+                try WindowsAudioEncoder.tagAAC(
+                    metadata, source: source, to: destination,
+                    channels: channels, frames: frames)
+            #elseif canImport(AudioToolbox) && canImport(AVFoundation)
                 try await writeM4AMetadata(
                     metadata, source: source, to: destination, channels: channels, frames: frames)
             #else

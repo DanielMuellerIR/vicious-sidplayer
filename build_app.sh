@@ -26,6 +26,12 @@ cp "$binary_directory/ViciousSIDPlayerApp" "$MACOS_DIR/"
 CORE_RESOURCES="$binary_directory/ViciousSIDPlayer_ViciousSIDPlayerCore.bundle"
 ditto "$CORE_RESOURCES" "$RESOURCES_DIR/${CORE_RESOURCES##*/}"
 
+# Beide Apps verwenden denselben Schlüssel für den Dokumenttyp und die UTI.
+for language in de en; do
+    mkdir -p "$RESOURCES_DIR/$language.lproj"
+    cp "ios/ViciousSIDPlayer/$language.lproj/InfoPlist.strings" "$RESOURCES_DIR/$language.lproj/"
+done
+
 echo "=== Embedding Sparkle ==="
 SPARKLE_SOURCE="$(find .build/artifacts/sparkle -type d -name Sparkle.framework -print -quit)"
 SPARKLE_LICENSE="$(find .build/artifacts/sparkle -type f -name LICENSE -print -quit)"

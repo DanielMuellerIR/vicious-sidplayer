@@ -366,7 +366,7 @@ public final class PersonalCollectionController: ObservableObject {
         let current = generation
         do {
             let document = try await Self.prepare {
-                #if !os(Linux)
+                #if canImport(Darwin)
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                 #endif

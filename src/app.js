@@ -142,6 +142,7 @@ fileInput.addEventListener('change', importPickedFiles);
 folderInput.addEventListener('change', importPickedFiles);
 
 let fileSelectionRevision = 0;
+let fileImportQueue = Promise.resolve();
 let pendingFileAutoplay = null;
 function beginFileSelection() {
   dropWarning.hidden = true;
@@ -151,6 +152,8 @@ function beginFileSelection() {
     player.stop();
     setPlayingUI(false);
   }
+  // Prüfungen und Sammlungsimporte warten nur auf die aktuelle Auswahl.
+  fileImportQueue = Promise.resolve();
   return ++fileSelectionRevision;
 }
 
@@ -311,10 +314,16 @@ async function handleDroppedFiles(e) {
   e.preventDefault();
   dragDepth = 0;
   playerEl.classList.remove('drag-over');
+  const transfer = e.dataTransfer;
+  if (
+    !transfer?.files?.length &&
+    !Array.from(transfer?.items || []).some((item) => item.kind === 'file')
+  )
+    return;
   player.resumeContext();
   const revision = beginFileSelection();
 
-  const { files, unreadable } = await collectDroppedFiles(e.dataTransfer);
+  const { files, unreadable } = await collectDroppedFiles(transfer);
   if (revision !== fileSelectionRevision) return;
   const sids = files.filter((f) => f.name.toLowerCase().endsWith('.sid'));
   if (unreadable.length) {
@@ -447,9 +456,8 @@ async function walkEntry(entry, result) {
 }
 
 // ─── Playlist & Loading Controller ──────────────────────────────────────────
-let fileImportQueue = Promise.resolve();
 function addUserFiles(files, playFirst, revision = fileSelectionRevision) {
-  const pending = fileImportQueue.then(() => importUserFiles(files, revision));
+  const pending = importUserFiles(files, revision);
   fileImportQueue = pending.catch(() => {});
   // Das Audio-Worklet kann noch laden, während die nächste Auswahl importiert wird.
   return pending.then((index) => {
@@ -462,12 +470,6 @@ async function importUserFiles(files, revision) {
   if (collectionView.webCollectionBusy || revision !== fileSelectionRevision) return;
   const sids = files.filter((f) => f.name.toLowerCase().endsWith('.sid'));
   if (!sids.length) return;
-  const relinking = pendingWebRestore || libraryView.missingWebFileCount() > 0;
-  const catalog = webListeningStore.document.catalog;
-  const catalogByID = new Map(catalog.map((t) => [t.id, t]));
-  const loaded = new Map(trackList.map((t, index) => [t.id, index]));
-  const libraryIDs = new Set(webListeningStore.document.libraryIDs);
-  let firstAddedIdx = -1;
   const imported = [];
   // Auch Lesefehler erst übernehmen, wenn diese Auswahl nach dem Lesen noch aktuell ist.
   const importIssues = new Map(auditView.webAuditImportIssues.map((issue) => [issue.id, issue]));
@@ -514,7 +516,15 @@ async function importUserFiles(files, revision) {
     }
     if (revision !== fileSelectionRevision) return;
   }
-  if (collectionView.webCollectionBusy) return;
+  // Nur die aktuelle Auswahl darf den Bestand ändern. Bis zur Übernahme
+  // aller Titel gibt es ab hier keinen weiteren asynchronen Dateizugriff.
+  if (collectionView.webCollectionBusy || revision !== fileSelectionRevision) return;
+  const relinking = pendingWebRestore || libraryView.missingWebFileCount() > 0;
+  const catalog = webListeningStore.document.catalog;
+  const catalogByID = new Map(catalog.map((t) => [t.id, t]));
+  const loaded = new Map(trackList.map((t, index) => [t.id, index]));
+  const libraryIDs = new Set(webListeningStore.document.libraryIDs);
+  let firstAddedIdx = -1;
   auditView.webAuditImportIssues = [...importIssues.values()].slice(-200000);
   for (const { sourcePath, bytes, fingerprint, md5 } of imported) {
     try {
@@ -1002,6 +1012,7 @@ requestAnimationFrame(draw);
 
 Object.assign(exports, {
   $,
+  beginFileSelection,
   bindWebPlayerCallbacks,
   currentWebDuration,
   fmtTime,

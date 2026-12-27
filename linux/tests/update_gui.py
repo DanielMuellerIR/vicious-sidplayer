@@ -14,6 +14,7 @@ from vicious_sid.bridge import Engine
 from vicious_sid.window import PlayerWindow
 from vicious_sid.dialogs import SettingsDialog
 from vicious_sid.localization import LANGUAGE
+from vicious_sid.update import WindowsUpdater
 from fixtures import write_sid
 
 parser = argparse.ArgumentParser()
@@ -80,7 +81,10 @@ with tempfile.TemporaryDirectory(prefix="vicious-update-gui-") as temporary:
         response.headers = {"Content-Length": "xyz"}
         opener = Mock()
         opener.open.return_value = response
-        with patch("vicious_sid.update.urllib.request.build_opener", return_value=opener):
+        with (
+            patch("vicious_sid.update.urllib.request.build_opener", return_value=opener),
+            patch.object(WindowsUpdater, "installation", return_value=root),
+        ):
             action.trigger()
             dialog = window.updates.dialog
             wait(lambda: not dialog.busy, "Updateprüfung mit ungültigem Content-Length")

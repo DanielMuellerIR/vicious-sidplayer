@@ -149,7 +149,9 @@ public enum RemoteCommand: Equatable, Sendable {
         guard !trimmed.isEmpty else { return nil }
         guard !trimmed.hasPrefix("/"), !trimmed.hasPrefix("~"), !trimmed.contains("\\") else { return nil }
         let parts = trimmed.split(separator: "/", omittingEmptySubsequences: false)
-        guard !parts.contains(""), !parts.contains("..") else { return nil }
+        guard !trimmed.contains(":"), !trimmed.contains("\0"), !parts.contains(""), !parts.contains("."),
+            !parts.contains("..")
+        else { return nil }
         // Nur SID-Dateien: Der Player kann ohnehin nichts anderes, und so wird
         // aus dem Schema kein Weg, beliebige Dateien anzufassen.
         guard SidFileType.matches(URL(fileURLWithPath: trimmed)) else { return nil }

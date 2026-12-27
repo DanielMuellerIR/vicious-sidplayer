@@ -53,6 +53,10 @@ def wait(condition, title, seconds=10):
 
 
 def child_cpu(pid):
+    if os.name == "nt":
+        from metrics import usage
+
+        return usage(pid)["cpu"]
     fields = Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1].split()
     return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
 
@@ -203,7 +207,15 @@ with tempfile.TemporaryDirectory(prefix="vicious-scope-") as directory:
         empty.mkdir()
         protocol = subprocess.run(
             [
-                str(args.app / "bin/vicious-sid-desktop-engine"),
+                str(
+                    args.app
+                    / "bin"
+                    / (
+                        "vicious-sid-desktop-engine.exe"
+                        if os.name == "nt"
+                        else "vicious-sid-desktop-engine"
+                    )
+                ),
                 "--support-dir",
                 str(temporary / "Protocol"),
                 "--root",
@@ -223,7 +235,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-scope-") as directory:
         assert len(states) == 2 and "chips" not in states[0] and "chips" in states[1]
         result["result"] = "passed"
         result["limits"] = (
-            "Xvfb: Zeichentakt und CPU, keine Monitor-/Compositor-Abnahme. CPU in Prozent eines Kerns."
+            "Zeichentakt und CPU, keine Monitor-/Compositor-Abnahme. CPU in Prozent eines Kerns."
         )
         (args.evidence / "scope-result.json").write_text(json.dumps(result, indent=2))
         print(json.dumps(result))

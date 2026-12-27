@@ -32,6 +32,29 @@ final class ListeningLibraryTests: XCTestCase {
         XCTAssertEqual(regular.displayName, "Lieblings-Subtunes")
     }
 
+    func testSavedQueueOnlyLocalizesSystemNamesAfterReload() throws {
+        func reload(_ queue: ListeningQueue) throws -> ListeningQueue {
+            try JSONDecoder().decode(ListeningQueue.self, from: JSONEncoder().encode(queue))
+        }
+
+        let german = CoreLocalization.languageCode == "de"
+        let foreignName = german ? "Favorite subtunes" : "Lieblings-Subtunes"
+        let favorites = SavedListeningList(
+            libraryID: "root", name: foreignName, entries: entries(2), kind: .subtuneFavorites)
+        let queue = try reload(ListeningQueue(list: favorites, startingAt: 1))
+        XCTAssertEqual(queue.displayName, german ? "Lieblings-Subtunes" : "Favorite subtunes")
+        XCTAssertEqual(queue.name, foreignName)
+        XCTAssertEqual(queue.current, favorites.entries[1])
+
+        let regular = SavedListeningList(libraryID: "root", name: foreignName)
+        XCTAssertEqual(try reload(ListeningQueue(list: regular)).displayName, foreignName)
+        var renamed = favorites
+        renamed.name = "My favorites"
+        XCTAssertEqual(try reload(ListeningQueue(list: renamed)).displayName, renamed.name)
+        let legacy = ListeningQueue(libraryID: "root", name: foreignName, kind: .savedList, entries: [])
+        XCTAssertEqual(try reload(legacy).displayName, foreignName)
+    }
+
     func testSelectionsUsePathsFavoritesAndExactFolderBoundaries() {
         let root = URL(fileURLWithPath: "/music")
         var playlist = Playlist()

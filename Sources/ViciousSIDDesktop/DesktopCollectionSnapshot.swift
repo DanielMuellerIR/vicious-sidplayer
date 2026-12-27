@@ -9,6 +9,7 @@ struct DesktopCollectionSnapshot: Equatable {
     let completion: String
     let areas: Set<PersonalCollectionArea>
     let auditing: Bool
+    let hasReport: Bool
     let skipped: Int
     let summary: String
     let conflicts: [PersonalCollectionConflict]
@@ -26,6 +27,7 @@ struct DesktopCollectionSnapshot: Equatable {
         completion = controller.completion ?? exportNotice ?? ""
         areas = controller.areas
         auditing = controller.isAuditing
+        hasReport = controller.auditReport != nil
         skipped = preview?.skippedPathEntries ?? 0
         if let preview {
             summary =
@@ -36,6 +38,11 @@ struct DesktopCollectionSnapshot: Equatable {
             summary = CoreLocalization.format(
                 "Sammlung wird geprüft … %@/%@", controller.auditProgress,
                 controller.auditTotal)
+        } else if let audit = controller.auditReport {
+            let counts = CoreLocalization.format(
+                "%@ Dateien geprüft, %@ lesbare SID-Titel, %@ Hinweise",
+                audit.fileCount, audit.validCount, audit.issues.count)
+            summary = counts + (audit.inventoryWarning.map { " · " + $0 } ?? "")
         } else {
             summary = ""
         }
@@ -49,7 +56,8 @@ struct DesktopCollectionSnapshot: Equatable {
     var event: DesktopState.Collection {
         let repairIssues: [DesktopState.Collection.Issue] = repairs.map {
             .init(
-                kind: "repair", id: $0.id, detail: $0.detail + " · " + $0.paths.joined(separator: ", "),
+                kind: "repair", id: $0.id, category: $0.kind.title,
+                detail: $0.detail + " · " + $0.paths.joined(separator: ", "),
                 checkable: $0.canRepair, selected: selectedRepairs.contains($0.id))
         }
         let pathIssues: [DesktopState.Collection.Issue] = unresolved.map { item in
@@ -66,6 +74,7 @@ struct DesktopCollectionSnapshot: Equatable {
         return .init(
             canApply: canApply, busy: busy, error: error, completion: completion,
             canRepair: !selectedRepairs.isEmpty && !busy, areas: areas.map(\.rawValue).sorted(), auditing: auditing,
+            hasReport: hasReport,
             skipped: skipped, summary: summary,
             conflicts: conflicts.map {
                 .init(

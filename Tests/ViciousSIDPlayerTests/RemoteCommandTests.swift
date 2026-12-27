@@ -95,6 +95,11 @@ final class RemoteCommandTests: XCTestCase {
         XCTAssertNil(parse("vicioussid://track"))
     }
 
+    func testTrackRejectsWindowsDriveAndAlternateStream() {
+        XCTAssertNil(parse("vicioussid://track?path=C%3A/Folder/Tune.sid"))
+        XCTAssertNil(parse("vicioussid://track?path=folder/tune.sid%3Aother.sid"))
+    }
+
     func testTrackRejectsAnythingThatIsNotASIDFile() {
         XCTAssertNil(parse("vicioussid://track?path=Dokumente/steuer.pdf"))
         XCTAssertNil(parse("vicioussid://track?path=Ordner/"))

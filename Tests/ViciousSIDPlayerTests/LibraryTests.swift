@@ -48,9 +48,13 @@ final class LibraryTests: XCTestCase {
     /// das ist der Fall im Linux-CI: der Job laeuft im Container `swift:6.0`
     /// ohne `sudo`, also als UID 0 (Review-Fund 2026-08-07).
     private func skipIfRootIgnoresFilePermissions() throws {
-        try XCTSkipIf(
-            geteuid() == 0,
-            "Laeuft als root: Dateirechte greifen nicht, die Voraussetzung dieses Tests fehlt.")
+        #if os(Windows)
+            throw XCTSkip("Dieses Szenario setzt POSIX-Modusbits voraus. Windows benutzt ACLs.")
+        #else
+            try XCTSkipIf(
+                geteuid() == 0,
+                "Laeuft als root: Dateirechte greifen nicht, die Voraussetzung dieses Tests fehlt.")
+        #endif
     }
 
     // MARK: - Synthetische Fixtures
@@ -381,7 +385,8 @@ final class LibraryTests: XCTestCase {
         XCTAssertTrue(report.skipped.isEmpty)
         XCTAssertTrue(report.failed.isEmpty)
         XCTAssertEqual(try Data(contentsOf: outside), data)
-        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: link.path), outside.path)
+        let actualTarget = try fm.destinationOfSymbolicLink(atPath: link.path)
+        XCTAssertEqual(URL(fileURLWithPath: actualTarget).standardizedFileURL, outside.standardizedFileURL)
         XCTAssertEqual(library.entries.map(\.relativePath), ["tune-3.sid", "tune.sid"])
     }
 

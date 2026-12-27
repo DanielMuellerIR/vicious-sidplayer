@@ -2,6 +2,25 @@ import XCTest
 @testable import ViciousSIDPlayerCore
 
 final class PersonalCollectionTransactionTests: XCTestCase {
+    #if os(Windows)
+        func testRecoveryLeavesForeignJunctionIntact() throws {
+            let item = try fixture()
+            defer { try? FileManager.default.removeItem(at: item.root) }
+            let target = item.root.appendingPathComponent("empty")
+            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+            let junction = item.transaction.stagingURL
+            let command = Process()
+            command.executableURL = URL(fileURLWithPath: try XCTUnwrap(ProcessInfo.processInfo.environment["ComSpec"]))
+            command.currentDirectoryURL = item.root
+            command.arguments = ["/d", "/c", "mklink", "/J", junction.lastPathComponent, target.lastPathComponent]
+            try command.run()
+            command.waitUntilExit()
+            XCTAssertEqual(command.terminationStatus, 0)
+            XCTAssertThrowsError(try item.transaction.recover(currentFavorites: []))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: junction.path))
+        }
+    #endif
+
     private struct Fixture {
         let root: URL
         let changes: [PersonalCollectionFileChange]

@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-sys.path.insert(0, str(Path(__file__).parents[1]))
+sys.path.insert(0, str(Path(__file__).parents[2] / "desktop"))
 from vicious_sid.update import Updater, UpdateError, REPOSITORY
 
 

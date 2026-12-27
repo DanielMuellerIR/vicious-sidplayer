@@ -7,10 +7,11 @@ from string import Formatter
 import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 
-LINUX = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(LINUX))
-from vicious_sid.localization import ENGLISH, select_language  # noqa: E402
+DESKTOP = Path(__file__).resolve().parents[2] / "desktop"
+sys.path.insert(0, str(DESKTOP))
+from vicious_sid.localization import ENGLISH, queue_display_name, select_language  # noqa: E402
 
 
 class LocalizationTests(unittest.TestCase):
@@ -48,13 +49,30 @@ print(tr("Noch {time}", time="0:15"))
             with self.subTest(locale=locale, language=language):
                 result = subprocess.run(
                     [sys.executable, "-B", "-c", program],
-                    cwd=LINUX,
+                    cwd=DESKTOP,
                     env={"LANG": locale, "LANGUAGE": language, "PYTHONUTF8": "1"},
                     text=True,
                     capture_output=True,
                     check=True,
                 )
                 self.assertEqual(result.stdout, expected)
+
+    def test_only_system_queue_names_follow_the_language(self):
+        for language, stored, expected in [
+            ("de", "Favorite subtunes", "Lieblings-Subtunes"),
+            ("en", "Lieblings-Subtunes", "Favorite Subtunes"),
+        ]:
+            with (
+                self.subTest(language=language),
+                patch("vicious_sid.localization.LANGUAGE", language),
+            ):
+                queue = {"kind": "savedList", "name": stored}
+                self.assertEqual(queue_display_name(queue), stored)
+                self.assertEqual(queue_display_name({**queue, "localizeName": True}), expected)
+                library = {"kind": "library", "name": "Library"}
+                self.assertEqual(
+                    queue_display_name(library), "Bibliothek" if language == "de" else "Library"
+                )
 
     def test_catalog_matches_call_sites_and_keeps_placeholders(self):
         def choices(node):
@@ -64,7 +82,7 @@ print(tr("Noch {time}", time="0:15"))
             return {node.value}
 
         used = set()
-        for path in (LINUX / "vicious_sid").glob("*.py"):
+        for path in (DESKTOP / "vicious_sid").glob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if (
                     isinstance(node, ast.Call)

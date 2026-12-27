@@ -1,6 +1,7 @@
 # Linux desktop application
 
-The desktop player uses Qt Widgets for its interface and the existing Swift
+The Linux and Windows players share the Qt Widgets interface in
+`desktop/vicious_sid/`. The Linux player uses the existing Swift
 core for parsing, emulation, ALSA audio, library indexing, metadata search,
 listening lists, history, playback completion, A/B loops and WAV export.
 It runs without a browser or a local web server. The command-line player

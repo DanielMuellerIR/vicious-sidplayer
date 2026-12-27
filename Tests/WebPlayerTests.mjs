@@ -1073,26 +1073,70 @@ test('a picker cancels pending drop autoplay while an audit is saving history', 
   assert.equal(countPlays(), 1);
 });
 
-test('a superseded drop abandons files and diagnostics while reading file contents', async () => {
-  const page = await ui();
-  page.release();
-  const result = await page.run(`(async () => {
-    trackList = []; currentIdx = -1;
-    const drop = (files) => handleDroppedFiles({preventDefault() {}, dataTransfer:{files}});
+async function startDelayedDrop(page, { includeDamaged = false } = {}) {
+  const pending = page.run(`
     let startReading, finishReading;
     const reading = new Promise(resolve => { startReading = resolve; });
     const contents = new Promise(resolve => { finishReading = resolve; });
+    const slow = {name:'Delayed.sid', arrayBuffer:() => { startReading(); return contents; }};
     const damaged = {name:'Damaged.sid', arrayBuffer:async () => new ArrayBuffer(0)};
-    const slow = {name:'Older.sid', arrayBuffer:() => { startReading(); return contents; }};
-    const older = drop([damaged, slow]);
-    await reading;
-    const newer = drop([{name:'Newer.sid', arrayBuffer:async () => valid.buffer}]);
-    finishReading(valid.buffer);
-    await Promise.all([older, newer]);
-    return JSON.stringify({loaded:trackList.map(track => track.sourcePath), issues:webAuditImportIssues});
-  })()`);
-  assert.deepEqual(JSON.parse(result), { loaded: ['Newer.sid'], issues: [] });
+    const files = ${includeDamaged} ? [damaged, slow] : [slow];
+    handleDroppedFiles({preventDefault() {}, dataTransfer:{files}})
+  `);
+  await page.run('reading');
+  return () => {
+    page.run('finishReading(valid.buffer)');
+    return pending;
+  };
+}
+
+test('clearing the library discards an unfinished import and its autoplay', async () => {
+  const page = await ui();
+  page.release();
+  seedSequenceFiles(page);
+  await page.run('loadTrack(0, false)');
+  const finish = await startDelayedDrop(page);
+  page.elements.get('clear-library').listeners.click();
+  await finish();
+  assert.deepEqual(Array.from(page.run('webListeningStore.document.libraryIDs')), []);
+  assert.equal(page.run('trackList.length'), 0);
+  assert.equal(page.run('webListeningStore.document.session'), null);
+  assert.equal(page.run('webListeningStore.document.queue'), null);
+  assert.equal(page.run('currentIdx'), -1);
+  assert.equal(page.run('player.playing'), false);
 });
+
+test('a text drop leaves an unfinished file import and its autoplay intact', async () => {
+  const page = await ui();
+  page.release();
+  page.run('trackList = []; currentIdx = -1');
+  const finish = await startDelayedDrop(page);
+  await page.run(`handleDroppedFiles({preventDefault() {}, dataTransfer:{
+    files:[], items:[{kind:'string', type:'text/uri-list'}]
+  }})`);
+  await finish();
+  assert.equal(page.run('trackList[currentIdx]?.sourcePath'), 'Delayed.sid');
+  assert.equal(page.run('player.playing'), true);
+});
+
+test(
+  'a superseded drop abandons files and diagnostics while reading file contents',
+  { timeout: 2000 },
+  async () => {
+    const page = await ui();
+    page.release();
+    page.run('trackList = []; currentIdx = -1');
+    const finish = await startDelayedDrop(page, { includeDamaged: true });
+    await page.run(`handleDroppedFiles({preventDefault() {}, dataTransfer:{
+      files:[{name:'Newer.sid', arrayBuffer:async () => valid.buffer}]
+    }})`);
+    assert.equal(page.run('trackList[currentIdx]?.sourcePath'), 'Newer.sid');
+    assert.equal(page.run('player.playing'), true);
+    await finish();
+    assert.deepEqual(Array.from(page.run('trackList.map(t => t.sourcePath)')), ['Newer.sid']);
+    assert.equal(page.run('webAuditImportIssues.length'), 0);
+  }
+);
 
 test('only the latest seek completion can resume the listening clock', async () => {
   const mock = audioMock(),

@@ -325,7 +325,14 @@ public enum AudioBatchExporter {
             if case .file(let url) = destination {
                 guard items.count == 1, url.isFileURL else { throw AudioExportError.invalidDestination }
             }
-            for item in items {
+            // Eine einzelne Stimme muss für den gesamten Stapel verfügbar sein,
+            // bevor die erste Datei geschrieben wird.
+            let mixes = try items.map { item in
+                try Task.checkCancellation()
+                return try options.mix.mutedChannels(
+                    activeChips: item.activeChips, fileName: item.sourceURL.lastPathComponent)
+            }
+            for (item, muted) in zip(items, mixes) {
                 try Task.checkCancellation()
                 let parsed = try AudioExportPlanner.readSource(at: item.sourceURL)
                 guard parsed.md5 == item.md5 else {
@@ -335,8 +342,6 @@ public enum AudioBatchExporter {
                     throw CocoaError(.fileWriteInvalidFileName)
                 }
                 let sid = parsed.sid
-                let muted = try options.mix.mutedChannels(
-                    activeChips: item.activeChips, fileName: item.sourceURL.lastPathComponent)
                 let completed = files.count
                 let output: URL
                 let mode: WavRenderer.DestinationMode

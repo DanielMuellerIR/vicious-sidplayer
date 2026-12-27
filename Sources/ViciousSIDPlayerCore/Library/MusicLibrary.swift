@@ -50,6 +50,16 @@ public struct MusicLibraryEntry: Codable, Hashable, Sendable, Identifiable {
         self.modificationDate = modificationDate
     }
 
+    /// Nach dem Lesen prüfen, ob der Scan noch zum gelesenen Inhalt passt.
+    func matchesFile(_ url: URL) throws -> Bool {
+        #if os(Windows)
+            return try matchesWindowsFile(url)
+        #else
+            let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            return values.fileSize == fileSize && values.contentModificationDate == modificationDate
+        #endif
+    }
+
     /// Die einzelnen Pfadbestandteile, z.B. ["Tel_Jeroen", "Cybernoid.sid"].
     public var pathComponents: [String] {
         relativePath.split(separator: "/").map(String.init)
@@ -418,108 +428,112 @@ public final class MusicLibrary: @unchecked Sendable {
         fileManager: FileManager = .default,
         excludedFolderNames: Set<String> = []
     ) throws -> FolderScanResult {
-        let keys: [URLResourceKey] = [
-            .isRegularFileKey, .isDirectoryKey,
-            .fileSizeKey, .contentModificationDateKey,
-        ]
-        let rootComponents = LibraryPath.normalizedComponents(root)
+        #if os(Windows)
+            return try scanWindows(root, excluded: excludedFolderNames)
+        #else
+            let keys: [URLResourceKey] = [
+                .isRegularFileKey, .isDirectoryKey,
+                .fileSizeKey, .contentModificationDateKey,
+            ]
+            let rootComponents = LibraryPath.normalizedComponents(root)
 
-        // Der Fehler-Block wird vom Enumerator synchron waehrend der Schleife
-        // gerufen. Er merkt sich den ERSTEN Fehler und laeuft weiter, damit ein
-        // Teilergebnis wirklich alle lesbaren Dateien enthaelt; ob daraus ein
-        // Fehlschlag wird, entscheidet der Aufrufer.
-        var traversalError: (path: String, message: String)?
-        /// Liegt dieser relative Pfad in einem ausgeschlossenen Ast?
-        func isExcluded(_ relative: String?) -> Bool {
-            guard !excludedFolderNames.isEmpty, let relative,
-                let top = relative.split(separator: "/").first
-            else { return false }
-            return excludedFolderNames.contains(String(top))
-        }
-        guard
-            let enumerator = fileManager.enumerator(
-                at: root,
-                includingPropertiesForKeys: keys,
-                options: [.skipsHiddenFiles],
-                errorHandler: { url, error in
-                    // Nur die Wurzel selbst liegt nicht UNTERHALB der Wurzel — so
-                    // erkennt man, ob der Fehler die Wurzel oder einen Ast betrifft.
-                    let relative = LibraryPath.relativePath(of: url, underRootComponents: rootComponents)
-                    let isRoot = relative == nil
-                    // Ein Fehler aus einem ausdruecklich AUSGESCHLOSSENEN Ast (auf
-                    // iOS `Documents/Inbox`) geht die Bibliothek nichts an; er darf
-                    // den ganzen Abgleich nicht scheitern lassen
-                    //
-                    if isExcluded(relative) { return true }
-                    let nsError = error as NSError
-                    let missing =
-                        nsError.domain == NSCocoaErrorDomain
-                        && nsError.code == NSFileReadNoSuchFileError
-                    if !(isRoot && missing), traversalError == nil {
-                        traversalError = (url.path, error.localizedDescription)
-                    }
-                    // WEITERLAUFEN statt abbrechen. Der Abbruch machte das
-                    // Ergebnis von der alphabetischen Reihenfolge abhaengig: Lag
-                    // der unlesbare Ast vorn, fehlten auch alle danach liegenden
-                    // lesbaren Dateien. Der strenge `scanFolder` wirft trotzdem —
-                    // er wertet `traversalError` aus.
-                    return true
-                }
-            )
-        else {
-            throw MusicLibraryError.scanFailed(
-                String(
-                    format: CoreLocalization.string("Der Ordner „%@“ konnte nicht geöffnet werden."),
-                    root.lastPathComponent))
-        }
-
-        var result: [MusicLibraryEntry] = []
-        var seen = 0
-
-        for case let url as URL in enumerator {
-            seen += 1
-            // Nicht bei jeder Datei den Task-Status abfragen — alle 256 Eintraege
-            // reicht voellig und kostet nichts.
-            if seen.isMultiple(of: 256) { try Task.checkCancellation() }
-
-            let values = try? url.resourceValues(forKeys: Set(keys))
-            let relativeOrNil = LibraryPath.relativePath(of: url, underRootComponents: rootComponents)
-            // Ausgeschlossene Aeste (auf iOS `Documents/Inbox`) gehoeren nicht in
-            // die Bibliothek. Der Vergleich laeuft ueber die ERSTE Komponente des
-            // relativen Pfades, damit ein gleichnamiger Unterordner tiefer im
-            // Baum davon unberuehrt bleibt.
-            //
-            // Der ausgeschlossene Ast wird jetzt beim VERZEICHNISEINTRAG
-            // uebersprungen. Vorher lief der Enumerator trotzdem hinein, und ein
-            // unlesbarer Unterordner darin liess den ganzen Abgleich scheitern
-            //
-            if isExcluded(relativeOrNil) {
-                if values?.isDirectory == true { enumerator.skipDescendants() }
-                continue
+            // Der Fehler-Block wird vom Enumerator synchron waehrend der Schleife
+            // gerufen. Er merkt sich den ERSTEN Fehler und laeuft weiter, damit ein
+            // Teilergebnis wirklich alle lesbaren Dateien enthaelt; ob daraus ein
+            // Fehlschlag wird, entscheidet der Aufrufer.
+            var traversalError: (path: String, message: String)?
+            /// Liegt dieser relative Pfad in einem ausgeschlossenen Ast?
+            func isExcluded(_ relative: String?) -> Bool {
+                guard !excludedFolderNames.isEmpty, let relative,
+                    let top = relative.split(separator: "/").first
+                else { return false }
+                return excludedFolderNames.contains(String(top))
             }
-            guard SidFileType.matches(url) else { continue }
-            guard values?.isRegularFile == true else { continue }
-            guard let relative = relativeOrNil else { continue }
+            guard
+                let enumerator = fileManager.enumerator(
+                    at: root,
+                    includingPropertiesForKeys: keys,
+                    options: [.skipsHiddenFiles],
+                    errorHandler: { url, error in
+                        // Nur die Wurzel selbst liegt nicht UNTERHALB der Wurzel — so
+                        // erkennt man, ob der Fehler die Wurzel oder einen Ast betrifft.
+                        let relative = LibraryPath.relativePath(of: url, underRootComponents: rootComponents)
+                        let isRoot = relative == nil
+                        // Ein Fehler aus einem ausdruecklich AUSGESCHLOSSENEN Ast (auf
+                        // iOS `Documents/Inbox`) geht die Bibliothek nichts an; er darf
+                        // den ganzen Abgleich nicht scheitern lassen
+                        //
+                        if isExcluded(relative) { return true }
+                        let nsError = error as NSError
+                        let missing =
+                            nsError.domain == NSCocoaErrorDomain
+                            && nsError.code == NSFileReadNoSuchFileError
+                        if !(isRoot && missing), traversalError == nil {
+                            traversalError = (url.path, error.localizedDescription)
+                        }
+                        // WEITERLAUFEN statt abbrechen. Der Abbruch machte das
+                        // Ergebnis von der alphabetischen Reihenfolge abhaengig: Lag
+                        // der unlesbare Ast vorn, fehlten auch alle danach liegenden
+                        // lesbaren Dateien. Der strenge `scanFolder` wirft trotzdem —
+                        // er wertet `traversalError` aus.
+                        return true
+                    }
+                )
+            else {
+                throw MusicLibraryError.scanFailed(
+                    String(
+                        format: CoreLocalization.string("Der Ordner „%@“ konnte nicht geöffnet werden."),
+                        root.lastPathComponent))
+            }
 
-            result.append(
-                MusicLibraryEntry(
-                    relativePath: relative,
-                    displayName: url.deletingPathExtension().lastPathComponent,
-                    fileSize: values?.fileSize ?? 0,
-                    // Ohne Datum (z.B. auf exotischen Dateisystemen) nehmen wir den
-                    // Beginn der Unix-Zeitrechnung: definiert und vergleichbar.
-                    modificationDate: values?.contentModificationDate ?? Date(timeIntervalSince1970: 0)
-                ))
-        }
+            var result: [MusicLibraryEntry] = []
+            var seen = 0
 
-        // Vor dem Ergebnis: ein abgebrochener Task soll seinen
-        // `CancellationError` behalten.
-        try Task.checkCancellation()
-        // Stabile, plattformunabhaengige Ordnung. Eine "natuerliche" Sortierung
-        // (Track2 vor Track10) waere huebscher, ist aber sprachabhaengig und
-        // damit nicht reproduzierbar — das darf die UI selbst machen.
-        result.sort { $0.relativePath < $1.relativePath }
-        return FolderScanResult(entries: result, traversalError: traversalError)
+            for case let url as URL in enumerator {
+                seen += 1
+                // Nicht bei jeder Datei den Task-Status abfragen — alle 256 Eintraege
+                // reicht voellig und kostet nichts.
+                if seen.isMultiple(of: 256) { try Task.checkCancellation() }
+
+                let values = try? url.resourceValues(forKeys: Set(keys))
+                let relativeOrNil = LibraryPath.relativePath(of: url, underRootComponents: rootComponents)
+                // Ausgeschlossene Aeste (auf iOS `Documents/Inbox`) gehoeren nicht in
+                // die Bibliothek. Der Vergleich laeuft ueber die ERSTE Komponente des
+                // relativen Pfades, damit ein gleichnamiger Unterordner tiefer im
+                // Baum davon unberuehrt bleibt.
+                //
+                // Der ausgeschlossene Ast wird jetzt beim VERZEICHNISEINTRAG
+                // uebersprungen. Vorher lief der Enumerator trotzdem hinein, und ein
+                // unlesbarer Unterordner darin liess den ganzen Abgleich scheitern
+                //
+                if isExcluded(relativeOrNil) {
+                    if values?.isDirectory == true { enumerator.skipDescendants() }
+                    continue
+                }
+                guard SidFileType.matches(url) else { continue }
+                guard values?.isRegularFile == true else { continue }
+                guard let relative = relativeOrNil else { continue }
+
+                result.append(
+                    MusicLibraryEntry(
+                        relativePath: relative,
+                        displayName: url.deletingPathExtension().lastPathComponent,
+                        fileSize: values?.fileSize ?? 0,
+                        // Ohne Datum (z.B. auf exotischen Dateisystemen) nehmen wir den
+                        // Beginn der Unix-Zeitrechnung: definiert und vergleichbar.
+                        modificationDate: values?.contentModificationDate ?? Date(timeIntervalSince1970: 0)
+                    ))
+            }
+
+            // Vor dem Ergebnis: ein abgebrochener Task soll seinen
+            // `CancellationError` behalten.
+            try Task.checkCancellation()
+            // Stabile, plattformunabhaengige Ordnung. Eine "natuerliche" Sortierung
+            // (Track2 vor Track10) waere huebscher, ist aber sprachabhaengig und
+            // damit nicht reproduzierbar — das darf die UI selbst machen.
+            result.sort { $0.relativePath < $1.relativePath }
+            return FolderScanResult(entries: result, traversalError: traversalError)
+        #endif
     }
 
     /// Gleicht den Index gegen das Dateisystem ab ("reconcile"), speichert ihn

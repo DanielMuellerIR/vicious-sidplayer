@@ -338,12 +338,17 @@ final class DesktopPlaybackAndCollectionTests: XCTestCase {
         audio.loop.setStart(0, duration: 60)
         audio.loop.setEnd(30, duration: 60)
         audio.loop.setEnabled(true)
-        let task = Task { try await audio.seek(0.1) }
-        for _ in 0..<1000 where !audio.isPreparingLoop { try await Task.sleep(nanoseconds: 100_000) }
-        XCTAssertTrue(audio.isPreparingLoop)
-        audio.loop.clear()
-        audio.cancelLoopPreparation()
-        try await task.value
+        // Der Worker kann schon vor dem nächsten Timer-Tick fertig sein.
+        // Direkt nach dem Start abbrechen, unabhängig von der Auflösung der Uhr.
+        var cancelled = false
+        audio.onLoopPreparationStarted = { [unowned audio] in
+            XCTAssertTrue(audio.isPreparingLoop)
+            audio.loop.clear()
+            audio.cancelLoopPreparation()
+            cancelled = true
+        }
+        try await audio.seek(0.1)
+        XCTAssertTrue(cancelled)
         XCTAssertFalse(audio.isSeeking)
         XCTAssertEqual(audio.state, "Playing")
         audio.stop()

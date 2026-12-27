@@ -27,7 +27,7 @@ python3 scripts/linux_engine.py "$ENGINE" "$(uname -m)"
 mkdir -p "$STAGE/bin" "$STAGE/ui" "$STAGE/resources" "$STAGE/licenses"
 cp "$ENGINE" "$STAGE/bin/vicious-sid-desktop-engine"
 cp -R Sources/ViciousSIDPlayerCore/Resources "$STAGE/bin/ViciousSIDPlayer_ViciousSIDPlayerCore.resources"
-cp -R linux/vicious_sid "$STAGE/ui/"
+cp -R desktop/vicious_sid "$STAGE/ui/"
 find "$STAGE/ui" -name __pycache__ -type d -exec rm -rf {} +
 cp src/AppIcon.png "$STAGE/resources/"
 cp VERSION LICENSE linux/install.py "$STAGE/"

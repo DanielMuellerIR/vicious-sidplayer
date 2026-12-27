@@ -201,3 +201,36 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  windows:
+    name: Windows x64 (Swift, Qt, WASAPI)
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Swift toolchain
+        shell: pwsh
+        run: |
+          winget install --id Swift.Toolchain --version 6.4.4 --exact --source winget --silent --accept-source-agreements --accept-package-agreements
+          if ($LASTEXITCODE) { throw 'Swift installation failed' }
+          $paths = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+          $paths | Where-Object { $_ -match 'Swift' } | Add-Content $env:GITHUB_PATH
+          foreach ($key in 'SDKROOT','SWIFT_TOOLCHAIN','DEVELOPER_DIR') {
+            $value = [Environment]::GetEnvironmentVariable($key, 'User')
+            if ($value) { "$key=$value" >> $env:GITHUB_ENV }
+          }
+      - name: Build and test Windows programs
+        shell: pwsh
+        run: |
+          swift --version
+          ./windows/build.ps1 -Action test
+          ./windows/build.ps1 -Action build
+          ./windows/native.ps1 -Destination "$env:RUNNER_TEMP/native"
+          ./windows/python.ps1 -Destination "$env:RUNNER_TEMP/python"
+          $python = "$env:RUNNER_TEMP/python/python.exe"
+          & $python -B -X utf8 windows/tests/updates.py
+          if ($LASTEXITCODE) { throw 'Windows update tests failed' }
+          & $python -B -X utf8 windows/tests/feed.py
+          if ($LASTEXITCODE) { throw 'Windows feed tests failed' }
+          & $python -B -X utf8 -c "import sys; sys.path.insert(0, 'desktop'); from vicious_sid.window import PlayerWindow"
+          if ($LASTEXITCODE) { throw 'Windows Qt dependencies are incomplete' }

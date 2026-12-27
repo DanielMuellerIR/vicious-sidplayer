@@ -2,20 +2,21 @@ import Foundation
 import ViciousSIDPlayerCore
 
 enum DesktopEvent: Encodable {
-    case ready(settings: DesktopSettings, root: String)
+    case ready(settings: DesktopSettings, root: String, profileReadable: Bool)
     case state(DesktopState)
     case library(DesktopLibraryState)
     case error(String)
 
-    private enum Key: String, CodingKey { case event, settings, root, message }
+    private enum Key: String, CodingKey { case event, settings, root, message, profileReadable }
 
     func encode(to encoder: any Encoder) throws {
         var payload = encoder.container(keyedBy: Key.self)
         switch self {
-        case let .ready(settings, root):
+        case let .ready(settings, root, profileReadable):
             try payload.encode("ready", forKey: .event)
             try payload.encode(settings, forKey: .settings)
             try payload.encode(root, forKey: .root)
+            try payload.encode(profileReadable, forKey: .profileReadable)
         case .state(let state):
             try payload.encode("state", forKey: .event)
             try state.encode(to: encoder)
@@ -142,11 +143,14 @@ struct DesktopState: Encodable {
             let title: String
             let duration: String
             let channels: Int
+            let activeChips: [Int]
             let filename: String
         }
 
         let state: String
         let error: String
+        let format: String
+        let formats: [String]
         let canExport: Bool
         @DesktopNullable var progress: Progress?
     }
@@ -163,6 +167,7 @@ struct DesktopState: Encodable {
         struct Issue: Encodable, Equatable {
             let kind: String
             var id: String? = nil
+            var category: String? = nil
             var reference: PersonalCollectionReference? = nil
             let detail: String
             let checkable: Bool
@@ -176,12 +181,14 @@ struct DesktopState: Encodable {
         let canRepair: Bool
         let areas: [String]
         let auditing: Bool
+        let hasReport: Bool
         let skipped: Int
         let summary: String
         let conflicts: [Conflict]
         let issues: [Issue]
     }
 
+    let emptyBufferCount: UInt32?
     let activeLibraryID: String
     let state: String
     let elapsed: Double

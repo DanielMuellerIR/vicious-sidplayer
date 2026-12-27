@@ -175,10 +175,7 @@ public enum CollectionAudit {
             do {
                 guard LibraryPath.isContained(url, in: root) else { throw PersonalCollectionError.invalidData }
                 let bytes = try readBounded(url)
-                let values = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-                guard bytes.count == entry.fileSize, values.fileSize == entry.fileSize,
-                    values.contentModificationDate == entry.modificationDate
-                else {
+                guard bytes.count == entry.fileSize, try entry.matchesFile(url) else {
                     throw ReadError.changedFile
                 }
                 let digest = SonglengthDB.md5Hex(of: bytes)

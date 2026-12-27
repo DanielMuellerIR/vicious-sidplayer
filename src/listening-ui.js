@@ -134,6 +134,7 @@ async function initializeListeningUI() {
   application.$('clear-library').addEventListener('click', () => {
     if (!window.confirm(t('Clear the library and queue? Saved lists and music files are kept.')))
       return;
+    application.beginFileSelection();
     ++webQueueGeneration;
     historyView.observeWebHistory(false, true);
     application.player.unload();

@@ -12,7 +12,11 @@ final class NativeAudioEncodingTests: XCTestCase {
             ["Tune (2).flac", "tune (3).flac"])
         XCTAssertEqual(AudioExportFileNames.names(for: ["Tune"], existing: ["Tune.wav"], format: .m4a), ["Tune.m4a"])
         XCTAssertTrue(AudioExportFormat.wav.isAvailable)
-        #if !canImport(AVFoundation)
+        #if os(Windows)
+            // Eine SwiftPM-Testausgabe kann ohne die beiden Paketwerkzeuge
+            // laufen. Im vollständigen Paket sind beide Formate verfügbar.
+            XCTAssertEqual(AudioExportFormat.flac.isAvailable, AudioExportFormat.m4a.isAvailable)
+        #elseif !canImport(AVFoundation)
             XCTAssertFalse(AudioExportFormat.flac.isAvailable)
             XCTAssertFalse(AudioExportFormat.m4a.isAvailable)
         #endif

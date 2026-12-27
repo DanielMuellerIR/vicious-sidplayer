@@ -22,6 +22,18 @@ final class PartialLibraryScanTests: XCTestCase {
         try? fm.removeItem(at: root)
     }
 
+    #if os(Windows)
+        func testEquivalentFileNamesDoNotProduceDuplicateIDs() throws {
+            for name in ["Café.sid", "Cafe\u{301}.sid"] {
+                try Data().write(to: root.appendingPathComponent(name))
+            }
+            let scan = try MusicLibrary.scanFolderAllowingPartialResults(root)
+            XCTAssertNotNil(scan.traversalError)
+            XCTAssertEqual(scan.entries.count, 1)
+            XCTAssertThrowsError(try MusicLibrary.scanFolder(root))
+        }
+    #endif
+
     // MARK: - Ordner-Scan
 
     /// Eine minimale, gueltige PSID-Datei — echte SID-Dateien duerfen nicht ins
@@ -43,9 +55,13 @@ final class PartialLibraryScanTests: XCTestCase {
     /// Linux-CI: Der Job laeuft im Container `swift:6.0` als UID 0. Dieselbe
     /// Vorsichtsmassnahme steht in `LibraryTests` (Review-Fund 2026-08-20).
     private func skipIfRootIgnoresFilePermissions() throws {
-        try XCTSkipIf(
-            geteuid() == 0,
-            "Laeuft als root: Dateirechte greifen nicht, die Voraussetzung dieses Tests fehlt.")
+        #if os(Windows)
+            throw XCTSkip("Dieses Szenario setzt POSIX-Modusbits voraus. Windows benutzt ACLs.")
+        #else
+            try XCTSkipIf(
+                geteuid() == 0,
+                "Laeuft als root: Dateirechte greifen nicht, die Voraussetzung dieses Tests fehlt.")
+        #endif
     }
 
     /// Ein Unterordner ohne Leserecht (0o000).

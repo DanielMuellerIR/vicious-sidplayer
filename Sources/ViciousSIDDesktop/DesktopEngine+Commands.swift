@@ -36,8 +36,10 @@ extension DesktopEngine {
                 }
             case .snapshot(let includeVisuals):
                 publishSnapshot(includeVisuals: includeVisuals)
+                // Der laufende Zähler steht bereits im kleinen Zustandsdelta.
+                // Nur Änderungen der Inhalte rechtfertigen eine neue Titelliste.
                 let signature =
-                    "\(revision):\(metadata.revision):\(metadata.indexedCount):\(metadata.isIndexing):\(saved.isLoaded):\(history.document.heardMD5s.count)"
+                    "\(revision):\(metadata.revision):\(metadata.isIndexing):\(saved.isLoaded):\(history.document.heardMD5s.count)"
                 let now = ProcessInfo.processInfo.systemUptime
                 if signature != lastLibrarySignature
                     && (revision != lastLibraryRevision || now - lastLibraryPublication >= 0.5)
@@ -266,9 +268,7 @@ extension DesktopEngine {
             case let .playList(id, entryID):
                 if let id, let list = listening.activeLists.first(where: { $0.id == id }) {
                     let start = entryID.flatMap { id in list.entries.firstIndex { $0.id == id } } ?? 0
-                    let queue = ListeningQueue(
-                        libraryID: libraryID, name: list.displayName, kind: .savedList, entries: list.entries,
-                        startingAt: start, shuffled: shuffle)
+                    let queue = ListeningQueue(list: list, startingAt: start, shuffled: shuffle)
                     listening.setQueue(queue)
                     if let entry = queue.current { try playEntry(entry) }
                 }
@@ -358,7 +358,24 @@ extension DesktopEngine {
             case .exportSelect(let id): exporter.toggleSelection(id)
             case .exportDuration(let value): exporter.setDuration(value)
             case .exportSlice: if let range = audio.loop.range { exporter.setSlice(range) }
-            case .export(let directory):
+            case .exportFormat(let value):
+                guard let format = AudioExportFormat(rawValue: value), format.isAvailable else {
+                    throw AudioExportError.encoderUnavailable(value)
+                }
+                await exporter.waitForPreparation()
+                exporter.setFormat(format)
+            case let .export(directory, mix, channel, quality):
+                guard !directory.isEmpty, let bitrate = AACExportQuality(rawValue: quality) else {
+                    throw AudioExportError.invalidDestination
+                }
+                let selection: AudioExportMix
+                switch mix {
+                case "full": selection = .full
+                case "current": selection = .current(audio.mix)
+                case "channel": selection = .channel(channel)
+                default: throw AudioExportError.invalidDestination
+                }
+                await exporter.waitForPreparation()
                 let directory = URL(fileURLWithPath: directory)
                 exporter.renameForDirectory(directory)
                 await exporter.waitForPreparation()
@@ -366,8 +383,9 @@ extension DesktopEngine {
                 exporter.export(
                     directory: directory,
                     options: .init(
-                        modelOverride: audio.model, clockMode: audio.clockMode, mix: .current(audio.mix),
-                        filterEnabled: audio.filterEnabled, fadeOutSeconds: playback.document.fadeOutSeconds))
+                        modelOverride: audio.model, clockMode: audio.clockMode, mix: selection,
+                        filterEnabled: audio.filterEnabled, fadeOutSeconds: playback.document.fadeOutSeconds,
+                        format: exporter.format, aacQuality: bitrate))
             case .exportCancel: exporter.cancel()
             case .collectionReset:
                 collection.reset()
@@ -406,6 +424,15 @@ extension DesktopEngine {
                     await collection.acceptPath(reference, enabled: enabled)
                 }
             case .audit: collection.startAudit()
+            case .auditExport(let path):
+                let destination = URL(fileURLWithPath: path)
+                guard let audit = collection.auditReport, destination.pathExtension.lowercased() == "json" else {
+                    throw CocoaError(.fileWriteInvalidFileName)
+                }
+                try await Task.detached {
+                    try CollectionAudit.exportReport(audit).write(to: destination, options: .atomic)
+                }.value
+                collectionExportNotice = CoreLocalization.string("Sammlungsdaten exportiert.")
             case .auditCancel: collection.cancelAudit()
             case let .auditSelect(id, enabled):
                 collection.selectAuditRepair(id, enabled: enabled)

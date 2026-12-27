@@ -20,7 +20,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  windows-signature:
+    runs-on: windows-2025
+    if: github.event_name != 'release' || github.event.release.prerelease == false
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.check.outputs.digest }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - id: check
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_TAG -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid release tag' }
+          $version = $env:RELEASE_TAG.Substring(1)
+          $name = "ViciousSIDPlayer-$version-windows-x64.exe"
+          $assets = gh release view $env:RELEASE_TAG --json assets --jq '.assets[].name'
+          if ($LASTEXITCODE) { throw 'Unable to list release assets' }
+          if ($assets -cnotcontains $name) { exit 0 }
+          gh release download $env:RELEASE_TAG --pattern $name --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Setup missing' }
+          $file = Join-Path $env:RUNNER_TEMP $name
+          $s = Get-AuthenticodeSignature -LiteralPath $file
+          $untrusted = [ComponentModel.Win32Exception]::new(0x800B0109).Message.Trim()
+          $expected = (Get-Content config/windows-publisher.txt -Raw).Trim()
+          if (!$s.SignerCertificate -or $s.SignerCertificate.Thumbprint -ne $expected -or
+              ($s.Status -ne 'Valid' -and ($s.Status -ne 'UnknownError' -or
+               $s.StatusMessage.Trim() -ne $untrusted))) { throw 'Invalid Windows signature' }
+          # Inno Setup pads the version resource with spaces.
+          if ((Get-Item $file).VersionInfo.ProductVersion.Trim() -ne $version) { throw 'Invalid setup version' }
+          "digest=$((Get-FileHash $file).Hash)" >> $env:GITHUB_OUTPUT
+
   appcast:
+    needs: windows-signature
     runs-on: macos-15
     if: github.event_name != 'release' || github.event.release.prerelease == false
     timeout-minutes: 30
@@ -48,12 +86,54 @@ jobs:
           [[ "$(cat VERSION)" == "${RELEASE_TAG#v}" ]] || fail 'Source version differs from release tag.'
           state="$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq '[.isDraft, .isPrerelease] | @tsv')"
           [[ "$state" == $'false\tfalse' ]] || fail 'Release is a draft or prerelease, or its state is missing.'
-          [[ "$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)" == "$RELEASE_TAG" ]] || fail 'Release is not the latest stable release.'
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | [.tag_name,[.assets[].name]] | @json' \
+            | python3 scripts/latest-update-channels.py "$RELEASE_TAG" > channels
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
+      - name: Select channels and preserve previous signed feeds
+        id: assets
+        shell: bash
+        env:
+          WINDOWS_SHA256: ${{ needs.windows-signature.outputs.digest }}
+        run: |
+          set -euo pipefail
+          mkdir -p update site
+          python3 -m venv update/verify-env
+          update/verify-env/bin/pip install --only-binary=:all: cryptography==50.0.2 cffi==2.1.1 pycparser==3.12
+          gh release view "$RELEASE_TAG" --json body --jq .body > update/notes.txt
+          if grep -Fxq macos channels; then
+            echo 'macos=yes' >> "$GITHUB_OUTPUT"
+          else
+            update/verify-env/bin/python scripts/preserve-update-channel.py macos site
+          fi
+          if grep -Fxq linux channels; then
+            echo 'linux=yes' >> "$GITHUB_OUTPUT"
+          else
+            update/verify-env/bin/python scripts/preserve-update-channel.py linux site
+          fi
+          setup="ViciousSIDPlayer-${RELEASE_TAG#v}-windows-x64.exe"
+          if grep -Fxq windows channels; then
+            [[ -n "$WINDOWS_SHA256" ]] || exit 1
+            echo "digest=$WINDOWS_SHA256" >> "$GITHUB_OUTPUT"
+            mkdir -p update/windows
+            gh release download "$RELEASE_TAG" --pattern "$setup" --dir update/windows
+            python3 scripts/windows-update-manifest.py "update/windows/$setup" site/windows/stable.json \
+              --notes update/notes.txt --sha256 "$WINDOWS_SHA256"
+          else
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+              --jq '.[] | select(.draft == false and .prerelease == false) | .assets[].name' > update/history
+            flags=()
+            if ! grep -Eq '^ViciousSIDPlayer-[0-9]+\.[0-9]+\.[0-9]+-windows-x64\.exe$' update/history; then
+              flags+=(--allow-unpublished)
+            fi
+            update/verify-env/bin/python scripts/preserve-update-channel.py windows site "${flags[@]}"
+          fi
+
       - name: Download and verify release disk image
+        if: steps.assets.outputs.macos == 'yes'
         shell: bash
         run: |
           set -euo pipefail
@@ -98,15 +178,13 @@ jobs:
           gh release view "$RELEASE_TAG" --json body --jq .body > "${dmg%.dmg}.md"
 
       - name: Prepare Linux update manifest
+        if: steps.assets.outputs.linux == 'yes'
         shell: bash
         run: |
           set -euo pipefail
           archive="vicious-sid-player-${RELEASE_TAG#v}-linux-x86_64.tar.gz"
           gh release download "$RELEASE_TAG" --pattern "$archive" --dir update
-          gh release view "$RELEASE_TAG" --json body --jq .body > update/linux-notes.txt
-          python3 scripts/linux-update-manifest.py "update/$archive" site/linux/stable.json --notes update/linux-notes.txt
-          python3 -m venv update/verify-env
-          update/verify-env/bin/pip install --only-binary=:all: cryptography==50.0.2 cffi==2.1.1 pycparser==3.12
+          python3 scripts/linux-update-manifest.py "update/$archive" site/linux/stable.json --notes update/notes.txt
 
       # Paketmanifeste und Drittanbieter-Actions erhalten keinen Signierschlüssel.
       - name: Resolve pinned Sparkle package
@@ -115,6 +193,9 @@ jobs:
       - name: Generate and verify signed appcast
         shell: bash
         env:
+          WINDOWS_SHA256: ${{ steps.assets.outputs.digest }}
+          MACOS: ${{ steps.assets.outputs.macos }}
+          LINUX: ${{ steps.assets.outputs.linux }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
           set -euo pipefail
@@ -122,36 +203,57 @@ jobs:
           sparkle_private_key="$SPARKLE_PRIVATE_KEY"
           unset SPARKLE_PRIVATE_KEY
           [[ -n "$sparkle_private_key" ]] || fail 'SPARKLE_PRIVATE_KEY is missing.'
-          tool="$(find .build/artifacts/sparkle -type f -name generate_appcast -print -quit)"
-          [[ -n "$tool" ]] || fail 'Sparkle signing tool is missing.'
-          # Der private Schlüssel gelangt nur über stdin zum Signierwerkzeug.
-          printf '%s' "$sparkle_private_key" | "$tool" \
-            --ed-key-file - --embed-release-notes \
-            --maximum-versions 1 --maximum-deltas 0 \
-            --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/" \
-            --link "https://github.com/${GITHUB_REPOSITORY}" \
-            -o "$PWD/site/appcast.xml" "$PWD/update"
+          if [[ "$MACOS" == yes ]]; then
+            tool="$(find .build/artifacts/sparkle -type f -name generate_appcast -print -quit)"
+            [[ -n "$tool" ]] || fail 'Sparkle signing tool is missing.'
+            # Der private Schlüssel gelangt nur über stdin zum Signierwerkzeug.
+            printf '%s' "$sparkle_private_key" | "$tool" \
+              --ed-key-file - --embed-release-notes \
+              --maximum-versions 1 --maximum-deltas 0 \
+              --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/" \
+              --link "https://github.com/${GITHUB_REPOSITORY}" \
+              -o "$PWD/site/appcast.xml" "$PWD/update"
+          fi
           signer="$(find .build/artifacts/sparkle -type f -path '*/bin/sign_update' -print -quit)"
           [[ -n "$signer" ]] || fail 'Sparkle signing tool is missing.'
-          printf '%s' "$sparkle_private_key" | "$signer" --ed-key-file - -p site/linux/stable.json > site/linux/stable.json.sig
+          if [[ "$LINUX" == yes ]]; then
+            printf '%s' "$sparkle_private_key" | "$signer" --ed-key-file - -p site/linux/stable.json > site/linux/stable.json.sig
+          fi
+          if [[ -n "$WINDOWS_SHA256" ]]; then
+            printf '%s' "$sparkle_private_key" | "$signer" --ed-key-file - -p site/windows/stable.json > site/windows/stable.json.sig
+          fi
           unset sparkle_private_key
-          update/verify-env/bin/python scripts/linux-update-manifest.py \
-            "update/vicious-sid-player-${RELEASE_TAG#v}-linux-x86_64.tar.gz" site/linux/stable.json --verify
-          xmllint --noout site/appcast.xml
-          shopt -s nullglob
-          dmgs=(update/*.dmg)
-          encoded_name="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$(basename "${dmgs[0]}")")"
-          swift scripts/verify-appcast.swift site/appcast.xml update/public-key.txt "${dmgs[0]}" \
-            "${RELEASE_TAG#v}" "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${encoded_name}"
+          if [[ "$LINUX" == yes ]]; then
+            update/verify-env/bin/python scripts/linux-update-manifest.py \
+              "update/vicious-sid-player-${RELEASE_TAG#v}-linux-x86_64.tar.gz" site/linux/stable.json --verify
+          fi
+          if [[ -n "$WINDOWS_SHA256" ]]; then
+            update/verify-env/bin/python scripts/windows-update-manifest.py \
+              "update/windows/ViciousSIDPlayer-${RELEASE_TAG#v}-windows-x64.exe" site/windows/stable.json \
+              --notes update/notes.txt --sha256 "$WINDOWS_SHA256" --verify
+          fi
+          if [[ "$MACOS" == yes ]]; then
+            xmllint --noout site/appcast.xml
+            shopt -s nullglob
+            dmgs=(update/*.dmg)
+            encoded_name="$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$(basename "${dmgs[0]}")")"
+            swift scripts/verify-appcast.swift site/appcast.xml update/public-key.txt "${dmgs[0]}" \
+              "${RELEASE_TAG#v}" "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${encoded_name}"
+          fi
 
       - name: Recheck latest stable release before deployment
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)" != "$RELEASE_TAG" ]]; then
-            echo 'ERROR: A newer stable release appeared during this run.' >&2
-            exit 1
-          fi
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | [.tag_name,[.assets[].name]] | @json' \
+            | python3 scripts/latest-update-channels.py "$RELEASE_TAG" > current
+          # Ein späteres Teilrelease darf die übrigen Kanäle nicht aufhalten.
+          while read -r channel; do
+            if ! grep -Fxq "$channel" current; then
+              update/verify-env/bin/python scripts/preserve-update-channel.py "$channel" site
+            fi
+          done < channels
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5

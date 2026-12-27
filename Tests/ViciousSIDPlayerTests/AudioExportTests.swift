@@ -4,7 +4,7 @@ import ViciousSIDTestSupport
 
 final class AudioExportTests: XCTestCase {
     #if !canImport(Combine)
-        func testUnavailableEncoderLeavesSourcesAndDestinationsUntouched() async throws {
+        func testCompressedExportPreservesExistingDestinationWithOrWithoutEncoder() async throws {
             let folder = try temporaryFolder()
             defer { try? FileManager.default.removeItem(at: folder) }
             let pair = try preparedPair(in: folder, seconds: 0.1)
@@ -16,7 +16,10 @@ final class AudioExportTests: XCTestCase {
                     items: items, options: AudioExportOptions(format: format), directory: folder)
                 XCTAssertTrue(result.files.isEmpty)
                 XCTAssertFalse(result.wasCancelled)
-                XCTAssertTrue(result.error?.contains("WAV") == true)
+                XCTAssertNotNil(result.error)
+                if !format.isAvailable {
+                    XCTAssertTrue(result.error?.contains("WAV") == true)
+                }
                 XCTAssertEqual(try Data(contentsOf: target), foreign)
                 XCTAssertFalse(
                     try FileManager.default.contentsOfDirectory(atPath: folder.path).contains {
@@ -229,6 +232,18 @@ final class AudioExportTests: XCTestCase {
         XCTAssertThrowsError(try AudioExportPlanner.applyingDuration(.nan, to: items))
     }
 
+    func testMissingVoiceInSecondFileDoesNotWriteFirstFile() async throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let items = try preparedPair(in: folder, seconds: 0.1, monoSecond: true)
+        XCTAssertEqual(items.map(\.activeChips), [[0, 2], [0]])
+        let result = await AudioBatchExporter.run(
+            items: items, options: AudioExportOptions(mix: .channel(6)), directory: folder)
+        XCTAssertTrue(result.files.isEmpty)
+        XCTAssertNotNil(result.error)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent(items[0].fileName).path))
+    }
+
     func testCurrentMixIsResolvedForEachFilesActiveChips() throws {
         let mix = AudioExportMix.current(AnalysisMix())
         XCTAssertTrue(try mix.mutedChannels(activeChips: [0], fileName: "One.sid")[6])
@@ -268,7 +283,7 @@ final class AudioExportTests: XCTestCase {
         XCTAssertEqual(longResult.files, [longDestination])
     }
 
-    #if canImport(Combine)
+    #if canImport(Combine) || os(Windows)
         func testCompressedBatchProtectsLateTargetsAndApprovedReplacement() async throws {
             for format in [AudioExportFormat.m4a, .flac] {
                 try XCTSkipUnless(format.isAvailable)
@@ -341,6 +356,9 @@ final class AudioExportTests: XCTestCase {
             }
         }
 
+    #endif
+
+    #if canImport(Combine)
         @MainActor
         func testFormatChangePreservesSelectionDurationAndInvalidInput() async throws {
             let folder = try temporaryFolder()
@@ -403,9 +421,13 @@ final class AudioExportTests: XCTestCase {
         return folder
     }
 
-    private func preparedPair(in folder: URL, seconds: Double) throws -> [AudioExportItem] {
+    private func preparedPair(in folder: URL, seconds: Double, monoSecond: Bool = false) throws -> [AudioExportItem] {
         let sources = ["First.sid", "Second.sid"].map { folder.appendingPathComponent($0) }
-        for source in sources { try sparseSIDData().write(to: source) }
+        for source in sources {
+            var data = sparseSIDData()
+            if monoSecond && source == sources.last { data[0x7b] = 0 }
+            try data.write(to: source)
+        }
         let context = AudioExportDurationContext(
             resolver: SongLengthResolver(cache: SongLengthCache(fileURL: folder.appendingPathComponent("cache.json"))),
             database: nil, settings: PlaybackSettingsDocument(), clockMode: .auto)

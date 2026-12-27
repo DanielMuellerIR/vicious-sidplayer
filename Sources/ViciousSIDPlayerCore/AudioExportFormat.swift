@@ -17,7 +17,9 @@ public enum AudioExportFormat: String, CaseIterable, Identifiable, Sendable {
     }
     public var isAvailable: Bool {
         if self == .wav { return true }
-        #if canImport(AudioToolbox)
+        #if os(Windows)
+            return WindowsAudioEncoder.isAvailable
+        #elseif canImport(AudioToolbox)
             var size: UInt32 = 0
             guard AudioFormatGetPropertyInfo(kAudioFormatProperty_EncodeFormatIDs, 0, nil, &size) == noErr,
                 size > 0, size <= 65536, Int(size) % MemoryLayout<AudioFormatID>.size == 0

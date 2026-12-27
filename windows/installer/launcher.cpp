@@ -1,0 +1,373 @@
+// Aus Mucke Baby, Copyright (c) 2026 Daniel Müller, MIT (LICENSE-MIT.txt).
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shellapi.h>
+
+#include "installstate.h"
+#include "launcherwait.h"
+#include "processargs.h"
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace {
+namespace fs = std::filesystem;
+using namespace Vicious::WindowsInstall;
+
+constexpr wchar_t leaseName[] = L"vicious-launch.lock";
+constexpr wchar_t stateLockName[] = L"vicious-install.lock";
+constexpr wchar_t stateName[] = L"vicious-install.state";
+constexpr wchar_t stagedStateName[] = L"vicious-install.state.new";
+constexpr wchar_t readyVariable[] = L"VICIOUS_WINDOWS_STARTUP_EVENT";
+constexpr wchar_t leaseVariable[] = L"VICIOUS_WINDOWS_LAUNCH_LEASE";
+constexpr DWORD startupDeadline = 45000;
+
+class Handle {
+    HANDLE value;
+public:
+    explicit Handle(HANDLE handle = nullptr) : value(handle) {}
+    ~Handle() { if (*this) CloseHandle(value); }
+    Handle(const Handle &) = delete;
+    Handle &operator=(const Handle &) = delete;
+    explicit operator bool() const { return value && value != INVALID_HANDLE_VALUE; }
+    HANDLE get() const { return value; }
+};
+
+fs::path installRoot() {
+    std::wstring name(32768, L'\0');
+    const DWORD length = GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size()));
+    if (length == 0 || length >= name.size()) return {};
+    name.resize(length);
+    return fs::path(name).parent_path();
+}
+
+fs::path executable(const fs::path &root, const std::string &version) {
+    return root / L"versions" / version / L"ViciousSIDPlayer.exe";
+}
+
+bool haveExecutable(const fs::path &root, const std::string &version) {
+    if (directoryVersion(version).empty()) return false;
+    const auto attributes = GetFileAttributesW(executable(root, version).c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES
+        && (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) == 0;
+}
+
+// Jeder Leser verhindert das Entfernen der Installation, ohne die Haupt-App
+// oder weitere Vorschauen zu blockieren.
+HANDLE sharedLease(const fs::path &root, SECURITY_ATTRIBUTES *inherit = nullptr) {
+    return CreateFileW((root / L"vicious-preview.lock").c_str(), GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, inherit, OPEN_ALWAYS, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+}
+
+HANDLE lockState(const fs::path &root) {
+    // Setup und Starter lesen und ersetzen die kleine Zustandsdatei unter derselben Sperre.
+    const auto path = root / stateLockName;
+    for (int attempt = 0; attempt < 80; ++attempt) {
+        const auto lock = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
+                                     OPEN_ALWAYS, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+        if (lock != INVALID_HANDLE_VALUE || GetLastError() != ERROR_SHARING_VIOLATION) return lock;
+        Sleep(25);
+    }
+    return INVALID_HANDLE_VALUE;
+}
+
+std::optional<InstallState> readState(const fs::path &root) {
+    const Handle file(CreateFileW((root / stateName).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                                  nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    if (!file) {
+        const auto error = GetLastError();
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return InstallState{};
+        return std::nullopt;
+    }
+    char bytes[128];
+    DWORD size = 0;
+    if (!ReadFile(file.get(), bytes, sizeof(bytes), &size, nullptr) || size == sizeof(bytes))
+        return std::nullopt;
+    return decodeState(std::string_view(bytes, size));
+}
+
+bool writeState(const fs::path &root, const InstallState &state) {
+    const std::string bytes = encodeState(state);
+    const auto temporary = root / stagedStateName;
+    {
+        const Handle file(CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                      FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+        DWORD count = 0;
+        if (!file || !WriteFile(file.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &count, nullptr)
+            || count != bytes.size() || !FlushFileBuffers(file.get())) return false;
+    }
+    return MoveFileExW(temporary.c_str(), (root / stateName).c_str(),
+                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+}
+
+// Der Marker verhindert, dass die App einen fehlgeschlagenen Kandidaten
+// bei der nächsten automatischen Prüfung noch einmal anbietet.
+void recordFailure(const fs::path &root, const std::string &folder) {
+    const auto version = directoryVersion(folder);
+    const Handle file(CreateFileW((root / L"vicious-failed-version").c_str(), GENERIC_WRITE, 0,
+                                  nullptr, CREATE_ALWAYS, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    DWORD count = 0;
+    if (file) WriteFile(file.get(), version.data(), static_cast<DWORD>(version.size()), &count, nullptr);
+}
+
+bool stageVersion(const fs::path &root, const std::string &version) {
+    const Handle lock(lockState(root));
+    if (!lock || !haveExecutable(root, version)) return false;
+    auto state = readState(root);
+    return state && stage(*state, version) && writeState(root, *state);
+}
+
+// Das Setup startet diese Kopie aus dem frisch angelegten Versionsordner.
+// Kein Warten unter der Zustandssperre: Der laufende Starter braucht sie
+// selbst noch, um einen Teststart abzuschließen.
+bool finishLauncher(const fs::path &package) {
+    const auto versions = package.parent_path();
+    if (versions.filename() != L"versions") return false;
+    const auto root = versions.parent_path();
+    const Handle guard(sharedLease(root));
+    if (!guard) return false;
+    const auto folder = package.filename().wstring();
+    if (folder.find_first_not_of(L"0123456789.-retry") != folder.npos) return false;
+    std::string version;
+    for (const auto character : folder) version.push_back(static_cast<char>(character));
+    if (directoryVersion(version).empty()) return false;
+    const auto installed = root / L"ViciousSIDPlayerLauncher.exe";
+    // Die erste Setup-Kopie kann kurzfristig noch von einem Scanner belegt sein.
+    const auto candidate = package / (L"ViciousSIDPlayerLauncher-" + std::to_wstring(GetCurrentProcessId()) + L".new");
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        waitForLauncher(root, false);
+        if (attempt) Sleep(100);
+        const Handle lock(lockState(root));
+        if (!lock) return false;
+        const auto state = readState(root);
+        if (!state) return false;
+        const auto &latest = !state->pending.empty() ? state->pending
+            : !state->trial.empty() ? state->trial : state->active;
+        if (latest != version || !haveExecutable(root, version)) return false;
+        if (!CopyFileW((package / L"ViciousLauncherUpdate.exe").c_str(), candidate.c_str(), TRUE)) return false;
+        if (MoveFileExW(candidate.c_str(), installed.c_str(),
+                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            DeleteFileW((package / L"launcher.pending").c_str());
+            return true;
+        }
+        if (!DeleteFileW(candidate.c_str())) return false;
+    }
+    return false;
+}
+
+// Nur Dateien und Protokoll-URLs an die installierte App weitergeben.
+// Interne Entwicklungsoptionen sind keine Explorer-Befehle.
+bool resolvePaths(std::vector<std::wstring> &arguments) {
+    for (auto &arg : arguments) {
+        if (arg.empty() || arg.front() == L'-') return false;
+        if (_wcsnicmp(arg.c_str(), L"vicioussid:", 11) == 0) continue;
+        std::error_code error;
+        auto path = fs::absolute(arg, error);
+        if (error) return false;
+        arg = path.native();
+    }
+    return true;
+}
+
+// Die GUI besitzt nicht automatisch eine Konsole. Nur bei Abfragen die
+// expliziten Ausgabekanäle übernehmen, ohne andere Handles zu vererben.
+HANDLE childStream(DWORD stream) {
+    HANDLE copy = nullptr;
+    const auto source = GetStdHandle(stream);
+    if (source && source != INVALID_HANDLE_VALUE &&
+        DuplicateHandle(GetCurrentProcess(), source, GetCurrentProcess(), &copy, 0, TRUE, DUPLICATE_SAME_ACCESS))
+        return copy;
+    SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+    return CreateFileW(L"NUL", stream == STD_INPUT_HANDLE ? GENERIC_READ : GENERIC_WRITE,
+                       FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, nullptr);
+}
+
+HANDLE start(const fs::path &program, const std::vector<std::wstring> &arguments,
+             HANDLE lease = nullptr, HANDLE ready = nullptr) {
+    std::wstring command = quoteArgument(program.native());
+    for (const auto &argument : arguments) command += L' ' + quoteArgument(argument);
+
+    STARTUPINFOEXW startup{};
+    startup.StartupInfo.cb = sizeof(STARTUPINFOW);
+    std::vector<unsigned char> attributeBuffer;
+    const bool redirect = !lease;
+    {
+        SIZE_T size = 0;
+        InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+        if (!size) return nullptr;
+        attributeBuffer.resize(size);
+        startup.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributeBuffer.data());
+        if (!InitializeProcThreadAttributeList(startup.lpAttributeList, 1, 0, &size)) return nullptr;
+        startup.StartupInfo.cb = sizeof(startup);
+    }
+    const Handle input(redirect ? childStream(STD_INPUT_HANDLE) : nullptr);
+    const Handle output(redirect ? childStream(STD_OUTPUT_HANDLE) : nullptr);
+    const Handle error(redirect ? childStream(STD_ERROR_HANDLE) : nullptr);
+    std::vector<HANDLE> inherited;
+    if (lease) inherited.push_back(lease);
+    if (ready) inherited.push_back(ready);
+    if (redirect) {
+        startup.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
+        startup.StartupInfo.hStdInput = input.get();
+        startup.StartupInfo.hStdOutput = output.get();
+        startup.StartupInfo.hStdError = error.get();
+        inherited.insert(inherited.end(), {input.get(), output.get(), error.get()});
+    }
+    if (!UpdateProcThreadAttribute(startup.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                   inherited.data(), inherited.size() * sizeof(HANDLE), nullptr, nullptr)) {
+        DeleteProcThreadAttributeList(startup.lpAttributeList);
+        return nullptr;
+    }
+    // Nur dieser Einzelthread-Launcher ändert seine Umgebung für genau den nächsten Kindprozess.
+    const auto eventNumber = ready ? std::to_wstring(reinterpret_cast<UINT_PTR>(ready)) : std::wstring{};
+    const auto environmentSet = SetEnvironmentVariableW(readyVariable, ready ? eventNumber.c_str() : nullptr);
+    PROCESS_INFORMATION process{};
+    const auto leaseSet = SetEnvironmentVariableW(leaseVariable, lease ? L"1" : nullptr);
+    const auto started = (!ready || environmentSet) && (!lease || leaseSet)
+        && CreateProcessW(program.c_str(), command.data(), nullptr, nullptr, TRUE,
+                          EXTENDED_STARTUPINFO_PRESENT, nullptr, program.parent_path().c_str(),
+                          &startup.StartupInfo, &process);
+    SetEnvironmentVariableW(readyVariable, nullptr);
+    SetEnvironmentVariableW(leaseVariable, nullptr);
+    DeleteProcThreadAttributeList(startup.lpAttributeList);
+    if (!started) return nullptr;
+    CloseHandle(process.hThread);
+    return process.hProcess;
+}
+
+int launchError(const wchar_t *message) {
+    MessageBoxW(nullptr, message, L"Vicious SID Player", MB_OK | MB_ICONERROR);
+    return 1;
+}
+
+int waitForExit(HANDLE process) {
+    DWORD result = 1;
+    if (WaitForSingleObject(process, INFINITE) == WAIT_OBJECT_0) GetExitCodeProcess(process, &result);
+    return static_cast<int>(result);
+}
+
+int launch(const fs::path &root, const std::vector<std::wstring> &arguments) {
+    SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+    const Handle lease(CreateFileW((root / leaseName).c_str(), GENERIC_READ | GENERIC_WRITE, 0,
+                                   &inherit, OPEN_ALWAYS, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    const auto leaseError = lease ? ERROR_SUCCESS : GetLastError();
+    // Bei einer Deinstallation ist auch die zweite Sperre exklusiv belegt.
+    const Handle relayGuard(lease ? nullptr : sharedLease(root));
+    if (!lease && !relayGuard) return 1;
+    std::string active;
+    std::string trial;
+    bool relay = false;
+    {
+        const Handle lock(lockState(root));
+        if (!lock) return launchError(L"Unable to lock the Vicious SID Player installation.");
+        auto state = readState(root);
+        if (!state) return launchError(L"Unable to read the Vicious SID Player installation.");
+        active = state->active;
+
+        if (!lease) {
+            if (leaseError != ERROR_SHARING_VIOLATION)
+                return launchError(L"Unable to start Vicious SID Player from this location.");
+            relay = true;
+            if (!state->trial.empty()) active = state->trial;
+            else if (active.empty()) active = state->pending;
+        } else if (!state->pending.empty() || !state->trial.empty()) {
+            if (!state->trial.empty() && !active.empty()) recordFailure(root, state->trial);
+            trial = beginTrial(*state);
+            if (!writeState(root, *state)) trial.clear();
+        }
+    }
+
+    if (relay) {
+        if (!haveExecutable(root, active)) return 1;
+        auto forwarded = arguments;
+        forwarded.insert(forwarded.begin(), L"--ipc-only");
+        const Handle process(start(executable(root, active), forwarded));
+        return process ? waitForExit(process.get()) : 1;
+    }
+
+    if (!trial.empty()) {
+        const Handle ready(CreateEventW(&inherit, TRUE, FALSE, nullptr));
+        const Handle process(ready && haveExecutable(root, trial)
+            ? start(executable(root, trial), arguments, lease.get(), ready.get()) : nullptr);
+        HANDLE signals[]{process.get(), ready.get()};
+        const auto result = process ? WaitForMultipleObjects(2, signals, FALSE, startupDeadline) : WAIT_FAILED;
+        const bool confirmed = result == WAIT_OBJECT_0 + 1 && WaitForSingleObject(process.get(), 300) == WAIT_TIMEOUT;
+        // Auch eine langsame Instanz kann bereits spielen. Bei einem
+        // Timeout nie abschießen oder eine zweite Version parallel starten.
+        const bool stillRunning = !confirmed && process && WaitForSingleObject(process.get(), 0) == WAIT_TIMEOUT;
+        // Während eines langsamen Starts bleibt der tatsächlich laufende
+        // Kandidat für Steuerbefehle sichtbar.
+        const int lateExit = stillRunning ? waitForExit(process.get()) : 1;
+        {
+            const Handle lock(lockState(root));
+            if (lock) {
+                auto state = readState(root);
+                if (state && finishTrial(*state, trial, confirmed)) {
+                    if (!confirmed) recordFailure(root, trial);
+                    writeState(root, *state);
+                }
+            }
+        }
+        if (stillRunning) return lateExit;
+        if (confirmed || active.empty()) return process ? waitForExit(process.get()) : 1;
+    }
+
+    if (!haveExecutable(root, active))
+        return launchError(L"No working installation found. Please reinstall Vicious SID Player");
+    const Handle process(start(executable(root, active), arguments, lease.get()));
+    if (!process) return launchError(L"Unable to start the installed version of Vicious SID Player");
+    return waitForExit(process.get());
+}
+}
+
+int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    const auto root = installRoot();
+    if (root.empty()) return 1;
+    int count = 0;
+    auto **raw = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!raw) return 1;
+    std::vector<std::wstring> arguments(raw + 1, raw + count);
+    LocalFree(raw);
+    if (arguments.size() == 1 && arguments.front() == L"--finish-launcher")
+        return finishLauncher(root) ? 0 : 1;
+    if (!arguments.empty() && (arguments.front() == L"--stage" || arguments.front() == L"--can-stage")) {
+        if ((arguments.size() != 2 && arguments.size() != 3)
+            || arguments[1].find_first_not_of(L"0123456789.-retry") != std::wstring::npos) return 1;
+        std::string directory;
+        for (const auto character : arguments[1]) directory.push_back(static_cast<char>(character));
+        if (directoryVersion(directory).empty()) return 1;
+        const auto target = arguments.size() == 3 ? fs::path(arguments[2]) : root;
+        if (!target.is_absolute()) return 1;
+        if (arguments.front() == L"--can-stage") {
+            const auto state = readState(target);
+            return state && canStage(*state, directory) ? 0 : 1;
+        }
+        return stageVersion(target, directory) ? 0 : 1;
+    }
+    if (arguments.size() == 2 && arguments.front() == L"--preview") {
+        std::error_code error;
+        const auto path = fs::absolute(arguments.back(), error);
+        if (error || _wcsicmp(path.extension().c_str(), L".sid") != 0 ||
+            !fs::is_regular_file(path, error)) return 2;
+        arguments.back() = path.native();
+        // Eine Vorschau darf nie eine Testversion bestätigen. Ihre eigene
+        // Sperre schützt nur vor Deinstallation, die Haupt-App darf starten.
+        SECURITY_ATTRIBUTES inherit{sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE};
+        const Handle lease(sharedLease(root, &inherit));
+        if (!lease) return 1;
+        const auto state = readState(root);
+        if (!state) return 1;
+        const auto &version = !state->active.empty() ? state->active :
+                              !state->trial.empty() ? state->trial : state->pending;
+        if (!haveExecutable(root, version)) return 1;
+        const Handle process(start(executable(root, version), arguments, lease.get()));
+        return process ? waitForExit(process.get()) : 1;
+    }
+    if (!resolvePaths(arguments)) return 2;
+    return launch(root, arguments);
+}

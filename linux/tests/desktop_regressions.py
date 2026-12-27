@@ -16,7 +16,10 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from vicious_sid.bridge import Engine
 from vicious_sid.window import PlayerWindow
-from vicious_sid.mpris import MPRIS
+from vicious_sid import WINDOWS
+
+if not WINDOWS:
+    from vicious_sid.mpris import MPRIS
 from fixtures import write_sid
 
 parser = argparse.ArgumentParser()
@@ -75,7 +78,9 @@ def launch(root, support):
         base / "bin/vicious-sid-desktop-engine",
         ["--support-dir", str(support), "--root", str(root)],
     )
-    window = PlayerWindow(engine, base / "resources", (base / "VERSION").read_text().strip())
+    window = PlayerWindow(
+        engine, base / "resources", (base / "VERSION").read_text(encoding="utf-8").strip()
+    )
     window.show()
     engine.failed.connect(failures.append)
     return engine, window
@@ -87,27 +92,28 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
     support = temporary / "Support"
     write_sid(root / "Reference.sid")
     engine, window = launch(root, support)
-    mpris = MPRIS(window)
+    mpris = None if WINDOWS else MPRIS(window)
     try:
         wait(lambda: window.state.get("state") == "Playing", "Autoplay")
-        assert mpris.active, "MPRIS-Dienst fehlt"
-        output = dbus(
-            "org.freedesktop.DBus.Properties.Get",
-            "org.mpris.MediaPlayer2.Player",
-            "PlaybackStatus",
-        )
-        assert "Playing" in output
-        dbus("org.mpris.MediaPlayer2.Player.Pause")
-        wait(lambda: window.state.get("state") == "Paused", "MPRIS-Pause")
-        output = dbus(
-            "org.freedesktop.DBus.Properties.Get",
-            "org.mpris.MediaPlayer2.Player",
-            "Position",
-        )
-        assert "int64" in output, output
-        dbus("org.mpris.MediaPlayer2.Player.Play")
-        wait(lambda: window.state.get("state") == "Playing", "MPRIS-Play")
-        checks.append("MPRIS Play/Pause und 64-Bit-Position")
+        if mpris:
+            assert mpris.active, "MPRIS-Dienst fehlt"
+            output = dbus(
+                "org.freedesktop.DBus.Properties.Get",
+                "org.mpris.MediaPlayer2.Player",
+                "PlaybackStatus",
+            )
+            assert "Playing" in output
+            dbus("org.mpris.MediaPlayer2.Player.Pause")
+            wait(lambda: window.state.get("state") == "Paused", "MPRIS-Pause")
+            output = dbus(
+                "org.freedesktop.DBus.Properties.Get",
+                "org.mpris.MediaPlayer2.Player",
+                "Position",
+            )
+            assert "int64" in output, output
+            dbus("org.mpris.MediaPlayer2.Player.Play")
+            wait(lambda: window.state.get("state") == "Playing", "MPRIS-Play")
+            checks.append("MPRIS Play/Pause und 64-Bit-Position")
         window.send("pause")
         wait(lambda: window.state.get("state") == "Paused", "Pause für Songende")
         for sub in range(3):
@@ -226,7 +232,7 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
         export = temporary / "collection.json"
         window.send("collectionExport", path=str(export))
         wait(export.exists, "Sammlungsexport")
-        document = json.loads(export.read_text())
+        document = json.loads(export.read_text(encoding="utf-8"))
         assert document.get("favorites") and document.get("notes")
         window.send("favorite", id="Reference.sid")
         wait(lambda: not any(r.get("favorite") for r in window.sidebar.rows), "Favorit entfernen")
@@ -302,12 +308,13 @@ with tempfile.TemporaryDirectory(prefix="vicious-desktop-regressions-") as direc
         )
         window.close()
         engine.close()
-        mpris.bus.unregisterService("org.mpris.MediaPlayer2.vicioussid")
-        mpris.bus.unregisterObject("/org/mpris/MediaPlayer2")
+        if mpris:
+            mpris.bus.unregisterService("org.mpris.MediaPlayer2.vicioussid")
+            mpris.bus.unregisterObject("/org/mpris/MediaPlayer2")
         # Auch ohne gespeicherten Dateindex muss die Sitzung nach dem Scan
         # wieder bei Subtune und Position ankommen.
         for candidate in support.glob("*.json"):
-            value = json.loads(candidate.read_text())
+            value = json.loads(candidate.read_text(encoding="utf-8"))
             if isinstance(value, dict) and "formatVersion" in value and "entries" in value:
                 candidate.unlink()
         engine, window = launch(root, support)

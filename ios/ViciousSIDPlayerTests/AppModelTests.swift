@@ -407,10 +407,23 @@ final class AppModelTests: XCTestCase {
         let declarations = try XCTUnwrap(
             Bundle.main.object(forInfoDictionaryKey: "UTImportedTypeDeclarations") as? [[String: Any]]
         )
-        let identifiers = declarations.compactMap { $0["UTTypeIdentifier"] as? String }
-        // Der Bezeichner muss zur zentralen Core-Konstante passen — sonst
-        // filtern die Dateidialoge auf einen Typ, den das System nicht kennt.
-        XCTAssertTrue(identifiers.contains(SidFileType.uti))
+        let sid = try XCTUnwrap(declarations.first { $0["UTTypeIdentifier"] as? String == SidFileType.uti })
+        let key = try XCTUnwrap(sid["UTTypeDescription"] as? String)
+        let documents = try XCTUnwrap(
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]])
+        let document = documents.first { ($0["LSItemContentTypes"] as? [String])?.contains(SidFileType.uti) == true }
+        XCTAssertEqual(document?["CFBundleTypeName"] as? String, key)
+
+        // Der Systemdialog und der plattformunabhängige Core sollen dieselbe Bezeichnung liefern.
+        for (language, expected) in ["de": "SID-Musikstück für Commodore 64", "en": "Commodore 64 SID tune"] {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: language, withExtension: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(url: url))
+            let description = bundle.localizedString(forKey: key, value: nil, table: "InfoPlist")
+            XCTAssertEqual(description, expected)
+            if language == CoreLocalization.languageCode {
+                XCTAssertEqual(description, SidFileType.localizedDescription)
+            }
+        }
     }
 
     // MARK: - Privacy-Manifest

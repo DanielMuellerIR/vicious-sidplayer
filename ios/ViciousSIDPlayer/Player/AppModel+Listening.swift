@@ -45,10 +45,7 @@ extension AppModel {
         let start =
             entryID.flatMap { id in list.entries.firstIndex { $0.id == id } }
             ?? (shuffle && !list.entries.isEmpty ? Int.random(in: list.entries.indices) : 0)
-        startListeningQueue(
-            ListeningQueue(
-                libraryID: Self.listeningCollectionID, name: list.displayName,
-                kind: .savedList, entries: list.entries, startingAt: start, shuffled: shuffle))
+        startListeningQueue(ListeningQueue(list: list, startingAt: start, shuffled: shuffle))
     }
 
     func startListeningQueue(_ proposed: ListeningQueue) {

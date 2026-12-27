@@ -28,12 +28,15 @@ guard = next(step["run"] for step in steps if step["name"] == "Verify latest sta
 with tempfile.TemporaryDirectory(prefix="vicious-sparkle-workflow-") as temporary:
     root = Path(temporary)
     (root / "VERSION").write_text("1.9.26\n")
+    (root / "scripts").mkdir()
+    selector = Path("scripts/latest-update-channels.py")
+    (root / selector).write_bytes((repo / selector).read_bytes())
     gh = root / "gh"
     gh.write_text("""#!/bin/bash
 set -eu
 case "$1" in
   release) printf '%s\\n' "$TEST_RELEASE_STATE" ;;
-  api) printf '%s\\n' "$TEST_LATEST_TAG" ;;
+  api) printf '%s\\n' "$TEST_HISTORY" ;;
   *) exit 1 ;;
 esac
 """)
@@ -54,14 +57,15 @@ fi
         RELEASE_TAG="v1.9.26",
         GITHUB_REPOSITORY="example/player",
         TEST_RELEASE_STATE="false\tfalse",
-        TEST_LATEST_TAG="v1.9.26",
+        TEST_HISTORY=json.dumps(["v1.9.26", ["Player.dmg"]]),
         TEST_HEAD="release-commit",
     )
     cases = [
         ("latest stable release", {}, True),
         ("draft", {"TEST_RELEASE_STATE": "true\tfalse"}, False),
         ("prerelease", {"TEST_RELEASE_STATE": "false\ttrue"}, False),
-        ("older release", {"TEST_LATEST_TAG": "v1.9.27"}, False),
+        ("older release", {"TEST_HISTORY": json.dumps(["v1.9.27", ["Player.dmg"]])}, False),
+        ("empty release", {"TEST_HISTORY": json.dumps(["v1.9.26", []])}, False),
         ("wrong checkout", {"TEST_HEAD": "other-commit"}, False),
         ("wrong version", {"RELEASE_TAG": "v1.9.25"}, False),
         ("malformed tag", {"RELEASE_TAG": "v1.9.26-rc1"}, False),
@@ -72,6 +76,18 @@ fi
             ["bash", "-c", guard], cwd=root, env=dict(base, **changes), capture_output=True
         )
         assert (result.returncode == 0) == succeeds, name
+    releases = [
+        ["v1.9.26", ["Player.dmg", "vicious-sid-player-1.9.26-linux-x86_64.tar.gz"]],
+        ["v1.9.27", ["ViciousSIDPlayer-1.9.27-windows-x64.exe"]],
+        ["v1.9.100", ["Player.dmg"]],
+    ]
+    for order in (releases, reversed(releases)):
+        history = "\n".join(map(json.dumps, order))
+        for tag, channel in zip(releases, ("linux", "windows", "macos")):
+            result = subprocess.check_output(
+                ["python3", selector, tag[0]], cwd=root, input=history, text=True
+            )
+            assert result.strip() == channel, result
     for step in steps:
         if "run" in step:
             subprocess.run(["bash", "-n"], input=step["run"], text=True, check=True)

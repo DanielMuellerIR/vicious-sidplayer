@@ -24,8 +24,8 @@ import Foundation
 // der Platte. Die werden bewusst NICHT in die Bibliothek kopiert — der Nutzer
 // hat sie ja nur kurz anhoeren wollen. Sie behalten ihren absoluten Pfad als
 // Identitaet. Beide Faelle stehen in derselben Zeichenkette und lassen sich
-// eindeutig unterscheiden: ein absoluter Pfad beginnt mit "/", ein relativer
-// Bibliothekspfad nie.
+// eindeutig unterscheiden: Absolute Pfade beginnen mit einem Trennzeichen oder unter Windows
+// mit einem Laufwerk. Bibliotheks-IDs verwenden immer Schrägstriche.
 
 /// Bildung und Umzug der stabilen Titel-Identitaet.
 public enum PlaylistTrackID {
@@ -48,11 +48,16 @@ public enum PlaylistTrackID {
 
     /// Liegt der Titel ausserhalb der Bibliothek?
     ///
-    /// Absolute Pfade beginnen mit "/", die relativen Pfade aus `MusicLibrary`
-    /// niemals — die Unterscheidung braucht also keine zweite gespeicherte
-    /// Angabe.
+    /// UNC- und Laufwerkspfade bleiben außerhalb der portablen Sammlungs-IDs.
     public static func isExternal(_ id: String) -> Bool {
-        id.hasPrefix("/")
+        #if os(Windows)
+            if id.hasPrefix("\\") { return true }
+            let bytes = id.utf8.prefix(3)
+            if bytes.count == 3 && bytes.dropFirst().first == 58 && (bytes.last == 47 || bytes.last == 92) {
+                return true
+            }
+        #endif
+        return id.hasPrefix("/")
     }
 
     /// Rechnet eine gespeicherte Identitaet auf die aktuelle Wurzel um.

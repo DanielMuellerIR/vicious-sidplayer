@@ -28,7 +28,8 @@ extension DesktopEngine {
 
         let rows: [DesktopLibraryState.Row]
         if folders, parsed.isEmpty, !favoritesOnly {
-            let lookup = Dictionary(uniqueKeysWithValues: playlist.tracks.enumerated().map { ($1.id, $0) })
+            let lookup = Dictionary(
+                playlist.tracks.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
             rows =
                 LibraryOutline.rows(of: folderTree, expanded: expanded).compactMap { item in
                     switch item {
@@ -65,6 +66,7 @@ extension DesktopEngine {
         let exportSelection = publishedExportSelection != exporter.selectedIDs ? exporter.selectedIDs : nil
         let collection = DesktopCollectionSnapshot(controller: collection, exportNotice: collectionExportNotice)
         let snapshot = DesktopState(
+            emptyBufferCount: audio.emptyBufferCount,
             activeLibraryID: libraryID, state: audio.state, elapsed: elapsed, duration: duration.seconds,
             elapsedText: PlaytimeFormat.string(elapsed), durationText: PlaytimeFormat.string(duration.seconds),
             durationSource: duration.source.rawValue, title: title.isEmpty ? currentTrack?.name ?? "—" : title,
@@ -90,6 +92,8 @@ extension DesktopEngine {
                 ?? playback.storageError ?? saved.error ?? "",
             export: .init(
                 state: String(describing: exporter.state), error: exporter.error ?? exporter.formatError ?? "",
+                format: exporter.format.rawValue,
+                formats: AudioExportFormat.allCases.filter(\.isAvailable).map(\.rawValue),
                 canExport: exporter.canExport,
                 progress: exporter.progress.map {
                     .init(
@@ -101,7 +105,7 @@ extension DesktopEngine {
             exportItems: exportItems?.map {
                 .init(
                     id: $0.id, title: $0.title, duration: $0.durationDescription, channels: $0.channels,
-                    filename: $0.fileName)
+                    activeChips: $0.activeChips, filename: $0.fileName)
             },
             exportSelected: exportSelection?.sorted(),
             collection: publishedCollection != collection ? collection.event : nil)

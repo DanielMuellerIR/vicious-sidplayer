@@ -7,7 +7,7 @@
 <h1 align="center">Vicious SID Player</h1>
 
 <p align="center">
-  <strong>Commodore 64 SID chiptune player: a single-file HTML5 version, native SwiftUI apps for macOS and iPhone, and desktop and command-line players for Linux.</strong>
+  <strong>Commodore 64 SID chiptune player: a single-file HTML5 version, native SwiftUI apps for macOS and iPhone, and desktop and command-line players for Linux and Windows.</strong>
 </p>
 
 <p align="center">
@@ -16,13 +16,14 @@
   <img src="src/Screenshot-light-en.png" width="760" alt="Vicious SID Player for macOS in light mode, showing the music library and three SID waveforms in the oscilloscope">
 </p>
 
-A self-contained Commodore 64 SID music player in four variants:
+A self-contained Commodore 64 SID music player in five variants:
 
 1. **HTML5 (`vicious-sid-player.html`)** — a single HTML file that runs straight from the file system via double click, no web server required.
 2. **Native macOS app (`Vicious SID Player.app`)** — SwiftUI desktop application with `AVAudioEngine` and a real-time oscilloscope.
 3. **Native iOS app (`ios/`)** — SwiftUI iPhone app with background playback, lock-screen controls, and folder import. Built from source with your own developer team; see [iOS app](#ios-app-iphone).
 
 4. **Linux desktop app (`linux/`)** — Qt Widgets interface with the same Swift core, ALSA audio and MPRIS media controls; see [Linux](#linux-desktop-app-and-cli).
+5. **Windows desktop app (`windows/`)** — Qt Widgets, the Swift core, WASAPI and Windows media controls. See [Windows](#windows-11-x64).
 
 None of the variants ship any SID files. Tunes are loaded via drag & drop, file dialog, (macOS app) by double-clicking a `.sid` file in Finder, or (iOS app) by importing a folder.
 
@@ -32,11 +33,14 @@ The player uses German when German is the first preferred system language and En
 
 ## Download
 
-Ready-made Apple Silicon builds of the macOS app are available as notarized DMGs on the [Releases page](https://github.com/DanielMuellerIR/vicious-sidplayer/releases). Download the DMG, open it, and drag the app into your Applications folder.
+- **Windows 11 x64** · [Setup 1.9.67](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.67/ViciousSIDPlayer-1.9.67-windows-x64.exe) · [SHA-256](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.67/ViciousSIDPlayer-1.9.67-windows-x64.exe.sha256)
+- **macOS (Apple Silicon)** · [DMG 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/Vicious.SID.Player.dmg)
+- **Linux x86_64** · [tar.gz 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/vicious-sid-player-1.9.64-linux-x86_64.tar.gz)
+- **HTML5** · [Player 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/vicious-sid-player.html)
 
-The HTML5 player is generated locally from the checked-in sources with
-`python3 build.py`; the generated `vicious-sid-player.html` is intentionally
-not tracked. It opens directly in the browser without a web server.
+Windows Setup installs the player for your user account. Its certificate is self-signed, so Windows may warn about an unknown publisher. [Installation and updates](#windows-11-x64)
+
+On macOS, open the notarized DMG and drag the app into Applications. The HTML file runs directly in a browser. You can also build it from source with `python3 build.py`.
 
 ---
 
@@ -250,6 +254,18 @@ swift build -c release          # builds .build/release/sidcheck
 
 ---
 
+## Windows 11 (x64)
+
+The x64 build also ran under Windows 11 ARM64 emulation in a virtual machine. Native ARM64 builds and Windows 10 are untested.
+
+Run `ViciousSIDPlayer-<version>-windows-x64.exe` to install the player and its runtimes for the current user. Select it for SID files using **Open with**. The **Preview in Vicious SID Player** command in the Explorer context menu opens a separate window for up to 30 seconds. Previewing a tune leaves your listening history and player session unchanged.
+
+Use **Ctrl+O** to open files or **Ctrl+Shift+O** to open a folder. **Ctrl+F** searches, **Ctrl+1** through **Ctrl+4** switch sidebar pages and **Ctrl+M** toggles the mini-player. **Ctrl+E** opens the export dialog for WAV, FLAC or AAC in M4A. Playback uses WASAPI and pauses when the default output changes. The installed version's `bin` directory contains `vicious-sid.exe` and `sidcheck.exe`.
+
+The free Authenticode certificate is self-signed. Windows may warn about an unknown publisher on first launch. **Help → Check for Updates** checks the Windows channel. You can turn off daily checks. Before installing an update with your approval, the player checks its Ed25519 signature with the same public key used on macOS and Linux, the package size, SHA-256 and the Windows publisher. The launcher switches versions on the next start. If the new version fails before confirming its first launch, the previous version remains available for rollback.
+
+[Windows build instructions and test limits (German)](windows/README.md)
+
 ## Linux (desktop app and CLI)
 
 [Verification 1.9.52](docs/validation-1.9.52.md).
@@ -436,7 +452,9 @@ The publishing script targets
 tracked audio and release artifacts, and with `--release` creates the matching
 GitHub release entry with the DMG asset.
 
-The macOS update feed is published by `.github/workflows/publish-appcast.yml`.
+Upload the packages and checksums for the platforms in this release before publishing the draft.
+`.github/workflows/publish-appcast.yml` signs the macOS, Linux and Windows update feeds.
+Platforms without a new package keep their existing signed feed.
 Before the first release, configure GitHub Pages and the project-specific signing
 secret as described in [the Sparkle release guide](docs/sparkle-release.md).
 

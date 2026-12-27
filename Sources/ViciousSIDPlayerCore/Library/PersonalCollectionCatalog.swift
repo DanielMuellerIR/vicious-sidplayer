@@ -35,7 +35,7 @@ public struct PersonalCollectionCatalog: Equatable, Sendable {
         for entry in context.library.entries {
             if Task.isCancelled { throw CancellationError() }
             let resolved = entry.url(relativeTo: root).resolvingSymlinksInPath().standardizedFileURL
-            let data = resolved.path.hasPrefix(root.path + "/") ? metadata(resolved) : nil
+            let data = LibraryPath.isContained(resolved, in: root) ? metadata(resolved) : nil
             contents[entry.id] = data?.md5
             tracks.append(.init(path: entry.id, md5: data?.md5, subtuneCount: data?.subtunes, unavailable: data == nil))
         }
