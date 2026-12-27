@@ -1,21 +1,18 @@
 """Echte Qt-Fenster bei variabler Skalierung, inklusive Tastatur und Accessibility."""
 
 import argparse
-import os
 from pathlib import Path
 import sys
 import tempfile
 import time
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAccessible, QFontDatabase
+from PySide6.QtGui import QAccessible, QFontMetrics
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "desktop"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "linux" / "tests"))
 from fixtures import write_sid  # noqa: E402
-from vicious_sid import localization  # noqa: E402
 
 
 def wait(condition, label):
@@ -27,16 +24,15 @@ def wait(condition, label):
 
 
 def check(bundle, output, language, work):
+    # Direkt aus dem gebauten Paket laden, damit fehlende Schriften auffallen.
+    sys.path.insert(0, str(bundle / "app"))
+    from vicious_sid import localization
+
     localization.LANGUAGE = language
     from vicious_sid.bridge import Engine
     from vicious_sid.window import PlayerWindow
 
     app = QApplication([])
-    # Das Offscreen-Plugin verwendet sonst eine Ersatzschrift mit fester Breite.
-    if app.platformName() == "offscreen":
-        fonts = Path(os.environ["SystemRoot"]) / "Fonts"
-        for font in ["segoeui.ttf", "segoeuib.ttf", "seguisb.ttf", "consola.ttf"]:
-            assert QFontDatabase.addApplicationFont(str(fonts / font)) >= 0
     app.setStyle("Fusion")
     output.mkdir(exist_ok=True, parents=True)
     music = work / "Übung"
@@ -55,7 +51,14 @@ def check(bundle, output, language, work):
         wait(lambda: window.state["state"] == "Paused", "Keine Pause")
         scale = round(window.devicePixelRatioF() * 100)
         print(language, scale, flush=True)
-        for width in (800, 1200, 1600):
+        # Beim echten Windows-Desktop begrenzt die verfügbare Fläche das Fenster.
+        # Die komplette Matrix läuft auf dem konfigurierten Offscreen-Bildschirm.
+        available = window.screen().availableGeometry().width()
+        widths = (800, 1200, 1600)
+        if app.platformName() == "windows":
+            widths = [width for width in widths if width <= available]
+            assert widths, "Bildschirm zu schmal für das Hauptfenster"
+        for width in widths:
             window.resize(width, 700)
             window.splitter.setSizes([240, width - 241])
             QTest.qWait(100)
@@ -77,6 +80,14 @@ def check(bundle, output, language, work):
                 window.change_setting("theme", theme)
                 window.apply_appearance()
                 QTest.qWait(80)
+                assert window.sidebar.search.fontInfo().family() == "Geist"
+                assert window.transport.duration.fontInfo().family() == "Geist Mono"
+                scope = window.analysis.scope
+                caption = "SID 3 V3 | SAW | [GATE:AUS] | Freq.: 9999 Hz | Hüllk.: 100% | STUMM"
+                assert (
+                    QFontMetrics(scope.trace_font).horizontalAdvance(caption) + 10
+                    <= scope.mutes[0].x()
+                )
                 if width == 1200 or scale == 100:
                     assert window.grab().save(
                         str(output / f"{language}-{scale}-{width}-{theme}.png")

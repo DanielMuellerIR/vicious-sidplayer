@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import time
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFontInfo
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from vicious_sid.bridge import Engine
@@ -64,6 +65,18 @@ with tempfile.TemporaryDirectory(prefix="vicious-gui-smoke-") as directory:
         wait(lambda: window.state.get("elapsed", 0) > 0.5, "Wiedergabefortschritt")
         window.send("pause")
         wait(lambda: window.state.get("state") == "Paused", "Pause")
+        # Den tatsächlich gewählten Schnitt abfragen, nicht nur den Wunsch aus dem Stylesheet.
+        assert app.property("viciousFontsLoaded")
+        assert window.sidebar.search.fontInfo().family() == "Geist"
+        for widget in (
+            window.transport.elapsed,
+            window.analysis.scope.filter,
+            window.mini_player.time,
+        ):
+            widget.ensurePolished()
+            assert widget.fontInfo().family() == "Geist Mono" and widget.fontInfo().fixedPitch()
+        trace = QFontInfo(window.analysis.scope.trace_font)
+        assert trace.family() == "Geist Mono" and trace.pixelSize() == 11
         position = window.state["elapsed"]
         QTest.qWait(300)
         app.processEvents()

@@ -264,7 +264,7 @@ def run():
         # Der Test bestätigt erst einen vollständigen Zustandsaustausch.
         def verify_start(state):
             if window.isVisible() and "state" in state and window.windowIcon().isNull() is False:
-                app.exit(0)
+                app.exit(0 if app.property("viciousFontsLoaded") else 4)
 
         engine.stateChanged.connect(verify_start)
         engine.failed.connect(lambda *_: app.exit(2))

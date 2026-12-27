@@ -1,4 +1,6 @@
-Vicious SID Player 1.9.67 brings the desktop player and command-line tools to Windows 11 x64. The Windows app supports WASAPI, the mini-player, a separate Explorer preview window, WAV, FLAC and AAC export, and signed updates with rollback. Linux and Windows share the Qt interface and can save collection audit reports as JSON.
+Vicious SID Player 1.9.68 brings the desktop player and command-line tools to Windows 11 x64. The Windows app supports WASAPI, the mini-player, a separate Explorer preview window, WAV, FLAC and AAC export, and signed updates with rollback. Linux and Windows share the Qt interface and can save collection audit reports as JSON.
+
+Windows and Linux now use Geist for the interface and Geist Mono for timers and registers. Larger oscilloscope labels stay clear of waveforms even in small windows.
 
 Before exporting an individual voice, the player checks that it is available in every selected track. Windows library scans include cloud files, and the player retries interrupted launcher upgrades.
 

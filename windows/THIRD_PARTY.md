@@ -18,3 +18,11 @@ FFmpeg und FFprobe werden als getrennte Programme verwendet. Der Build deaktivie
 Netzwerkzugriff, GPL- und Nonfree-Komponenten. Das Skript windows/installer/build-audio.sh
 enthält den genauen Quellstand, die Bezugsadresse, die Prüfsumme und den Bauaufruf.
 Die Lizenztexte liegen unter licenses/audio.
+
+# Geist und Geist Mono
+
+Die Desktop-App enthält unveränderte, statische OpenType-Schriften aus
+[Geist 1.10.0](https://github.com/vercel/geist-font/releases/tag/v1.10.0)
+unter der SIL Open Font License 1.1. Die Lizenz liegt im Paket unter
+`app/vicious_sid/assets/fonts/OFL.txt`, die Quellen und Prüfsummen in
+`SOURCE.json` im selben Ordner.

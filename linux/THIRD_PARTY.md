@@ -22,3 +22,10 @@ The Linux updater verifies Ed25519 signatures with [cryptography 50.0.2](https:/
 by the Python Cryptographic Authority (Apache-2.0 OR BSD-3-Clause). The binary
 wheel and its dependencies retain their license notices under `python/`. No
 cryptographic implementation is copied into the player.
+
+# Geist and Geist Mono
+
+The desktop UI bundles unmodified static OpenType fonts from
+[Geist 1.10.0](https://github.com/vercel/geist-font/releases/tag/v1.10.0)
+under the SIL Open Font License 1.1. See `ui/vicious_sid/assets/fonts/OFL.txt`
+and `SOURCE.json` in the same folder for the license, source and checksums.

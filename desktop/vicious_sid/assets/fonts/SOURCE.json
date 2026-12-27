@@ -1,0 +1,45 @@
+{
+  "project": "Geist",
+  "version": "1.10.0",
+  "source": "https://github.com/vercel/geist-font/releases/download/v1.10.0/geist-font-v1.10.0.zip",
+  "archive_sha256": "d1d0044f445342e257e83689207d38c0ebb027906b37f353d31ffb773af13232",
+  "license": "SIL Open Font License 1.1",
+  "files": {
+    "Geist-Regular.otf": {
+      "archive_path": "geist-font/Geist/otf/Geist-Regular.otf",
+      "bytes": 157508,
+      "sha256": "37be3ea1ce79a45d6e574b53954484eb9c86cd19c1d97257e7669587243c7d2f"
+    },
+    "Geist-Medium.otf": {
+      "archive_path": "geist-font/Geist/otf/Geist-Medium.otf",
+      "bytes": 162304,
+      "sha256": "6f2bf5ca27f6168467f3dbcc0a652e80ef64be1bbbed125140f3a8c7ee8008b7"
+    },
+    "Geist-SemiBold.otf": {
+      "archive_path": "geist-font/Geist/otf/Geist-SemiBold.otf",
+      "bytes": 164784,
+      "sha256": "0fc8c8f831bcd8ca737c352cc0a2b284fbc1f5da98be3785932f8adf82ba41d8"
+    },
+    "Geist-Bold.otf": {
+      "archive_path": "geist-font/Geist/otf/Geist-Bold.otf",
+      "bytes": 166516,
+      "sha256": "f43d57865de4fbcbfd76f5cd7b8c206427c7e305b1d4169011ceb2a2a3cad52c"
+    },
+    "GeistMono-Regular.otf": {
+      "archive_path": "geist-font/GeistMono/otf/GeistMono-Regular.otf",
+      "bytes": 171952,
+      "sha256": "fea56e5483e67d353d447da404d1ca47692db7eab0c60e82410d92f79346343c"
+    },
+    "GeistMono-Medium.otf": {
+      "archive_path": "geist-font/GeistMono/otf/GeistMono-Medium.otf",
+      "bytes": 174136,
+      "sha256": "caa9e234e2c74db4c1e9eb3aa4e2b55cc0811b0aa07fe876ea7a3207d3230e0d"
+    },
+    "GeistMono-Bold.otf": {
+      "archive_path": "geist-font/GeistMono/otf/GeistMono-Bold.otf",
+      "bytes": 179720,
+      "sha256": "17fa634da3456f2da5cc83e31140e20bcfe4c7db442b21d81ee1348ca1efabe2"
+    }
+  },
+  "modifications": "Unmodified font files. One trailing space removed from the license text."
+}

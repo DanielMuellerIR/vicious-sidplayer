@@ -33,9 +33,9 @@ Der Player verwendet Deutsch, wenn Deutsch die erste bevorzugte Systemsprache is
 
 ## Download
 
-- **Windows 11 x64** · [Setup 1.9.67](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.67/ViciousSIDPlayer-1.9.67-windows-x64.exe) · [SHA-256](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.67/ViciousSIDPlayer-1.9.67-windows-x64.exe.sha256)
+- **Windows 11 x64** · [Setup 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/ViciousSIDPlayer-1.9.68-windows-x64.exe) · [SHA-256](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/ViciousSIDPlayer-1.9.68-windows-x64.exe.sha256)
 - **macOS (Apple Silicon)** · [DMG 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/Vicious.SID.Player.dmg)
-- **Linux x86_64** · [tar.gz 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/vicious-sid-player-1.9.64-linux-x86_64.tar.gz)
+- **Linux x86_64** · [tar.gz 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/vicious-sid-player-1.9.68-linux-x86_64.tar.gz)
 - **HTML5** · [Player 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/vicious-sid-player.html)
 
 Das Windows-Setup installiert für dein Benutzerkonto. Das Zertifikat ist selbstsigniert, daher kann Windows vor einem unbekannten Herausgeber warnen. [Installation und Updates](#windows-11-x64)

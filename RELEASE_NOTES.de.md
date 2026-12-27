@@ -1,4 +1,6 @@
-Vicious SID Player 1.9.67 bringt den Desktop-Player und die Kommandozeilenwerkzeuge auf Windows 11 x64. Die Windows-App unterstützt WASAPI, den Mini-Player, eine separate Explorer-Kurzvorschau, WAV-, FLAC- und AAC-Export sowie signierte Updates mit Rückfall. Linux und Windows teilen sich die Qt-Oberfläche und können Sammlungsprüfungen als JSON speichern.
+Vicious SID Player 1.9.68 bringt den Desktop-Player und die Kommandozeilenwerkzeuge auf Windows 11 x64. Die Windows-App unterstützt WASAPI, den Mini-Player, eine separate Explorer-Kurzvorschau, WAV-, FLAC- und AAC-Export sowie signierte Updates mit Rückfall. Linux und Windows teilen sich die Qt-Oberfläche und können Sammlungsprüfungen als JSON speichern.
+
+Windows und Linux verwenden Geist für die Oberfläche und Geist Mono für Zeitangaben und Register. Die größeren Beschriftungen im Oszilloskop bleiben auch in kleinen Fenstern von den Wellenformen getrennt.
 
 Vor dem Export einer einzelnen Stimme prüft der Player alle ausgewählten Titel. Die Windows-Version erkennt auch Cloud-Dateien und holt einen unterbrochenen Austausch des Startprogramms nach.
 

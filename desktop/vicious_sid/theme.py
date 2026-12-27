@@ -1,6 +1,6 @@
 from pathlib import Path
-from . import SANS, WINDOWS
-from PySide6.QtGui import QColor, QPalette
+from . import MONO, SANS, WINDOWS
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 
 LIGHT = dict(
     side="#f5f5f7",
@@ -64,7 +64,30 @@ def contrast_colors():
     )
 
 
+def load_fonts(app):
+    """Qt verwaltet die Schriften für die Lebensdauer der Anwendung."""
+    if app.property("viciousFontsLoaded") is not None:
+        return
+    directory = Path(__file__).parent / "assets" / "fonts"
+    loaded = True
+    for family, styles in (
+        (SANS, ("Regular", "Medium", "SemiBold", "Bold")),
+        (MONO, ("Regular", "Medium", "Bold")),
+    ):
+        for style in styles:
+            path = directory / f"{family.replace(' ', '')}-{style}.otf"
+            font_id = QFontDatabase.addApplicationFont(str(path))
+            if font_id < 0 or family not in QFontDatabase.applicationFontFamilies(font_id):
+                loaded = False
+    # Auch Qt-Dialoge ohne eigenes Stylesheet übernehmen die Grundschrift.
+    font = QFont(SANS)
+    font.setPixelSize(13)
+    app.setFont(font)
+    app.setProperty("viciousFontsLoaded", loaded)
+
+
 def apply_theme(app, dark):
+    load_fonts(app)
     contrast = contrast_colors()
     colors = contrast or (DARK if dark else LIGHT)
     if contrast:

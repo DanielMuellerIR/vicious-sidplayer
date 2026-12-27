@@ -52,7 +52,12 @@ class Scope(QWidget):
             button.setParent(self)
         self.filter = QPushButton(tr("FILTER: AN"), self)
         self.filter.setProperty("plain", True)
-        self.filter.setStyleSheet("font-family: monospace; font-size: 9px;")
+        # Gleiche logische Pixelgröße auf beiden Plattformen, auch bei 100 %.
+        self.trace_font = QFont(MONO)
+        self.trace_font.setPixelSize(11)
+        self.trace_font.setWeight(QFont.Weight.Medium)
+        self.filter_style = f'font-family: "{MONO}"; font-size: 11px; font-weight: 500;'
+        self.filter.setStyleSheet(self.filter_style)
         self.filter.setAccessibleName(tr("SID-Filter"))
         self.filter.clicked.connect(lambda: window.send("filter"))
         self.filter.resize(100, 24)
@@ -131,7 +136,8 @@ class Scope(QWidget):
             self.filter.setVisible(self.mode == 0)
             self.filter.setText(tr("FILTER: AN") if s.get("filter", True) else tr("FILTER: AUS"))
             self.filter.setStyleSheet(
-                f"font-family: monospace; font-size: 9px; color: {self.window.colors['traces'][1] if s.get('filter', True) else '#ff453a'};"
+                self.filter_style
+                + f" color: {self.window.colors['traces'][1] if s.get('filter', True) else '#ff453a'};"
             )
         self.sync_activity()
         # Der lokale Zeichentakt läuft unabhängig von Pipe-Antworten.
@@ -152,10 +158,15 @@ class Scope(QWidget):
             self.update()
         self.paint_state = paint_state
 
+    def lane_height(self):
+        # Den Platz für die Fußzeile nur einmal unter der dritten Spur abziehen.
+        return (self.height() - self.filter.height()) / 3
+
     def resizeEvent(self, event):
         for v in range(3):
-            self.mutes[v].move(self.width() - 60, round(self.height() / 3 * v) + 1)
-            self.solos[v].move(self.width() - 32, round(self.height() / 3 * v) + 1)
+            top = round(self.lane_height() * v) + 1
+            self.mutes[v].move(self.width() - 60, top)
+            self.solos[v].move(self.width() - 32, top)
         self.filter.move(2, self.height() - 25)
         super().resizeEvent(event)
 
@@ -195,9 +206,13 @@ class Scope(QWidget):
         for y in range(8):
             p.drawLine(QPointF(0, h / 8 * y), QPointF(w, h / 8 * y))
         show = s.get("state") in ("Playing", "Paused")
+        ch = self.lane_height()
+        # Jede Spur hat oben Bedienelemente, unten reicht ein kleiner Abstand.
+        # Dadurch bleibt die Welle auch bei minimaler Höhe gut erkennbar.
+        header = self.mutes[0].height() + 2
+        half_wave = max(0, (ch - header - 3) / 2)
         for v, voice in enumerate(chip["voices"]):
-            ch = h / 3
-            baseline = ch * v + ch / 2
+            baseline = ch * v + header + half_wave
             frequency = voice.get("hertz", 0) if show else 0
             env = voice.get("envelope", 0) if show else 0
             waveform = voice.get("waveform", 0) if show else 0
@@ -205,7 +220,7 @@ class Scope(QWidget):
             gate = voice.get("gate", 0) if show else 0
             p.setPen(QPen(QColor(c["baseline"]), 1))
             p.drawLine(QPointF(0, baseline), QPointF(w, baseline))
-            amplitude = env * ch * 0.38 if show else 0
+            amplitude = env * min(ch * 0.38, half_wave) if show else 0
             wavelength = min(300, max(10, 3000 / frequency)) if frequency > 10 else 150
             phase = (frequency * self.phase_time * 0.02) % 1 if frequency > 0 else 0
             points = []
@@ -233,7 +248,9 @@ class Scope(QWidget):
             # Einzelne Linien vermeiden Qts teure Konturberechnung für eng
             # gefaltete, durchgehende Pfade; Linienstärke und Glättung bleiben.
             p.drawLines([QLineF(a, b) for a, b in zip(points, points[1:])])
-            p.setFont(QFont(MONO, 7))
+            p.setFont(self.trace_font)
+            if muted:
+                p.setPen(QColor(c["secondary"]))
             name = next(
                 (
                     name
@@ -256,7 +273,7 @@ class Scope(QWidget):
             )
             p.drawText(QPointF(10, ch * v + 15), text)
         p.setPen(QColor(c["traces"][1]))
-        p.setFont(QFont(MONO, 7))
+        p.setFont(self.trace_font)
         p.drawText(
             QRectF(110, h - 22, w - 120, 20),
             Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,

@@ -33,9 +33,9 @@ The player uses German when German is the first preferred system language and En
 
 ## Download
 
-- **Windows 11 x64** · [Setup 1.9.67](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.67/ViciousSIDPlayer-1.9.67-windows-x64.exe) · [SHA-256](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.67/ViciousSIDPlayer-1.9.67-windows-x64.exe.sha256)
+- **Windows 11 x64** · [Setup 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/ViciousSIDPlayer-1.9.68-windows-x64.exe) · [SHA-256](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/ViciousSIDPlayer-1.9.68-windows-x64.exe.sha256)
 - **macOS (Apple Silicon)** · [DMG 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/Vicious.SID.Player.dmg)
-- **Linux x86_64** · [tar.gz 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/vicious-sid-player-1.9.64-linux-x86_64.tar.gz)
+- **Linux x86_64** · [tar.gz 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/vicious-sid-player-1.9.68-linux-x86_64.tar.gz)
 - **HTML5** · [Player 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/vicious-sid-player.html)
 
 Windows Setup installs the player for your user account. Its certificate is self-signed, so Windows may warn about an unknown publisher. [Installation and updates](#windows-11-x64)
