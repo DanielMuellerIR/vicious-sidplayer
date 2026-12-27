@@ -22,7 +22,9 @@ concurrency:
 jobs:
   windows-signature:
     runs-on: windows-2025
-    if: github.event_name != 'release' || github.event.release.prerelease == false
+    if: >-
+      github.event_name != 'release' ||
+      (github.event.release.prerelease == false && !startsWith(github.event.release.tag_name, 'cli-v'))
     permissions:
       contents: read
     outputs:
@@ -60,7 +62,9 @@ jobs:
   appcast:
     needs: windows-signature
     runs-on: macos-15
-    if: github.event_name != 'release' || github.event.release.prerelease == false
+    if: >-
+      github.event_name != 'release' ||
+      (github.event.release.prerelease == false && !startsWith(github.event.release.tag_name, 'cli-v'))
     timeout-minutes: 30
     environment:
       name: github-pages

@@ -36,7 +36,8 @@ Der Player verwendet Deutsch, wenn Deutsch die erste bevorzugte Systemsprache is
 
 - **Windows 11 x64** · [Setup 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/ViciousSIDPlayer-1.9.68-windows-x64.exe) · [SHA-256](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/ViciousSIDPlayer-1.9.68-windows-x64.exe.sha256)
 - **macOS (Apple Silicon)** · [DMG 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/Vicious.SID.Player.dmg)
-- **Linux x86_64** · [tar.gz 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/vicious-sid-player-1.9.68-linux-x86_64.tar.gz)
+- **Linux-Desktop x86_64** · [tar.gz 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/vicious-sid-player-1.9.68-linux-x86_64.tar.gz)
+- **Linux-Kommandozeile x86_64** · [.deb 1.9.69](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/cli-v1.9.69/vicious-sid_1.9.69_amd64.deb) · [SHA-256](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/cli-v1.9.69/vicious-sid_1.9.69_amd64.deb.sha256)
 - **HTML5** · [Player 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/vicious-sid-player.html)
 
 Das Windows-Setup installiert für dein Benutzerkonto. Das Zertifikat ist selbstsigniert, daher kann Windows vor einem unbekannten Herausgeber warnen. [Installation und Updates](#windows-11-x64)
@@ -341,6 +342,8 @@ Der Player meldet sich außerdem per **MPRIS2** am Session-Bus an, sodass Medien
 Die Wiedergabe läuft über ALSA und funktioniert damit auch mit PipeWire und PulseAudio. Alles Menschenlesbare — Titel, Autor, Fehler — geht nach stderr, damit stdout ein sauberer Audiostrom bleibt. Exit-Codes: `0` = Erfolg, `1` = Argument- oder Parser-Fehler, `2` = I/O-Fehler.
 
 ### Paketierung
+
+Das heruntergeladene Paket installierst du mit `sudo apt install ./vicious-sid_1.9.69_amd64.deb`. Die Hilfe zeigt `vicious-sid --help`.
 
 `build_deb.sh` erzeugt ein Debian-Paket für die CLI mit Desktop-Eintrag
 für `audio/prs.sid` und App-Symbol. Die Projektlizenz und die Lizenz der

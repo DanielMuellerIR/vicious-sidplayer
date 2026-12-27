@@ -36,7 +36,8 @@ The player uses German when German is the first preferred system language and En
 
 - **Windows 11 x64** · [Setup 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/ViciousSIDPlayer-1.9.68-windows-x64.exe) · [SHA-256](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/ViciousSIDPlayer-1.9.68-windows-x64.exe.sha256)
 - **macOS (Apple Silicon)** · [DMG 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/Vicious.SID.Player.dmg)
-- **Linux x86_64** · [tar.gz 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/vicious-sid-player-1.9.68-linux-x86_64.tar.gz)
+- **Linux desktop x86_64** · [tar.gz 1.9.68](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.68/vicious-sid-player-1.9.68-linux-x86_64.tar.gz)
+- **Linux command line x86_64** · [.deb 1.9.69](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/cli-v1.9.69/vicious-sid_1.9.69_amd64.deb) · [SHA-256](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/cli-v1.9.69/vicious-sid_1.9.69_amd64.deb.sha256)
 - **HTML5** · [Player 1.9.64](https://github.com/DanielMuellerIR/vicious-sidplayer/releases/download/v1.9.64/vicious-sid-player.html)
 
 Windows Setup installs the player for your user account. Its certificate is self-signed, so Windows may warn about an unknown publisher. [Installation and updates](#windows-11-x64)
@@ -335,6 +336,8 @@ The player also registers with **MPRIS2** on the session bus, so media keys and 
 Playback goes through ALSA and therefore works with PipeWire and PulseAudio too. Everything human-readable — title, author, errors — goes to stderr, so stdout stays a clean audio stream. Exit codes: `0` = success, `1` = argument or parser error, `2` = I/O error.
 
 ### Packaging
+
+Install the downloaded package with `sudo apt install ./vicious-sid_1.9.69_amd64.deb`. Then run `vicious-sid --help`.
 
 `build_deb.sh` creates a Debian package for the CLI with a desktop entry for
 `audio/prs.sid` and an application icon. The project and Swift runtime licenses

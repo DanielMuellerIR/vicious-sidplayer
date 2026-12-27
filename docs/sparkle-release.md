@@ -41,6 +41,10 @@ Einchecken des Workflows veröffentlicht keinen Feed.
    den signierten Appcast. Bei einem nachträglichen Asset-Upload oder einer
    Wiederholung einen neuen Workflow-Lauf mit dem entsprechenden Tag starten.
 
+Das eigenständige Debian-Paket für die Kommandozeile verwendet einen Tag der
+Form `cli-v1.9.69`. Dieses Release wird ohne Kennzeichnung als neueste Version
+veröffentlicht. Der Veröffentlichungstrigger überspringt `cli-v`-Tags.
+
 Der Workflow verwendet den Quelltext des geprüften Tags. Je Plattform zählt
 die höchste stabile Versionsnummer mit passendem Paket. Andere Kanäle behalten
 ihren signierten Stand. Der Workflow prüft die Auswahl unmittelbar vor dem Upload

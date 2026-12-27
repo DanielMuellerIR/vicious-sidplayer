@@ -69,6 +69,7 @@ fi
         ("wrong checkout", {"TEST_HEAD": "other-commit"}, False),
         ("wrong version", {"RELEASE_TAG": "v1.9.25"}, False),
         ("malformed tag", {"RELEASE_TAG": "v1.9.26-rc1"}, False),
+        ("CLI release dispatched manually", {"RELEASE_TAG": "cli-v1.9.26"}, False),
         ("missing release state", {"TEST_RELEASE_STATE": ""}, False),
     ]
     for name, changes, succeeds in cases:
@@ -82,7 +83,8 @@ fi
         ["v1.9.100", ["Player.dmg"]],
     ]
     for order in (releases, reversed(releases)):
-        history = "\n".join(map(json.dumps, order))
+        cli = ["cli-v1.9.101", ["vicious-sid_1.9.101_amd64.deb"]]
+        history = "\n".join(map(json.dumps, [cli, *order]))
         for tag, channel in zip(releases, ("linux", "windows", "macos")):
             result = subprocess.check_output(
                 ["python3", selector, tag[0]], cwd=root, input=history, text=True
