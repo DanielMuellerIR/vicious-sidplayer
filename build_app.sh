@@ -45,6 +45,8 @@ ditto "$SPARKLE_SOURCE" "$SPARKLE_FRAMEWORK"
 # Die Haupt-App ist nicht sandboxed; nur ihre Quick-Look-Extension ist es.
 rm -rf "$SPARKLE_FRAMEWORK/Versions/B/XPCServices" "$SPARKLE_FRAMEWORK/XPCServices"
 cp "$SPARKLE_LICENSE" "$RESOURCES_DIR/Sparkle-LICENSE.txt"
+install -m 0644 LICENSE "$RESOURCES_DIR/LICENSE"
+cmp LICENSE "$RESOURCES_DIR/LICENSE"
 
 echo "=== Assembling Quick Look extension (.appex) ==="
 # Die Quick-Look-Preview-Extension spielt .sid-Dateien direkt im Finder ab

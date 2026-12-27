@@ -2,7 +2,7 @@
 
 Stand: 2026-10-18. Ausgangspunkt: v1.9.26.
 
-Dieser Plan setzt die [Erweiterungsanalyse](feature-opportunities.md) um. Jede Stufe umfasst Detailentwurf, Implementierung und Abnahme. Die Budgets sind Aufwandsschätzungen.
+Dieser Plan setzt die [Erweiterungsanalyse](feature-opportunities.md) um. Jede Stufe umfasst Detailentwurf, Implementierung und Abnahme. Die Budgets sind Aufwandsschätzungen. Die [Release Notes](../RELEASE_NOTES.de.md) dokumentieren die Änderungen je Version.
 
 | Paket | Ziel | Budget | Status |
 |---|---|---|---|
@@ -14,16 +14,16 @@ Dieser Plan setzt die [Erweiterungsanalyse](feature-opportunities.md) um. Jede S
 | 05 | Verlauf, Lesezeichen und Notizen | 6–10 h | Abgeschlossen in v1.9.32; native und HTML5-Abnahme bestanden |
 | 06 | Nativer Austausch persönlicher Sammlungsdaten | 6–10 h | Auf Mac und iPhone in v1.9.35 abgenommen |
 | 06b | Sammlungsaustausch in HTML5 | 4–6 h | Abgeschlossen in v1.9.36; nativer Rundlauf und Browser-Speicherschutz geprüft |
-| 07 | Solo und getrennte Multi-SID-Steuerung | 4–6 h | In v1.9.37 abgenommen; Filterzustand beim Muten in v1.9.43 korrigiert ([Prüfstand](validation-1.9.43.md)) |
+| 07 | Solo und getrennte Multi-SID-Steuerung | 4–6 h | In v1.9.37 abgenommen; Filterzustand beim Muten in v1.9.43 korrigiert |
 | 08 | Piano-, Registeransicht und A/B-Schleifen | 8–12 h | In v1.9.39 auf Mac, iPhone und HTML5 abgenommen ([Prüfstand](validation-1.9.39.md)) |
-| 09 | Batch-WAV-Export und Mixwahl | 6–10 h | In v1.9.40 auf Mac und iPhone abgenommen ([Prüfstand](validation-1.9.40.md)) |
-| 10 | Weitere Exportformate | 4–8 h | M4A und FLAC in v1.9.41 auf Mac und iPhone abgenommen ([Prüfstand](validation-1.9.41.md)) |
-| 11 | Sammlungsprüfung und Wiederfinden | 6–10 h | In v1.9.42 auf Mac, iPhone und HTML5 abgenommen ([Prüfstand](validation-1.9.42.md)) |
-| 12 | Formatkompatibilität und klare Grenzen | 6–12 h | In v1.9.44 auf Mac, iPhone-Simulator und HTML5 abgenommen ([Grenzen](sid-compatibility.md), [Prüfstand](validation-1.9.44.md)) |
-| 13 | Tastatur, VoiceOver und anpassungsfähiges Layout | 4–8 h | In v1.9.45 auf Mac, HTML5 und iPhone-Simulator abgenommen; iPhone-VoiceOver/externe Tastatur bleiben Geräteabnahme ([Prüfstand](validation-1.9.45.md)) |
+| 09 | Batch-WAV-Export und Mixwahl | 6–10 h | In v1.9.40 auf Mac und iPhone abgenommen |
+| 10 | Weitere Exportformate | 4–8 h | M4A und FLAC in v1.9.41 auf Mac und iPhone abgenommen |
+| 11 | Sammlungsprüfung und Wiederfinden | 6–10 h | In v1.9.42 auf Mac, iPhone und HTML5 abgenommen |
+| 12 | Formatkompatibilität und klare Grenzen | 6–12 h | In v1.9.44 auf Mac, iPhone-Simulator und HTML5 abgenommen ([Kompatibilitätsgrenzen](sid-compatibility.md)) |
+| 13 | Tastatur, VoiceOver und anpassungsfähiges Layout | 4–8 h | In v1.9.45 auf Mac, HTML5 und iPhone-Simulator abgenommen; iPhone-VoiceOver/externe Tastatur bleiben Geräteabnahme |
 | 14 | Energie und Zeichenlast | 4–8 h | Abgeschlossen in v1.9.46; Akkulaufzeit bleibt Geräteabnahme ([Prüfstand](validation-1.9.46.md)) |
 | 15 | Gezieltes 6581-Filter-Tuning | 6–10 h | Abgeschlossen in v1.9.47: 44,1-kHz-Klang bitgenau erhalten, 48 kHz angeglichen ([Prüfstand](validation-1.9.47.md)) |
-| 16 | Reale iPhone-Geräteabnahme und Abschluss | 4–8 h | Software-Prüfungen und Unterbrechungskorrektur in v1.9.48; Auswahl- und Layoutnacharbeit in v1.9.49; Oszi-Bedienung in v1.9.50. Teilrückmeldung vom Gerät liegt vor, sporadischer Stopp und vollständige Geräteabnahme bleiben offen ([Auswahl](validation-1.9.49.md), [Oszi-Bedienung](validation-1.9.50.md)) |
+| 16 | Reale iPhone-Geräteabnahme und Abschluss | 4–8 h | Software-Prüfungen und Unterbrechungskorrektur in v1.9.48; Auswahl- und Layoutnacharbeit in v1.9.49; Oszi-Bedienung in v1.9.50. Teilrückmeldung vom Gerät liegt vor, sporadischer Stopp und vollständige Geräteabnahme bleiben offen ([Geräteprüfliste](../ios/GERAETETEST.md)) |
 
 18 Pakete, insgesamt 100–170 Stunden geschätzter Aufwand. Der Verlauf erhält einen weiteren Tab an derselben Stelle wie Bibliothek/Playlist. Die App bleibt ein Player mit einem Koordinator. Gemeinsame Wiedergabe- und Sammlungsregeln liegen im Core; HTML5 bleibt als lokale Einzeldatei ohne Server nutzbar.
 

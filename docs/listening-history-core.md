@@ -1,6 +1,6 @@
 # Verlauf, Lesezeichen und persönliche Notizen
 
-Stand: 2026-10-18. AP05 bindet das Datenmodell an die native Wiedergabe und einen Verlaufstab neben Musik, Listen und Folge an. Die portable HTML5-App verwendet dieselben Aufbewahrungsregeln; ihre Hörzeitschwelle ist unten gesondert beschrieben. Die Abnahme für v1.9.32 ist abgeschlossen; siehe [Prüfstand](validation-1.9.32.md).
+Stand: 2026-10-18. AP05 bindet das Datenmodell an die native Wiedergabe und einen Verlaufstab neben Musik, Listen und Folge an. Die portable HTML5-App verwendet dieselben Aufbewahrungsregeln; ihre Hörzeitschwelle ist unten gesondert beschrieben. Die Abnahme für v1.9.32 ist abgeschlossen; die [Release Notes](../RELEASE_NOTES.de.md) dokumentieren die Änderungen.
 
 `ListeningHistoryRecorder` verarbeitet Beobachtungen mit monotoner Zeit, tatsächlichem Wiedergabestatus, Datei-/Subtune-Identität und Position. Eine vorbereitete Datei erzeugt kein Ereignis. Ein Positionssprung zählt nur die inzwischen wirklich vergangene Wiedergabezeit. Pause und Subtune-Repeat behalten dieselbe Episode; nach einem Wechsel oder einer Pause über 15 Minuten beginnt eine neue. Mehr als 30 Sekunden ohne Beobachtung werden nicht nachträglich als sicher gehörte Zeit ausgegeben. Die Mindestzeit ist zehn Sekunden oder die halbe bekannte Dauer, mindestens eine Sekunde.
 

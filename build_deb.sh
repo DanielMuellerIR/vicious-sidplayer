@@ -15,7 +15,8 @@
 #   /usr/bin/vicious-sid                                    das Binary
 #   /usr/share/applications/vicious-sid.desktop             Dateizuordnung
 #   /usr/share/icons/hicolor/256x256/apps/vicious-sid.png   Icon
-#   /usr/share/doc/vicious-sid/copyright                    Lizenz
+#   /usr/share/doc/vicious-sid/copyright                    Projektlizenz
+#   /usr/share/doc/vicious-sid/Swift-LICENSE.txt            Swift-Laufzeit
 #
 # Der MIME-Typ audio/prs.sid wird bewusst NICHT mitgeliefert: shared-mime-info
 # kennt ihn systemweit bereits (audio/prs.sid:*.sid). Eigene Regeln waeren
@@ -70,6 +71,10 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
 fi
 [ -f "$BIN" ] || { echo "Fehler: '$BIN' nicht gefunden." >&2; exit 1; }
 
+# Die Swift-Laufzeit steckt auch im eigenständigen CLI-Paket.
+SWIFT_LICENSE="linux/licenses/Swift-LICENSE.txt"
+echo "770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55  $SWIFT_LICENSE" | sha256sum -c -
+
 # --- Paketbaum zusammenstellen ---------------------------------------------
 
 STAGE="$(mktemp -d)"
@@ -78,6 +83,7 @@ trap 'rm -rf "$STAGE"' EXIT
 install -Dm755 "$BIN"                                 "$STAGE/usr/bin/$PKG_NAME"
 install -Dm644 packaging/linux/$PKG_NAME.desktop      "$STAGE/usr/share/applications/$PKG_NAME.desktop"
 install -Dm644 LICENSE                                "$STAGE/usr/share/doc/$PKG_NAME/copyright"
+install -Dm644 "$SWIFT_LICENSE"                       "$STAGE/usr/share/doc/$PKG_NAME/Swift-LICENSE.txt"
 mkdir -p "$STAGE/usr/share/$PKG_NAME"
 cp -R Sources/ViciousSIDPlayerCore/Resources \
     "$STAGE/usr/share/$PKG_NAME/ViciousSIDPlayer_ViciousSIDPlayerCore.resources"
@@ -132,6 +138,9 @@ OUT="${PKG_NAME}_${VERSION}_${ARCH}.deb"
 # --root-owner-group: alle Dateien gehoeren im Paket root, ohne dass wir das
 # Skript selbst als root oder unter fakeroot laufen lassen muessten.
 dpkg-deb --build --root-owner-group "$STAGE" "$OUT" >/dev/null
+# Erst nach dem Bau entpacken. Das temporäre Verzeichnis räumt der EXIT-Trap auf.
+dpkg-deb --extract "$OUT" "$STAGE/verified"
+cmp "$STAGE/verified/usr/share/doc/$PKG_NAME/Swift-LICENSE.txt" "$SWIFT_LICENSE"
 
 echo
 echo "==> Fertig: $OUT"

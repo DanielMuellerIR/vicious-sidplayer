@@ -28,6 +28,7 @@ class JavaScriptBuildTests(unittest.TestCase):
                 "sid-loop-worker.js",
                 "sidplayer.js",
                 "VERSION",
+                "LICENSE",
             ]:
                 shutil.copyfile(builder.HERE / name, stage / name)
             shutil.copytree(builder.SRC_DIR, stage / "src")
@@ -38,6 +39,8 @@ class JavaScriptBuildTests(unittest.TestCase):
                 patch.object(builder, "SRC_DIR", stage / "src"),
             ):
                 html = builder.build(minify=minify).read_text()
+            license_text = (stage / "LICENSE").read_text(encoding="utf-8")
+            self.assertTrue(html.endswith(f"</html>\n<!--\n{license_text}-->\n"))
         scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
         self.assertEqual(len(scripts), 1)
         return scripts[0]

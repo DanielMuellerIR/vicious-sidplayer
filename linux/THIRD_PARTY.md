@@ -1,4 +1,6 @@
-# Qt for Python
+# Third-party notices for Linux
+
+## Qt for Python
 
 The Linux interface uses unmodified PySide6 Essentials and Shiboken 6.12.0,
 loaded dynamically from the `python/` directory. The player source is included
@@ -23,7 +25,16 @@ by the Python Cryptographic Authority (Apache-2.0 OR BSD-3-Clause). The binary
 wheel and its dependencies retain their license notices under `python/`. No
 cryptographic implementation is copied into the player.
 
-# Geist and Geist Mono
+## Swift and system libraries
+
+The desktop engine and the separate command-line player link the Swift runtime
+statically. The desktop archive includes the Apache License 2.0 with Runtime
+Library Exception as `licenses/Swift-LICENSE.txt`. The command-line Debian
+package installs the same text at `/usr/share/doc/vicious-sid/Swift-LICENSE.txt`.
+The build checks the copy inside the finished Debian package. Linux supplies
+ALSA and D-Bus, plus Python and the graphics libraries for the desktop player.
+
+## Geist and Geist Mono
 
 The desktop UI bundles unmodified static OpenType fonts from
 [Geist 1.10.0](https://github.com/vercel/geist-font/releases/tag/v1.10.0)

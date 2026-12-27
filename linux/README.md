@@ -131,8 +131,8 @@ Platform differences:
 
 - Qt replaces SwiftUI/AppKit. Window decorations, the in-window Linux menu
   bar, file dialogs and font rasterization follow the Linux desktop.
-- Liberation Sans/Mono replace Apple's system fonts. Independently drawn
-  vector icons replace SF Symbols; the original application icon is shared.
+- The app bundles Geist and Geist Mono. It uses its own vector icons and
+  the same application icon as the macOS and Windows builds.
 - AudioToolbox and Sparkle are Apple frameworks. Linux currently exports WAV
   and uses its own signed GitHub updater; M4A/FLAC system encoding and the
   Sparkle interface are unavailable.

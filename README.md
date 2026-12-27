@@ -16,12 +16,11 @@
   <img src="src/Screenshot-light-en.png" width="760" alt="Vicious SID Player for macOS in light mode, showing the music library and three SID waveforms in the oscilloscope">
 </p>
 
-A self-contained Commodore 64 SID music player in five variants:
+Open your own Commodore 64 SID collection on any of these platforms.
 
 1. **HTML5 (`vicious-sid-player.html`)** — a single HTML file that runs straight from the file system via double click, no web server required.
 2. **Native macOS app (`Vicious SID Player.app`)** — SwiftUI desktop application with `AVAudioEngine` and a real-time oscilloscope.
-3. **Native iOS app (`ios/`)** — SwiftUI iPhone app with background playback, lock-screen controls, and folder import. Built from source with your own developer team; see [iOS app](#ios-app-iphone).
-
+3. **Native iOS app (`ios/`)** — SwiftUI iPhone app with background playback, lock-screen controls, and folder import. Build it from source with your own developer team. See [iOS app](#ios-app-iphone).
 4. **Linux desktop app (`linux/`)** — Qt Widgets interface with the same Swift core, ALSA audio and MPRIS media controls; see [Linux](#linux-desktop-app-and-cli).
 5. **Windows desktop app (`windows/`)** — Qt Widgets, the Swift core, WASAPI and Windows media controls. See [Windows](#windows-11-x64).
 
@@ -30,6 +29,8 @@ None of the variants ship any SID files. Tunes are loaded via drag & drop, file 
 The player uses German when German is the first preferred system language and English otherwise. Restart the app after changing languages. The HTML5 player uses the browser’s first preferred language when you reload the page.
 
 ---
+
+[Release notes](RELEASE_NOTES.md)
 
 ## Download
 
@@ -41,6 +42,9 @@ The player uses German when German is the first preferred system language and En
 Windows Setup installs the player for your user account. Its certificate is self-signed, so Windows may warn about an unknown publisher. [Installation and updates](#windows-11-x64)
 
 On macOS, open the notarized DMG and drag the app into Applications. The HTML file runs directly in a browser. You can also build it from source with `python3 build.py`.
+
+SID files, the listening history and imported HVSC databases are read locally.
+Desktop update checks contact GitHub. See [Windows updates](windows/README.md#signaturen-und-selbstupdate), [Linux updates](linux/README.md#github-updates), or [macOS update configuration](docs/sparkle-release.md).
 
 ---
 
@@ -55,7 +59,7 @@ On macOS, open the notarized DMG and drag the app into Applications. The HTML fi
 - **Real song lengths (macOS and iPhone)**: Reads the HVSC `Songlengths.md5` database (imported in iPhone settings; chosen or found automatically next to the collection on Mac) so the position slider and auto-advance use the actual tune length. Tunes without a database entry are analyzed in the background on first play (if they end in silence) and the result is cached.
 - **Tune notes (macOS and iPhone)**: Reads the HVSC `STIL.txt` (imported in iPhone settings; chosen or found automatically next to the collection on Mac) and shows what does not fit into the SID file header — which original a tune covers, who wrote the melody, notes on individual subtunes. The database belongs to the HVSC project and is not bundled.
 - **Listening lists and queue (macOS, iPhone, HTML5)**: The tabs **Music**, **Lists**, **Queue**, and **History** share the library area. Use **Selection** to play the entire library, current search results, favorites, or a folder as a deliberate sequence. Later search/filter changes do not alter that sequence. Save named lists, add individual subtunes (including several from the same file), mark favorite subtunes, queue **Play next**, and reorder entries. Named lists and selections stop at the end; the whole library continues in cycles. Shuffle visits each entry once per cycle and avoids an immediate repeat at the cycle boundary. Lists belong to their collection; switching the autoplay folder retains them for later use.
-- **Folder view**: The sidebar shows your collection either as a flat track list or as an expandable folder tree — the only workable way through an HVSC with tens of thousands of files. Toggle it in the playlist header; search and the favourites filter still show the flat list of matches.
+- **Folder view**: The sidebar shows your collection either as a flat track list or as an expandable folder tree. Toggle it in the playlist header. Search and the favorites filter show a flat list of matches.
 - **Mini player**: ⌘⌥M shrinks the window to a slim bar with title, elapsed time and transport controls, for keeping it around while you work. The same shortcut brings the full window back at its previous size.
 - **Remote control via URL scheme**: Drive the running app from scripts and shortcuts, with no network service:
 
@@ -148,11 +152,11 @@ The app registers as the system's *Now Playing* app, so the media keys (F7 / F8 
 
 ## Quick Look preview for .sid files (macOS)
 
-The app bundle includes a Quick Look extension that plays `.sid` files directly in the Finder preview. There is nothing to install separately:
+The app bundle includes the Quick Look extension.
 
 1. Drag `Vicious SID Player.app` into the Applications folder (the DMG contains a shortcut).
 2. Launch the app once — this registers the extension and the `.sid` file type with macOS.
-3. Select a `.sid` file in Finder and press the space bar: the tune starts playing and shows title, composer, and copyright, with buttons to switch between subtunes.
+3. Select a `.sid` file in Finder and press Space. The preview starts playback and shows the title, composer and copyright. Subtune buttons work when macOS passes clicks to the preview.
 
 If no preview appears:
 
@@ -234,9 +238,12 @@ manual checklist for a real device is in `ios/GERAETETEST.md` (German).
 
 ---
 
-## Headless / CLI (for scripts and AI agents)
+## Command-line analysis with sidcheck
 
-The emulation core runs without the GUI. The `sidcheck` tool exposes it for shell scripts, CI pipelines, and AI agents — machine-readable output, script-friendly exit codes (`0` = success, `1` = error in `--dump`/`--wav`, `2` = usage):
+Use `sidcheck` to analyze SID playback in a shell script. With `--dump` or
+`--wav`, exit `0` means the output was written and `1` means an error occurred.
+Usage errors return `2`. The default crash sweep also returns `0` for handled
+file-reading and parsing errors.
 
 ```bash
 swift build -c release          # builds .build/release/sidcheck
@@ -248,7 +255,7 @@ swift build -c release          # builds .build/release/sidcheck
 # as JSON, one frame every 20 ms — e.g. for note or sound-parameter analysis
 .build/release/sidcheck tune.sid --dump analysis.json 15
 
-# Crash sweep: briefly play all subtunes; the process only dies on emulator traps
+# Crash sweep: briefly play up to 32 subtunes to look for emulator crashes
 .build/release/sidcheck tune.sid
 ```
 
@@ -262,7 +269,7 @@ Run `ViciousSIDPlayer-<version>-windows-x64.exe` to install the player and its r
 
 Use **Ctrl+O** to open files or **Ctrl+Shift+O** to open a folder. **Ctrl+F** searches, **Ctrl+1** through **Ctrl+4** switch sidebar pages and **Ctrl+M** toggles the mini-player. **Ctrl+E** opens the export dialog for WAV, FLAC or AAC in M4A. Playback uses WASAPI and pauses when the default output changes. The installed version's `bin` directory contains `vicious-sid.exe` and `sidcheck.exe`.
 
-The free Authenticode certificate is self-signed. Windows may warn about an unknown publisher on first launch. **Help → Check for Updates** checks the Windows channel. You can turn off daily checks. Before installing an update with your approval, the player checks its Ed25519 signature with the same public key used on macOS and Linux, the package size, SHA-256 and the Windows publisher. The launcher switches versions on the next start. If the new version fails before confirming its first launch, the previous version remains available for rollback.
+The Authenticode certificate is self-signed. Windows may warn about an unknown publisher on first launch. **Help → Check for Updates** checks the Windows channel. You can turn off daily checks. Before installing an update with your approval, the player checks its Ed25519 signature with the same public key used on macOS and Linux, the package size, SHA-256 and the Windows publisher. The launcher switches versions on the next start. If the new version fails before confirming its first launch, the previous version remains available for rollback.
 
 [Windows build instructions and test limits (German)](windows/README.md)
 
@@ -288,10 +295,10 @@ vicious-sid-player
 
 The app appears in the application menu and the file manager's Open With menu.
 Installation is per user; no Swift toolchain is needed on the target machine.
-Linux window decorations, file dialogs, free replacement fonts and independent
-vector icons replace the Apple-specific parts. AudioToolbox encoders and
-the Sparkle interface is unavailable on Linux. Signed GitHub updates are available
-from **Help → Check for updates**; Settings controls automatic checks. Versions
+Window decorations and file dialogs follow the Linux desktop. The app bundles
+Geist and Geist Mono and uses its own vector icons. Linux exports WAV.
+**Help → Check for Updates** checks the signed GitHub feed. Settings controls
+automatic checks. Versions
 1.9.52 and earlier need one manual upgrade to gain the Linux updater.
 [Build requirements and platform differences](linux/README.md).
 
@@ -304,8 +311,9 @@ The command-line player `vicious-sid` is available alongside the desktop app. Bo
 ```bash
 sudo apt install libasound2-dev libdbus-1-dev
 
-swift build     # no special flags needed: the Apple-only targets (app, Quick Look)
-swift test      # are left out of the package on Linux
+swift build -c release --product vicious-sid
+export PATH="$PWD/.build/release:$PATH"
+swift test
 ```
 
 Usage:
@@ -328,11 +336,12 @@ Playback goes through ALSA and therefore works with PipeWire and PulseAudio too.
 
 ### Packaging
 
-`build_deb.sh` produces a `.deb` with the statically linked binary, the desktop entry for the `audio/prs.sid` file association, and the icon:
+`build_deb.sh` creates a Debian package for the CLI with a desktop entry for
+`audio/prs.sid` and an application icon. The project and Swift runtime licenses
+are installed in `/usr/share/doc/vicious-sid/`.
 
 ```bash
-./build_deb.sh
-sudo apt install ./vicious-sid_<version>_amd64.deb
+./build_deb.sh && sudo apt install "./vicious-sid_$(cat VERSION)_$(dpkg --print-architecture).deb"
 ```
 
 Because the Swift runtime is linked in statically, the package only depends on `libasound2` and `libdbus-1-3` — no Swift toolchain is needed on the target machine.
@@ -376,6 +385,8 @@ python3 build.py --no-min         # keep HTML and CSS whitespace
 
 ### macOS app
 
+The app targets macOS 13 or later. Building it requires the Swift 6 toolchain.
+
 ```bash
 bash build_app.sh                 # → "Vicious SID Player.app"
 ```
@@ -384,7 +395,7 @@ On startup the app builds its playlist from an autoplay folder, searched recursi
 
 For release builds, `build_app.sh` automatically signs with the Developer ID
 `Developer ID Application: Daniel Mueller (9QSWKSR4NQ)` if it is available in
-the keychain. Local unsigned builds are possible with
+the keychain. For a local ad-hoc-signed build, use
 `SIGN_APP=0 bash build_app.sh`.
 
 The macOS build keeps private debug symbols in `release-symbols/<version>/<UUID>/`.
@@ -405,9 +416,7 @@ Three entry points, deliberately separated:
 ```
 
 `install.sh` and `release.sh` both notarize the **app itself** and staple its
-ticket before anything else happens. That matters: an app that only travels
-inside a notarized disk image loses its guarantee the moment someone drags it
-out. `release.sh` then notarizes and staples the disk image as well.
+ticket. `release.sh` then notarizes and staples the disk image as well.
 
 The DMG contains a Retina-compatible background image (1x/2x TIFF via
 `tiffutil`). For finer control, `build_dmg.sh` can still be called directly:
@@ -417,18 +426,17 @@ bash build_dmg.sh                 # → build/Vicious SID Player.dmg
 bash build_dmg.sh --notarize      # sign, notarize, and staple the DMG
 ```
 
-Notarization needs a notarytool keychain profile. Keychain profiles are local to
-each Mac and are never synchronized, so the name is taken from `NOTARY_PROFILE`
-or from this clone's own configuration:
+Create a keychain profile once on each Mac you use for notarization.
+Replace `YOUR_APPLE_ID` and `YOUR_TEAM_ID` with your details. The tool prompts
+you for the password. The build reads the profile name from `NOTARY_PROFILE`
+or the local Git configuration.
 
 ```bash
-git config --local viciousSidPlayer.notaryProfile <profile>
-xcrun notarytool store-credentials <profile> --apple-id <apple-id> --team-id <team-id>
+xcrun notarytool store-credentials vicious-notary --apple-id YOUR_APPLE_ID --team-id YOUR_TEAM_ID
+git config --local viciousSidPlayer.notaryProfile vicious-notary
 ```
 
 ### Tests
-
-Two suites, and one does not replace the other:
 
 ```bash
 # Platform-neutral core: parser, 6502/SID emulation, song lengths, library logic
@@ -468,3 +476,5 @@ The SID and CPU emulation was ported from the JavaScript project **jsSID** by He
 
 The macOS app includes [Sparkle](https://sparkle-project.org/) under its MIT license;
 the full license is included as `Contents/Resources/Sparkle-LICENSE.txt`.
+See also the third-party notices for [Linux](linux/THIRD_PARTY.md) and
+[Windows](windows/THIRD_PARTY.md).

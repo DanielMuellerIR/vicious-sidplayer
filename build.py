@@ -121,6 +121,7 @@ def build(minify: bool = True) -> Path:
         raise ValueError("JS-Quelle enthält ein schließendes HTML-Script-Tag")
     worklet_literal = json.dumps(worklet_src).replace("<", r"\u003c")
     loop_worker_literal = json.dumps(loop_worker_src).replace("<", r"\u003c")
+    license_text = (HERE / "LICENSE").read_text(encoding="utf-8")
 
     html = (
         "<!doctype html>"
@@ -141,6 +142,7 @@ def build(minify: bool = True) -> Path:
         "\n})();</script>"
         "</body>"
         "</html>"
+        f"\n<!--\n{license_text}-->\n"
     )
 
     out = HERE / "vicious-sid-player.html"
