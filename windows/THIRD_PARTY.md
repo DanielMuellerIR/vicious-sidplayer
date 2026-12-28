@@ -20,12 +20,17 @@ Der Text zur Swift-Laufzeit und die Hinweise zur Microsoft-Visual-C++-Laufzeit
 liegen in `licenses/`.
 
 FFmpeg und FFprobe werden als getrennte Programme verwendet. Der Build deaktiviert
-Netzwerkzugriff, GPL- und Nonfree-Komponenten. Das Skript windows/installer/build-audio.sh
-enthält den genauen Quellstand, die Bezugsadresse, die Prüfsumme und den Bauaufruf.
+Netzwerkzugriff, GPL- und Nonfree-Komponenten. `windows/audio-sources.json`
+enthält den genauen Quellstand, die Bezugsadresse und die Prüfsumme.
+`windows/installer/build-audio.sh` enthält den Bauaufruf.
 Die Lizenztexte liegen unter `licenses/audio/`. Sie umfassen den FFmpeg-Text zur
 LGPL 2.1 sowie die Hinweise für LLVM-MinGW und zugehörige Laufzeitteile.
 `windows/audio.json` verzeichnet die Programme und Lizenzdateien samt
 Prüfsummen.
+
+Das Quellarchiv neben dem x64-Setup derselben Version enthält Originalquellen,
+die Bauanleitungen und ein Manifest mit der Prüfsumme des zugehörigen Setups.
+[Inhalt und Nachbau](https://github.com/DanielMuellerIR/vicious-sidplayer/blob/main/windows/SOURCES.md)
 
 ## Geist und Geist Mono
 

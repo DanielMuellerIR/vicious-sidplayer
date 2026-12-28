@@ -60,7 +60,7 @@ absoluten SwiftPM-Ressourcenpfad enthalten.
 `stage.ps1` erwartet einen neuen Zielordner. Ohne `-AudioDirectory` beim Test überspringt SwiftPM die Tests mit externen Encodern. Die Parameter `-SwiftRuntime` und
 `-VCRuntime` erlauben abweichende Laufzeitpfade. `python.ps1` lädt die in [python.json](python.json)
 festgelegten Archive in einen Cache und vergleicht jeden SHA-256-Wert vor dem Entpacken.
-Der Aufruf `bash windows/installer/build-audio.sh` auf macOS baut die beiden
+Der Aufruf `bash windows/installer/build-audio.sh` auf macOS mit Python 3 baut die beiden
 Windows-Encoderwerkzeuge mit LLVM-MinGW. Übertrage das erzeugte Verzeichnis
 `build/windows-audio` einschließlich der Lizenzen auf den Windows-Baurechner.
 [Die Prüfsummen](audio.json) und [Drittanbieterhinweise](THIRD_PARTY.md) gehören zum Paket.
@@ -82,6 +82,43 @@ Fingerabdruck des Zertifikats. Der Aufruf ohne `-TestInstall` verlangt den hinte
 Herausgeber, die Projektversion und denselben öffentlichen Ed25519-Schlüssel wie
 macOS und Linux. Er signiert Starter, GUI, Engine, CLI, Prüfprogramm, Deinstaller und
 Setup. Der lokale Bau veröffentlicht keine Dateien.
+
+### Quellarchive für veröffentlichte Setups
+
+Das Setup derselben Version zusammen mit `*-windows-x64-sources.zip` und
+`*-windows-x64-sources.zip.sha256` hochladen. Der Appcast-Workflow prüft,
+ob das Archiv zum signierten Setup passt. Der lokale Testbau mit
+`-TestInstall` arbeitet ohne Quellen-Cache.
+
+Der folgende Aufruf mit dem Python aus dem bereitgestellten Bundle zeigt
+die benötigten Versionen und Bezugsorte.
+
+```powershell
+& .\build\player\python\python.exe -B -X utf8 windows/source-bundle.py plan
+```
+
+Die unveränderten Quellarchive in einem Verzeichnis sammeln. FFmpeg aus
+`build/windows-sources/ffmpeg/` übernehmen. Für FFmpeg prüft der
+Paketbau den in `audio-sources.json` festgelegten Hash. Für die anderen
+Archive im Plan eine JSON-Datei mit den dort genannten Komponenten als
+Schlüssel erstellen. Jedes Objekt darunter enthält `file` (Dateiname
+im Cache), `version`, `url` (Bezugsadresse für die genaue Version) und
+`sha256` (64 Kleinbuchstaben/Ziffern). Mit den Original-Metadaten des
+Herstellers abgleichen. Für PyPI-Pakete im jeweiligen PyPI-Release die
+`Source Distribution` mit deren `files.pythonhosted.org`-Adresse und
+SHA-256 verwenden. Der Plan zeigt dafür den erwarteten Dateinamen.
+
+```powershell
+.\windows\release.ps1 -Bundle build\player -NativeDirectory build\native `
+    -Output build\setup -Iscc $iscc -Thumbprint $fingerprint `
+    -SourceCache inputs\windows-sources -SourceLock inputs\windows-source-lock.json
+```
+
+Der Paketbau gleicht unter anderem Wheel-Versionen, Lizenztexte und
+FFmpeg-Prüfsummen mit dem Bundle ab. Das [Quellarchiv](SOURCES.md) enthält
+die Bauanleitungen und ein Manifest mit den Quellen- und Setup-Prüfsummen.
+
+### Updates
 
 **Hilfe → Nach Updates suchen** prüft das signierte Manifest `windows/stable.json`.
 Automatische Prüfungen erfolgen höchstens einmal täglich und sind abschaltbar.

@@ -1,3 +1,5 @@
+Vicious SID Player 1.9.70 behält die gewählte Einzelstimme beim Wechsel zwischen kompatiblen Exportauswahlen. Ein aktiver A/B-Ausschnitt lässt sich auch nach dem Löschen der Wiedergabemarker abwählen. Unter Linux gelangen vollständige Dateilisten an ältere Instanzen. Debian-Pakete erhalten ihren endgültigen Namen nach der Inhaltsprüfung. Die Windows-Updateveröffentlichung prüft die Quellarchive auf erforderliche Abhängigkeiten und Lizenzen. Die Updatefeeds lassen sich auch für ältere Release-Tags aktualisieren.
+
 Vicious SID Player 1.9.68 bringt den Desktop-Player und die Kommandozeilenwerkzeuge auf Windows 11 x64. Die Windows-App unterstützt WASAPI, den Mini-Player, eine separate Explorer-Kurzvorschau, WAV-, FLAC- und AAC-Export sowie signierte Updates mit Rückfall. Linux und Windows teilen sich die Qt-Oberfläche und können Sammlungsprüfungen als JSON speichern.
 
 Windows und Linux verwenden Geist für die Oberfläche und Geist Mono für Zeitangaben und Register. Die größeren Beschriftungen im Oszilloskop bleiben auch in kleinen Fenstern von den Wellenformen getrennt.

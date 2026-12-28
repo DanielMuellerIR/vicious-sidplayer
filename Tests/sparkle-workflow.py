@@ -24,13 +24,27 @@ workflow = json.loads(
     )
 )
 steps = workflow["jobs"]["appcast"]["steps"]
+for job in workflow["jobs"].values():
+    tools = next(step for step in job["steps"] if step.get("name") == "Check out publication tools")
+    assert tools["with"] == {
+        "ref": "${{ github.workflow_sha }}",
+        "path": "workflow-tools",
+        "persist-credentials": False,
+    }
 guard = next(step["run"] for step in steps if step["name"] == "Verify latest stable release")
 with tempfile.TemporaryDirectory(prefix="vicious-sparkle-workflow-") as temporary:
     root = Path(temporary)
     (root / "VERSION").write_text("1.9.26\n")
-    (root / "scripts").mkdir()
+    # Der alte Tag hat keine Publikationswerkzeuge. Sie stammen aus dem
+    # separaten Checkout des Workflow-Commits.
+    tools = root / "workflow-tools"
+    (tools / "scripts").mkdir(parents=True)
     selector = Path("scripts/latest-update-channels.py")
-    (root / selector).write_bytes((repo / selector).read_bytes())
+    (tools / selector).write_bytes((repo / selector).read_bytes())
+    for name in ("Select channels and preserve previous signed feeds",
+                 "Recheck latest stable release before deployment"):
+        step = next(step["run"] for step in steps if step.get("name") == name)
+        assert "workflow-tools/scripts/preserve-update-channel.py" in step
     gh = root / "gh"
     gh.write_text("""#!/bin/bash
 set -eu
@@ -87,7 +101,7 @@ fi
         history = "\n".join(map(json.dumps, [cli, *order]))
         for tag, channel in zip(releases, ("linux", "windows", "macos")):
             result = subprocess.check_output(
-                ["python3", selector, tag[0]], cwd=root, input=history, text=True
+                ["python3", tools / selector, tag[0]], cwd=root, input=history, text=True
             )
             assert result.strip() == channel, result
     for step in steps:

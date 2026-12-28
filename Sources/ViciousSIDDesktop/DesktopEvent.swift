@@ -152,6 +152,7 @@ struct DesktopState: Encodable {
         let format: String
         let formats: [String]
         let canExport: Bool
+        let isUsingSlice: Bool
         @DesktopNullable var progress: Progress?
     }
 

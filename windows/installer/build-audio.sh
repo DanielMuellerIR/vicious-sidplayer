@@ -3,8 +3,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 repo=$PWD
-revision=aa9f7a5289e6f597d472ac07999080a699975ce7
-toolchain=llvm-mingw-20261215-ucrt-macos-universal
+pins=$(python3 - "$repo/windows/audio-sources.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+ffmpeg, toolchain = data["ffmpeg"], data["toolchain"]
+print(ffmpeg["revision"], ffmpeg["file"], ffmpeg["url"], ffmpeg["sha256"],
+      toolchain["name"], toolchain["file"], toolchain["url"], toolchain["sha256"])
+PY
+)
+read -r revision ffmpeg_file ffmpeg_url ffmpeg_sha toolchain toolchain_file toolchain_url toolchain_sha <<< "$pins"
 tools="$repo/build/windows-tools"
 sources="$repo/build/windows-sources/ffmpeg"
 out="$repo/build/windows-audio"
@@ -16,15 +26,13 @@ fetch() {
     fi
     echo "$3  $1" | shasum -a 256 -c -
 }
-fetch "$tools/$toolchain.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/$toolchain.tar.xz" \
-    b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c
-fetch "$sources/FFmpeg-$revision.tar.gz" "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/$revision" \
-    1a0e8576391ed5aa46b8071355d331c86e3b1236ba4dc462d6e443612c09ce9a
+fetch "$tools/$toolchain_file" "$toolchain_url" "$toolchain_sha"
+fetch "$sources/$ffmpeg_file" "$ffmpeg_url" "$ffmpeg_sha"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-tar -xf "$tools/$toolchain.tar.xz"
-tar -xf "$sources/FFmpeg-$revision.tar.gz"
+tar -xf "$tools/$toolchain_file"
+tar -xf "$sources/$ffmpeg_file"
 export PATH="$work/$toolchain/bin:$PATH" LC_ALL=C SOURCE_DATE_EPOCH=1798156800
 cd "FFmpeg-$revision"
 ./configure --enable-cross-compile --target-os=mingw32 --arch=x86_64 \

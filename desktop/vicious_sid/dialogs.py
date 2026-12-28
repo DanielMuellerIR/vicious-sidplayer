@@ -425,7 +425,10 @@ class ExportDialog(PlayerDialog):
         for control in (self.format, self.mix, self.quality, self.items, self.duration):
             control.setEnabled(ready)
         self.slice.setEnabled(
-            ready and state.get("loopA") is not None and state.get("loopB") is not None
+            ready and (
+                self.slice.isChecked()
+                or (state.get("loopA") is not None and state.get("loopB") is not None)
+            )
         )
         self.export.setEnabled(ready and state.get("export", {}).get("canExport", False))
 
@@ -468,6 +471,9 @@ class ExportDialog(PlayerDialog):
             self.format.setCurrentIndex(self.format.findData(confirmed))
             self.format.blockSignals(False)
             self.quality.setVisible(confirmed == "m4a")
+        blocked = self.slice.blockSignals(True)
+        self.slice.setChecked(export.get("isUsingSlice", False))
+        self.slice.blockSignals(blocked)
         self.enable_edits(ready, state)
         items = export.get("items", [])
         if items != self.signature:
@@ -490,14 +496,6 @@ class ExportDialog(PlayerDialog):
         if export.get("selected", []) != self.selected_signature:
             self.selected_signature = export.get("selected", [])
             selected = set(self.selected_signature)
-            common = {0, 1, 2} if selected else set()
-            for item in items:
-                if item["id"] in selected:
-                    common.intersection_update(item.get("activeChips", [0]))
-            for channel in range(9):
-                self.mix.model().item(channel + 2).setEnabled(channel // 3 in common)
-            if self.mix.currentIndex() >= 2 and (self.mix.currentIndex() - 2) // 3 not in common:
-                self.mix.setCurrentIndex(0)
             self.items.blockSignals(True)
             for index in range(self.items.count()):
                 item = self.items.item(index)
@@ -507,6 +505,16 @@ class ExportDialog(PlayerDialog):
                     else Qt.CheckState.Unchecked
                 )
             self.items.blockSignals(False)
+        if ready:
+            selected = set(self.selected_signature or [])
+            common = {0, 1, 2} if selected else set()
+            for item in items:
+                if item["id"] in selected:
+                    common.intersection_update(item.get("activeChips", [0]))
+            for channel in range(9):
+                self.mix.model().item(channel + 2).setEnabled(channel // 3 in common)
+            if self.mix.currentIndex() >= 2 and (self.mix.currentIndex() - 2) // 3 not in common:
+                self.mix.setCurrentIndex(0)
         progress = export.get("progress") or {}
         self.progress.setValue(round(progress.get("fraction", 0) * 1000))
         self.status.setText(

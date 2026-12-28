@@ -94,7 +94,7 @@ extension DesktopEngine {
                 state: String(describing: exporter.state), error: exporter.error ?? exporter.formatError ?? "",
                 format: exporter.format.rawValue,
                 formats: AudioExportFormat.allCases.filter(\.isAvailable).map(\.rawValue),
-                canExport: exporter.canExport,
+                canExport: exporter.canExport, isUsingSlice: exporter.isUsingSlice,
                 progress: exporter.progress.map {
                     .init(
                         fraction: $0.fraction, fileName: $0.fileName, completed: $0.completedFiles, total: $0.totalFiles

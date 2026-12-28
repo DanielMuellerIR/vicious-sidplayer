@@ -1,0 +1,15 @@
+{
+  "ffmpeg": {
+    "revision": "aa9f7a5289e6f597d472ac07999080a699975ce7",
+    "file": "FFmpeg-aa9f7a5289e6f597d472ac07999080a699975ce7.tar.gz",
+    "url": "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/aa9f7a5289e6f597d472ac07999080a699975ce7",
+    "sha256": "1a0e8576391ed5aa46b8071355d331c86e3b1236ba4dc462d6e443612c09ce9a"
+  },
+  "toolchain": {
+    "name": "llvm-mingw-20261215-ucrt-macos-universal",
+    "file": "llvm-mingw-20261215-ucrt-macos-universal.tar.xz",
+    "url": "https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-macos-universal.tar.xz",
+    "sha256": "b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c",
+    "source": "https://github.com/mstorsjo/llvm-mingw/tree/20261215"
+  }
+}

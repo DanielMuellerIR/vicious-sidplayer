@@ -37,6 +37,13 @@ jobs:
         with:
           ref: ${{ env.RELEASE_TAG }}
           persist-credentials: false
+      - name: Check out publication tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow-tools
+          persist-credentials: false
+
       - id: check
         shell: pwsh
         run: |
@@ -57,6 +64,13 @@ jobs:
                $s.StatusMessage.Trim() -ne $untrusted))) { throw 'Invalid Windows signature' }
           # Inno Setup pads the version resource with spaces.
           if ((Get-Item $file).VersionInfo.ProductVersion.Trim() -ne $version) { throw 'Invalid setup version' }
+          if (Test-Path 'windows/source-bundle.py') {
+            $sources = "ViciousSIDPlayer-$version-windows-x64-sources.zip"
+            gh release download $env:RELEASE_TAG --pattern $sources --pattern "$sources.sha256" --dir $env:RUNNER_TEMP
+            if ($LASTEXITCODE) { throw 'Windows sources or checksum missing' }
+            python -B workflow-tools/windows/source-bundle.py verify $env:RUNNER_TEMP $version --source-root .
+            if ($LASTEXITCODE) { throw 'Windows sources do not match setup' }
+          }
           "digest=$((Get-FileHash $file).Hash)" >> $env:GITHUB_OUTPUT
 
   appcast:
@@ -79,6 +93,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - name: Check out publication tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow-tools
+          persist-credentials: false
 
       - name: Verify latest stable release
         shell: bash
@@ -92,7 +113,7 @@ jobs:
           [[ "$state" == $'false\tfalse' ]] || fail 'Release is a draft or prerelease, or its state is missing.'
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '.[] | select(.draft == false and .prerelease == false) | [.tag_name,[.assets[].name]] | @json' \
-            | python3 scripts/latest-update-channels.py "$RELEASE_TAG" > channels
+            | python3 workflow-tools/scripts/latest-update-channels.py "$RELEASE_TAG" > channels
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
@@ -111,12 +132,12 @@ jobs:
           if grep -Fxq macos channels; then
             echo 'macos=yes' >> "$GITHUB_OUTPUT"
           else
-            update/verify-env/bin/python scripts/preserve-update-channel.py macos site
+            update/verify-env/bin/python workflow-tools/scripts/preserve-update-channel.py macos site
           fi
           if grep -Fxq linux channels; then
             echo 'linux=yes' >> "$GITHUB_OUTPUT"
           else
-            update/verify-env/bin/python scripts/preserve-update-channel.py linux site
+            update/verify-env/bin/python workflow-tools/scripts/preserve-update-channel.py linux site
           fi
           setup="ViciousSIDPlayer-${RELEASE_TAG#v}-windows-x64.exe"
           if grep -Fxq windows channels; then
@@ -133,7 +154,7 @@ jobs:
             if ! grep -Eq '^ViciousSIDPlayer-[0-9]+\.[0-9]+\.[0-9]+-windows-x64\.exe$' update/history; then
               flags+=(--allow-unpublished)
             fi
-            update/verify-env/bin/python scripts/preserve-update-channel.py windows site "${flags[@]}"
+            update/verify-env/bin/python workflow-tools/scripts/preserve-update-channel.py windows site "${flags[@]}"
           fi
 
       - name: Download and verify release disk image
@@ -251,11 +272,11 @@ jobs:
           set -euo pipefail
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '.[] | select(.draft == false and .prerelease == false) | [.tag_name,[.assets[].name]] | @json' \
-            | python3 scripts/latest-update-channels.py "$RELEASE_TAG" > current
+            | python3 workflow-tools/scripts/latest-update-channels.py "$RELEASE_TAG" > current
           # Ein späteres Teilrelease darf die übrigen Kanäle nicht aufhalten.
           while read -r channel; do
             if ! grep -Fxq "$channel" current; then
-              update/verify-env/bin/python scripts/preserve-update-channel.py "$channel" site
+              update/verify-env/bin/python workflow-tools/scripts/preserve-update-channel.py "$channel" site
             fi
           done < channels
 

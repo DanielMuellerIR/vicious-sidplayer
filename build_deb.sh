@@ -78,7 +78,8 @@ echo "770af8291f708538d8ff885a0bbc4e045cd700531741c4f99528d435c14d7f55  $SWIFT_L
 # --- Paketbaum zusammenstellen ---------------------------------------------
 
 STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
+OUTPUT_STAGE=
+trap 'rm -rf "$STAGE"; if [[ -n "$OUTPUT_STAGE" ]]; then rm -rf "$OUTPUT_STAGE"; fi' EXIT
 
 install -Dm755 "$BIN"                                 "$STAGE/usr/bin/$PKG_NAME"
 install -Dm644 packaging/linux/$PKG_NAME.desktop      "$STAGE/usr/share/applications/$PKG_NAME.desktop"
@@ -135,16 +136,21 @@ EOF
 # --- Bauen ------------------------------------------------------------------
 
 OUT="${PKG_NAME}_${VERSION}_${ARCH}.deb"
+# Das geprüfte Paket wird auf demselben Dateisystem veröffentlicht.
+OUTPUT_STAGE="$(mktemp -d "$PWD/.vicious-sid-deb.XXXXXX")"
+CANDIDATE="$OUTPUT_STAGE/$OUT"
 # --root-owner-group: alle Dateien gehoeren im Paket root, ohne dass wir das
 # Skript selbst als root oder unter fakeroot laufen lassen muessten.
-dpkg-deb --build --root-owner-group "$STAGE" "$OUT" >/dev/null
+dpkg-deb --build --root-owner-group "$STAGE" "$CANDIDATE" >/dev/null
 # Erst nach dem Bau entpacken. Das temporäre Verzeichnis räumt der EXIT-Trap auf.
-dpkg-deb --extract "$OUT" "$STAGE/verified"
+dpkg-deb --extract "$CANDIDATE" "$STAGE/verified"
 cmp "$STAGE/verified/usr/share/doc/$PKG_NAME/Swift-LICENSE.txt" "$SWIFT_LICENSE"
+INFO="$(dpkg-deb --info "$CANDIDATE" | sed -n '2,6p')"
+mv -fT -- "$CANDIDATE" "$OUT"
 
 echo
 echo "==> Fertig: $OUT"
-dpkg-deb --info "$OUT" | sed -n '2,6p'
+printf '%s\n' "$INFO"
 echo
 echo "    Installieren:    sudo apt install ./$OUT"
 echo "    Deinstallieren:  sudo apt remove $PKG_NAME"

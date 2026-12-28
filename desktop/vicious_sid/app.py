@@ -50,9 +50,13 @@ def forward_legacy(name, files):
     packet = (json.dumps(files) + "\n").encode()
     if len(packet) > MAX_REQUEST or socket.write(packet) != len(packet):
         return False
-    sent = not socket.bytesToWrite() or socket.waitForBytesWritten(1000)
+    deadline = time.monotonic() + 1
+    while socket.bytesToWrite():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not socket.waitForBytesWritten(max(1, int(remaining * 1000))):
+            return False
     socket.disconnectFromServer()
-    return sent
+    return True
 
 
 def forward(name, files):
