@@ -425,7 +425,8 @@ class ExportDialog(PlayerDialog):
         for control in (self.format, self.mix, self.quality, self.items, self.duration):
             control.setEnabled(ready)
         self.slice.setEnabled(
-            ready and (
+            ready
+            and (
                 self.slice.isChecked()
                 or (state.get("loopA") is not None and state.get("loopB") is not None)
             )

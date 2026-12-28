@@ -41,8 +41,10 @@ with tempfile.TemporaryDirectory(prefix="vicious-sparkle-workflow-") as temporar
     (tools / "scripts").mkdir(parents=True)
     selector = Path("scripts/latest-update-channels.py")
     (tools / selector).write_bytes((repo / selector).read_bytes())
-    for name in ("Select channels and preserve previous signed feeds",
-                 "Recheck latest stable release before deployment"):
+    for name in (
+        "Select channels and preserve previous signed feeds",
+        "Recheck latest stable release before deployment",
+    ):
         step = next(step["run"] for step in steps if step.get("name") == name)
         assert "workflow-tools/scripts/preserve-update-channel.py" in step
     gh = root / "gh"

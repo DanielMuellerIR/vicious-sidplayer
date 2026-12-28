@@ -46,22 +46,35 @@ class SourceArchiveTests(unittest.TestCase):
             archive = self.cache / filename
             package = filename.removesuffix(".tar.gz").removesuffix(".tar.xz")
             self.write_tar(archive, {f"{package}/README": f"test source: {component}".encode()})
-            self.lock[component] = {"version": version, "file": filename, "url": url, "sha256": BUNDLE.digest(archive)}
+            self.lock[component] = {
+                "version": version,
+                "file": filename,
+                "url": url,
+                "sha256": BUNDLE.digest(archive),
+            }
         self.lock_path = self.work / "sources.json"
         self.write(self.lock_path, json.dumps(self.lock).encode())
 
         audio = BUNDLE.read_json(BUNDLE.WINDOWS / "audio-sources.json")
         ffmpeg = self.cache / audio["ffmpeg"]["file"]
         ffmpeg_license = b"example LGPL license"
-        self.write_tar(ffmpeg, {f"{ffmpeg.name.removesuffix('.tar.gz')}/COPYING.LGPLv2.1": ffmpeg_license})
+        self.write_tar(
+            ffmpeg, {f"{ffmpeg.name.removesuffix('.tar.gz')}/COPYING.LGPLv2.1": ffmpeg_license}
+        )
         audio["ffmpeg"]["sha256"] = BUNDLE.digest(ffmpeg)
         self.audio_files = {
-            "LICENSE.txt": ffmpeg_license, "LLVM-MinGW.txt": b"compiler license",
-            "bin/ffmpeg.exe": b"simulated ffmpeg", "bin/ffprobe.exe": b"simulated ffprobe",
+            "LICENSE.txt": ffmpeg_license,
+            "LLVM-MinGW.txt": b"compiler license",
+            "bin/ffmpeg.exe": b"simulated ffmpeg",
+            "bin/ffprobe.exe": b"simulated ffprobe",
         }
         audio_digests = {}
         for name, contents in self.audio_files.items():
-            path = self.bundle / name if name.startswith("bin/") else self.bundle / "licenses/audio" / name
+            path = (
+                self.bundle / name
+                if name.startswith("bin/")
+                else self.bundle / "licenses/audio" / name
+            )
             self.write(path, contents)
             audio_digests[name] = BUNDLE.digest(path)
         fonts = {}
@@ -71,7 +84,8 @@ class SourceArchiveTests(unittest.TestCase):
             self.write(path, name.encode())
             fonts[name] = {"sha256": BUNDLE.digest(path)}
         altered = {
-            "audio.json": audio_digests, "audio-sources.json": audio,
+            "audio.json": audio_digests,
+            "audio-sources.json": audio,
             "SOURCE.json": {**provenance, "files": fonts},
         }
         original_read = BUNDLE.read_json
@@ -83,14 +97,22 @@ class SourceArchiveTests(unittest.TestCase):
         reader.start()
         self.addCleanup(reader.stop)
 
-        for name in ("Swift-LICENSE.txt", "installer/LICENSE-MIT.txt", "installer/VC-Runtime-de.txt",
-                     "installer/VC-Runtime-en.txt", "THIRD_PARTY.md"):
+        for name in (
+            "Swift-LICENSE.txt",
+            "installer/LICENSE-MIT.txt",
+            "installer/VC-Runtime-de.txt",
+            "installer/VC-Runtime-en.txt",
+            "THIRD_PARTY.md",
+        ):
             path = BUNDLE.WINDOWS / name
             self.write(self.bundle / "licenses" / path.name, path.read_bytes())
         for path in (BUNDLE.ROOT / "linux/licenses").glob("*.txt"):
             if path.name != "Swift-LICENSE.txt":
                 self.write(self.bundle / "licenses" / path.name, path.read_bytes())
-        self.write(self.bundle / "app/vicious_sid/assets/fonts/OFL.txt", (BUNDLE.ROOT / BUNDLE.FONTS / "OFL.txt").read_bytes())
+        self.write(
+            self.bundle / "app/vicious_sid/assets/fonts/OFL.txt",
+            (BUNDLE.ROOT / BUNDLE.FONTS / "OFL.txt").read_bytes(),
+        )
         self.write(self.bundle / "python/LICENSE.txt", b"Python license")
         for name, version in wheels.items():
             folder = self.bundle / "python" / f"{name}-{version}.dist-info"
@@ -141,7 +163,9 @@ class SourceArchiveTests(unittest.TestCase):
         with ZipFile(path, "w") as archive:
             for name, data in members.items():
                 archive.writestr(name, data)
-        path.with_suffix(".zip.sha256").write_text(f"{BUNDLE.digest(path)}  {path.name}\n", encoding="ascii")
+        path.with_suffix(".zip.sha256").write_text(
+            f"{BUNDLE.digest(path)}  {path.name}\n", encoding="ascii"
+        )
         with self.assertRaisesRegex(ValueError, "Dateiprüfsumme"):
             BUNDLE.verify(self.output, self.version)
 
@@ -162,13 +186,17 @@ class SourceArchiveTests(unittest.TestCase):
             else:
                 del shortened["sources"]
                 del shortened["runtime_files"]
-                shortened["files"] = {name: manifest["files"][name]
-                                      for name in ("README.md", "windows/installer/build-audio.sh")}
+                shortened["files"] = {
+                    name: manifest["files"][name]
+                    for name in ("README.md", "windows/installer/build-audio.sh")
+                }
             with ZipFile(path, "w") as archive:
                 archive.writestr("source-manifest.json", json.dumps(shortened))
                 for name in shortened["files"]:
                     archive.writestr(name, members[name])
-            path.with_suffix(".zip.sha256").write_text(f"{BUNDLE.digest(path)}  {path.name}\n", encoding="ascii")
+            path.with_suffix(".zip.sha256").write_text(
+                f"{BUNDLE.digest(path)}  {path.name}\n", encoding="ascii"
+            )
             with self.subTest(remove=remove), self.assertRaises(ValueError):
                 BUNDLE.verify(self.output, self.version)
 
@@ -177,10 +205,16 @@ class SourceArchiveTests(unittest.TestCase):
         del missing["qtbase"]
         with self.assertRaisesRegex(ValueError, "Fehlend: qtbase"):
             BUNDLE.locked_sources(self.cache, missing, self.plan)
-        for change in ({"version": "0.0.0"}, {"url": "https://example.invalid/qtbase.tar.xz"},
-                       {"file": "../escape.tar.xz"}):
+        for change in (
+            {"version": "0.0.0"},
+            {"url": "https://example.invalid/qtbase.tar.xz"},
+            {"file": "../escape.tar.xz"},
+        ):
             changed = {**self.lock, "qtbase": {**self.lock["qtbase"], **change}}
-            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "passt nicht: qtbase"):
+            with (
+                self.subTest(change=change),
+                self.assertRaisesRegex(ValueError, "passt nicht: qtbase"),
+            ):
                 BUNDLE.locked_sources(self.cache, changed, self.plan)
         file = self.cache / self.lock["qtbase"]["file"]
         file.write_bytes(b"wrong component")

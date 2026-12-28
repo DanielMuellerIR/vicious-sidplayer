@@ -20,8 +20,14 @@ class Window(QWidget):
 
 
 def export_item(identifier, chips):
-    return {"id": identifier, "title": identifier, "duration": "0:01", "channels": 2,
-            "filename": identifier + ".wav", "activeChips": chips}
+    return {
+        "id": identifier,
+        "title": identifier,
+        "duration": "0:01",
+        "channels": 2,
+        "filename": identifier + ".wav",
+        "activeChips": chips,
+    }
 
 
 def check_export():
@@ -29,15 +35,19 @@ def check_export():
     dialog = ExportDialog(window)
 
     def update(items, *, preparing=False, has_slice=False, markers=True):
-        dialog.refresh({
-            "loopA": 1.0 if markers else None,
-            "loopB": 2.0 if markers else None,
-            "export": {
-                "state": "preparing" if preparing else "ready",
-                "items": items, "selected": [item["id"] for item in items],
-                "canExport": bool(items), "isUsingSlice": has_slice,
-            },
-        })
+        dialog.refresh(
+            {
+                "loopA": 1.0 if markers else None,
+                "loopB": 2.0 if markers else None,
+                "export": {
+                    "state": "preparing" if preparing else "ready",
+                    "items": items,
+                    "selected": [item["id"] for item in items],
+                    "canExport": bool(items),
+                    "isUsingSlice": has_slice,
+                },
+            }
+        )
 
     update([export_item("A", [0, 1])])
     dialog.mix.setCurrentIndex(5)
